@@ -45,7 +45,7 @@ format-check:
 
 # Public-safety scan of tracked files: secrets and hardware identifiers.
 scan:
-	./tools/scan-public.sh
+	bash tools/scan-public.sh
 
 clean:
 	rm -rf build
