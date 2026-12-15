@@ -1,0 +1,106 @@
+# Pocket Brain — strict ignore list. This repository is PUBLIC.
+# Never commit: secrets, flash dumps, user data, books, private logs, hardware identifiers.
+
+# --- Build outputs ---
+build/
+.pio/
+.pioenvs/
+.piolibdeps/
+*.o
+*.a
+*.so
+*.elf
+*.map
+*.d
+
+# --- Firmware images and flash dumps (backups live outside Git) ---
+*.bin
+*.img
+*.hex
+*.uf2
+*.dump
+*.dmp
+backups/
+dumps/
+flash-backup*/
+efuse*.txt
+efuse*.json
+*.efuse
+security-info*.txt
+
+# --- Secrets and credentials ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.der
+secrets/
+secrets.*
+credentials*
+*token*
+!**/*token*.md
+wifi*.json
+wifi*.h
+config.local.*
+include/secrets.h
+tunnel*.json
+tunnel*.yaml
+tunnel*.yml
+
+# --- User data: notes, cards, books (never published) ---
+card/
+cards/
+sdcard/
+microsd/
+data/
+private/
+library/
+books/
+*.epub
+*.mobi
+*.azw
+*.azw3
+*.kfx
+*.pdf
+*.cbz
+*.sqlite
+*.db
+metadata.db
+!test/fixtures/**
+
+# --- Logs, captures, private journals ---
+*.log
+logs/
+captures/
+serial-*.txt
+monitor-*.txt
+*.pcap
+inventory-*.txt
+inventory-*.json
+private-notes/
+
+# --- Hardware identifiers (MAC, serials, instance ids) ---
+device-ids*
+hardware-ids*
+*.mac
+
+# --- Tooling and OS ---
+.venv/
+venv/
+__pycache__/
+*.pyc
+node_modules/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.cache/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.claude/settings.local.json

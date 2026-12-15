@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 001 — Foundation, public repository and non-destructive hardware audit · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,monospace}
+figure{margin:18px 0}figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.nav{font-size:14px;color:var(--muted)}.entry{display:block;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:14px 0;color:inherit;text-decoration:none}
+.entry:hover{border-color:var(--accent)}.entry small{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 001 — Foundation, public repository and non-destructive hardware audit</h1>
+<p class="lead">2026-12-15 · The project exists in public: documents, a tested C++ core, a card checker, and a clear answer on why the reader is not visible from WSL yet.</p>
+
+<h2>Why</h2>
+<blockquote>Reprendre Loop 001 Pocket Brain […] initialiser repo public sonixz/pocket-brain avec README anglais, ROADMAP, SECURITY, .gitignore strict excluant secrets, dumps, données, livres, logs privés, identifiants matériels; documentation publique expurgée et audit des licences CrossPoint/dépendances. […] Audit non destructif de l'environnement et du matériel: identifier modèle, puce et protections sur preuves; documenter sauvegarde et récupération, sans exécuter de flash, erase, eFuse, déverrouillage, reboot matériel, ouverture port série susceptible de reset, passage bootloader ou lecture invasive.</blockquote>
+
+<h2>What changed</h2>
+<ul>
+  <li><strong>A public, safe-by-default repository.</strong> README in English, MIT license, roadmap, security policy, contributing guide, and a strict <code>.gitignore</code> for secrets, dumps, books, notes, logs and hardware identifiers. <code>make scan</code> and CI check for MAC addresses, USB serials and tokens before anything is published.</li>
+  <li><strong>A portable C++17 core</strong> (<code>lib/pb_core</code>): PARA places, a single path guard that every future MCP request goes through (it rejects <code>..</code>, absolute and hidden paths, and names that FAT cannot store), and a bounded front-matter parser sized for a microcontroller.</li>
+  <li><strong><code>pbcard</code></strong>, a read-only tool that checks a card folder with the same rules the device will use.</li>
+  <li><strong>A firmware skeleton</strong> that builds for ESP32-C3 (RAM 4.4%, flash 22.7%). It was never uploaded.</li>
+  <li><strong>Hardware audit:</strong> Windows sees an Espressif USB-Serial/JTAG device (303A:1001). WSL does not, because usbipd-win is not installed. The model (Xteink X4/X3, ESP32-C3) and the protections remain hypotheses until an authorised read-only chip query.</li>
+  <li><strong>Backup and recovery plan</strong> and <strong>license audit</strong>: wolfSSL makes CrossPoint's combined binary GPLv3. We propose to avoid it.</li>
+</ul>
+
+<figure>
+<pre>$ ./build/host/pbcard check test/fixtures/card-bad
+header   Inbox/unterminated.md: front matter is not closed with '---'
+header   Projects/bad-key.md: front matter key has unsupported characters
+missing  Archives/
+2 note(s) checked, 3 problem(s)        (exit code 1)
+
+$ ./build/host/pbcard check test/fixtures/card-good
+3 note(s) checked, 0 problem(s)</pre>
+<figcaption>Real use of pbcard in a terminal on the synthetic fixture cards. No screenshot of the device: nothing runs on it yet.</figcaption>
+</figure>
+
+<figure>
+<pre>Status Class     Name                       VidPid    Rev  Interface Driver  BusDesc                    InstanceId
+OK     USB       USB Composite Device       303A:1001 0101 -         usbccgp USB JTAG/serial debug unit &lt;redacted&gt;
+OK     USBDevice USB JTAG/serial debug unit 303A:1001 0101 02        WINUSB  USB JTAG/serial debug unit &lt;redacted&gt;
+OK     Ports     USB Serial Device (COMx)   303A:1001 0101 00        usbser  USB JTAG/serial debug unit &lt;redacted&gt;
+usbipd-win: NOT installed. To use the device from WSL, see docs/hardware-audit.md section 3.</pre>
+<figcaption>tools/windows-usb-inventory.ps1, read-only, serials redacted (COM number generalised here).</figcaption>
+</figure>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Command</th><th>Result</th><th>Notes</th></tr>
+  <tr><td><code>make test</code></td><td>passed</td><td>55 checks, 0 failures under ASan/UBSan; pbcard accepts the good card and rejects the bad one</td></tr>
+  <tr><td><code>make lint</code></td><td>passed</td><td>-Wall -Wextra -Wpedantic -Wconversion … -Werror, zero warnings</td></tr>
+  <tr><td><code>make format-check</code></td><td>passed</td><td>clang-format 19.1.7</td></tr>
+  <tr><td><code>make scan</code></td><td>passed</td><td>No secret, MAC address, USB serial or forbidden file type in tracked files</td></tr>
+  <tr><td><code>pio run -e esp32c3</code></td><td>passed</td><td>Build only. RAM 14,468 / 327,680 B; flash 297,906 / 1,310,720 B</td></tr>
+  <tr><td><code>pio run -e esp32s3</code></td><td>not_run</td><td>Not built in this loop</td></tr>
+  <tr><td>Device on WSL</td><td>not_run</td><td>Blocked: usbipd-win not installed (admin action for the owner)</td></tr>
+  <tr><td>GitHub Actions CI</td><td>not_run</td><td>Runs on push; result to be checked on GitHub</td></tr>
+</table>
+
+<h2>What is left</h2>
+<ul>
+  <li>Owner: install usbipd-win and attach the device; confirm the exact model.</li>
+  <li>Owner authorisation: read-only <code>get_security_info</code>, then a full flash backup with checksums.</li>
+  <li>Decide CrossPoint fork vs FreeInk SDK reuse in Loop 002; then storage and e-ink UI.</li>
+  <li>Owner to confirm MIT (proposed) and the copyright holder line.</li>
+</ul>
+
+<p class="nav">Mission: <code>loops/001-mission.md</code> · Report: <code>loops/001-report.json</code></p>
+</main>
+</body>
+</html>

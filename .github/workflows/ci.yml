@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    name: format, lint, test, public-safety scan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install clang-format 19.1.7
+        run: pip install --user clang-format==19.1.7
+      - name: Format check
+        run: make format-check
+      - name: Lint (strict compile, warnings are errors)
+        run: make lint
+      - name: Unit tests and pbcard checks (ASan/UBSan)
+        run: make test
+      - name: Public-safety scan (secrets and hardware identifiers)
+        run: make scan
+
+  gitleaks:
+    name: secret scan (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
