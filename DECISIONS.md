@@ -75,10 +75,11 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
 - **Alternatives:** a GitHub fork (more repositories, harder to see what changed); upstream contribution (later, if CrossPoint wants it).
 - **Who decided:** the agent, under the owner's autonomy directive; owner to confirm.
 
-## D-016 · First install: app-only image at 0x10000, vendor bootloader and partition table kept — proposed (2026-12-15)
+## D-016 · First install: app-only image at 0x10000, vendor bootloader and partition table kept — accepted (2026-12-16)
 - **Evidence:** CrossPoint's README documents this exact X4 Pro install. The owner's otadata selects app0 at 0x10000. The image (5.6 MB, 5 620 608 B for RC1) fits both the stock slot (7.875 MB) and CrossPoint's slot (6.25 MB). The stock NVS is format v2, which ESP-IDF 5.5 opens. Details: [docs/x4pro-flash-map.md](docs/x4pro-flash-map.md).
 - **Decision:** never write the bootloader, the partition table or otadata. The rollback is a full write of the owner's 16 MB backup.
 - **Not done:** any write. The procedure and the pre-flash checklist come in Loop 005; the write itself needs the owner's separate authorisation.
+- **Who decided:** proposed by the agent in Loop 003. Accepted by the owner on 2026-12-16, after a comparison with a full CrossPoint install (new bootloader and partition table): « Ouais, j'y vais avec tes recommandations ». Gate 1 had already proven the rollback.
 
 ## D-017 · Memory engine V1: bounded BM25 lexical search on the device — proposed (2026-12-15)
 - **Decision:** `pb_memory` indexes title, tags (weight 3) and body of every PARA note. It has hard limits: 4 000 notes, 60 000 words, 32 KB of text per note. It serves `pb_memory_search`, `pb_read_note` and `pb_list_notes` (read) and `pb_capture_note` (write, indexed at once).

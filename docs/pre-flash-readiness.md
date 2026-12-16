@@ -350,5 +350,5 @@ The owner woke the device, attached it to WSL and said « Go, étape 1 ». The c
 - The device held no personal data before the restore.
 - The rollback path is proven on this device. Gate 1: **passed**.
 
-**Next:** gate 2, RC1 at 0x10000, after D-016 is confirmed and with its own authorisation.
+**Next:** gate 2, RC1 at 0x10000. D-016 was accepted by the owner the same day; the step needs its own authorisation.
 
