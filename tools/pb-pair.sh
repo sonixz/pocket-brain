@@ -55,8 +55,18 @@ POLL=$(printf '%s' "$ANSWER" | python3 -I -c 'import json,sys; print(json.load(s
 echo "pb-pair: on the device, approve \"$NAME\" (2 minutes)."
 
 TOKEN=""
+FAILS=0
 for _ in $(seq 120); do
-  STATE=$("${CURL[@]}" "$BASE$POLL" 2>/dev/null) || { echo "pb-pair: refused or expired on the device" >&2; exit 1; }
+  # A slow TLS handshake or a dropped Wi-Fi packet is not an answer: retry a few
+  # times. An HTTP error (403 denied, 410 expired, 404 unknown) ends the loop.
+  RC=0
+  STATE=$("${CURL[@]}" "$BASE$POLL" 2>/dev/null) || RC=$?
+  if [ "$RC" -ne 0 ]; then
+    if [ "$RC" -ne 22 ] && [ $((FAILS += 1)) -le 5 ]; then sleep 2; continue; fi
+    echo "pb-pair: the device ended the pairing (curl $RC): ${STATE:-no answer}" >&2
+    exit 1
+  fi
+  FAILS=0
   STATUS=$(printf '%s' "$STATE" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("status",""))')
   if [ "$STATUS" = approved ]; then
     TOKEN=$(printf '%s' "$STATE" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["token"])')

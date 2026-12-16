@@ -384,3 +384,21 @@ The owner accepted D-016, woke and attached the device, and said « Go étape 2 
 - Workaround used: Settings → Controls → power **Double click = Confirm**. A double click then opens the pairing QR and approves the agent.
 - Fix for RC2: touch targets for Pair, Approve and Deny, and visible hints on touch boards.
 
+### First notes and searches on the device (2026-12-16, afternoon)
+
+**Established:**
+- **Write pairing.** A second agent was paired with read and write scope, approved on the device.
+- **Pairing script fix.** The first write pairing attempt failed: `tools/pb-pair.sh` treated one failed poll as a refusal. It now retries up to 5 transport errors and prints the device's real answer (denied, expired or unknown). `make e2e` passes.
+- **Test data.** Six of the owner's Second Brain notes about this project went to `Inbox/` with `pb_capture_note`: decisions, pitfalls, a directive and a journal, in French and English, about 9 KB, no secrets. Each took 0.7–1.2 s.
+- **Index and search.** `pb_list_notes` lists 6 notes. Each search answered in about 0.45 s, network and TLS included, and the right note came first every time:
+
+| Query | Top hit (BM25 score) |
+|---|---|
+| `eFuse esptool` | the esptool and eFuse pitfall (5.0) |
+| `mémoire PSRAM budget` | the index-size pitfall (3.48) |
+| `OAuth jetons` | the Loop 002 decisions (2.23) |
+| `touch screen pairing` | the first-pairing journal (7.17) |
+| `tunnel OpenAI` | the V1/V2 directive (3.0) |
+
+**Minor defect:** the capture file name drops accented letters instead of folding them: « Décisions » becomes `d-cisions-…`. Fix in RC2 (fold é to e).
+
