@@ -111,7 +111,7 @@ Offline compatibility check, `flashimg.py check-app x4-third.bin firmware.bin`:
 | A CrossPoint OTA or SD update is run later | It writes the stock app1 and switches otadata. The rollback still covers it, because it rewrites the whole flash. | Owner: avoid until RC1 is accepted |
 | No route back if USB stops answering | The ROM download mode cannot be erased. Secure Boot and flash encryption are off (Loop 001). USB download works over the built-in USB-Serial/JTAG: three full reads went through it. GPIO0 is the Left button; holding it at power-on should enter download mode. | Download over USB **established**; the button route is a **hypothesis** (never tried) |
 | Power or cable lost while the restore writes the bootloader sector | The chip would be left without a bootloader, but the ROM download mode would still let the write be repeated. | Remaining risk, low; keep the device on USB and charged |
-| esptool on Windows does not reach the device | The backups were made with Web Serial in a browser. esptool through usbipd failed twice in Loop 002. esptool on Windows has never been tried. | **Unknown**: gate 0 answers it without writing |
+| esptool does not reach the device | esptool through usbipd failed twice in Loop 002. | **Resolved** (Loop 007a): esptool 5.3.0 in WSL, attached by usbipd, ran `flash-id` and `verify-flash`; the procedure uses it (D-027) |
 
 ## 5. Decisions D-015 to D-025, reviewed
 

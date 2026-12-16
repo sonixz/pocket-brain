@@ -1,6 +1,6 @@
 # Flash and rollback procedure for the X4 Pro (release candidate)
 
-> Loop 005, revised in Loop 006 · Last reviewed: 2026-12-16
+> Loop 005, revised in Loops 006 and 007a (WSL commands) · Last reviewed: 2026-12-16
 > **Never executed.** Every command on this page writes to or reads from the device. None may run without the owner's separate, explicit authorisation for that exact step ([CLAUDE.md](../CLAUDE.md), hard rules). Claims are marked **Established**, **Proposed** or **Hypothesis**.
 
 This page answers one question: how would Pocket Brain RC1 get onto the X4 Pro, and how would the device go back to exactly its current state? The order matters. **The restore path is proven first, with the owner's own backup, before Pocket Brain is written.**
@@ -10,7 +10,7 @@ This page answers one question: how would Pocket Brain RC1 get onto the X4 Pro, 
 title: Order of the first device writes (scope: RC1, none executed) · Last reviewed: 2026-12-16
 ---
 flowchart TD
-  A["Two equal backup reads (done), copy off this disk, esptool on Windows (owner)"] --> Z{"Authorisation 0: read-only check"}
+  A["Backup verified and copied off this disk (done), device attached to WSL (owner)"] --> Z{"Authorisation 0: read-only check"}
   Z --> V["flash-id, then verify-flash of x4-fourth.bin: no write (done, D-027)"]
   V --> B{"Authorisation 1: restore test"}
   B --> C["Write x4-fourth.bin back over the whole flash, then verify it"]
@@ -50,53 +50,78 @@ flowchart TD
 
 ## 3. Tool and connection
 
-**Proposed:** run esptool on **Windows directly**, not through usbipd. The owner's own backup worked from Windows with Web Serial, while esptool through usbipd failed twice (Loop 002).
+**Established (Loop 007a, D-027):** esptool 5.3.0 from PlatformIO, in WSL, reaches the device through usbipd. Gate 0 ran this way. Esptool is not installed on Windows; the earlier proposal to run it there is dropped.
 
-```powershell
-python -m venv $HOME\pb-flash ; & $HOME\pb-flash\Scripts\Activate.ps1   # the `py` launcher is not installed here
-pip install esptool==5.3.0          # the version PlatformIO pins for this build
-esptool version
+Before each step:
+1. The owner wakes the device. The stock reader drops USB when it sleeps; a long sleep delay helps.
+2. The owner attaches it to WSL from PowerShell: `usbipd attach --wsl --busid <busid>`. The busid is the 303a:1001 line of `usbipd list`; it was `2-1` on 2026-12-16.
+3. In WSL, `/dev/ttyACM0` exists and no program holds it (`fuser /dev/ttyACM0` prints nothing).
+
+```bash
+PY=~/.platformio/penv/bin/python           # esptool 5.3.0, pinned by PlatformIO
+ET="$PY -m esptool --chip esp32s3 --port /dev/ttyACM0"
+BACKUP=/mnt/c/Backup/x4-fourth.bin         # the restore image (D-027)
 ```
 
-`COMx` below is the port Windows shows for the X4 Pro in Device Manager (USB Serial Device, VID 303A). It was COM7 on 2026-12-16, but check it again on the day. Below, `<backup.bin>` is `C:\Backup\x4-fourth.bin` (D-027) and `<rc1>` is the RC1 folder. usbipd must not have the device attached to WSL: `usbipd list` must show it as `Shared` or `Not shared`, not `Attached`.
+**How the connection is held.**
+- The first command uses `--before default-reset --after no-reset-stub`: it resets the chip into download mode, loads the flasher stub into RAM and leaves it running.
+- The next commands use `--before no-reset`. They talk to the stub already running, so the stock reader cannot start in between and drop USB.
+- Only the last command resets the chip (`--after hard-reset`).
 
-## 4. Gate 0: read-only check (authorisation 0)
+**Output.** esptool prints the MAC address, and on a failed write the MD5 of the file. Both stay out of every report.
 
-```powershell
-esptool --chip esp32s3 --port COMx --baud 460800 flash-id
-#   expect: Detected flash size: 16MB
-esptool --chip esp32s3 --port COMx --baud 460800 verify-flash 0x0 <backup.bin>
-#   expect: Verification successful (digest matched).
+## 4. Gate 0: read-only check (authorisation 0, done in Loop 007a)
+
+```bash
+$ET --before default-reset --after no-reset-stub flash-id
+#   expect: 16MB, manufacturer 0x0b, device 0x4018
+$ET --before no-reset --after no-reset-stub verify-flash --flash-mode keep --flash-freq keep --flash-size keep 0x0 $BACKUP
 ```
 
-Nothing is written. `verify-flash` asks the chip for the digest of each region and compares it with the file.
+Nothing is written. `verify-flash` asks the chip for the MD5 of each region and compares it with the file. Raw data is read only with `--diff`, which is never used here.
 
-- **It matches:** the restore test would write back exactly the bytes already on the chip.
-- **Only the system regions match** (D-027, the usual case): the reader has rewritten its settings and data since the backup; gate 0 passes.
-- **It fails in a system region:** stop. The owner reads a fresh backup and repeats gate 0. A write is never forced over a mismatch.
+- **The full image matches:** the restore would write back exactly the bytes already on the chip.
+- **The full image differs** (D-027, the usual case): repeat `verify-flash` per system region, with region files cut from the backup:
+  - bootloader 0x0;
+  - partition table 0x8000;
+  - otadata 0xE000;
+  - app0 0x10000;
+  - app1 0x7F0000;
+  - coredump 0xFE4000.
+
+  If all six match, only the reader's settings and data changed, and gate 0 passes.
+- **A system region differs:** stop. A write is never forced over a mismatch.
 
 ## 4b. Step C: restore test (authorisation 1)
 
-```powershell
-esptool --chip esp32s3 --port COMx --baud 460800 flash-id
-#   expect: Detected flash size: 16MB   (esptool 5.3.0 prints the size this way)
-esptool --chip esp32s3 --port COMx --baud 460800 write-flash --flash-mode keep --flash-freq keep --flash-size keep 0x0 <backup.bin>
-esptool --chip esp32s3 --port COMx --baud 460800 verify-flash 0x0 <backup.bin>
-#   expect: Verification successful (digest matched).   (esptool 5.3.0 source, cmds.py)
+```bash
+$ET --before default-reset --after no-reset-stub flash-id
+$ET --before no-reset --after no-reset-stub write-flash --flash-mode keep --flash-freq keep --flash-size keep 0x0 $BACKUP
+#   expect: Hash of data verified.   (write-flash always checks the MD5 after writing, esptool 5.3.0 cmds.py)
+$ET --before no-reset --after hard-reset verify-flash --flash-mode keep --flash-freq keep --flash-size keep 0x0 $BACKUP
+#   expect: Verification successful (digest matched).   (the full image this time: the reader has not run)
 ```
 
-Then unplug, power on, and check that the stock reader starts with the owner's account and books as before.
+**What each option does.**
+- `write-flash` erases and writes the 16 MiB, then compares the MD5 of the file with the chip's.
+- `--flash-mode keep --flash-freq keep --flash-size keep` stops esptool from editing the bootloader header, so the bytes written are exactly the backup's. These are the defaults in 5.3.0, written out on purpose.
+- Never used: `--force`, `--erase-all`, `erase-flash`, `--diff-with`, `--encrypt`, and any `efuse`, `write-flash-status` or `--no-stub` command.
 
-`--flash-mode keep --flash-freq keep --flash-size keep` (the defaults in esptool 5.3.0, written out on purpose) stops esptool from editing the bootloader header, so the bytes written are exactly the backup's. A 16 MB write at 460 800 baud takes about 4–6 minutes *(hypothesis)*.
+**Then.** The final hard reset starts the stock reader. If it does not leave USB on its own, the owner unplugs it and powers it on. The owner checks that the reader starts with the account, books and settings of the backup time. The reader's settings, the sleep delay included, come back to their value at backup time.
+
+*Hypothesis:* the write takes a few minutes over USB-Serial/JTAG. If the link drops during the write, the chip is in download mode with part of the flash new: re-attach, rerun the same three commands. The ROM download mode does not depend on the flash content.
 
 ## 5. Step F: install RC1 (authorisation 2)
 
-```powershell
-cd <rc1>
-Get-FileHash firmware.bin -Algorithm SHA256       # must equal SHA256SUMS
-esptool --chip esp32s3 --port COMx --baud 460800 write-flash --flash-mode keep --flash-freq keep --flash-size keep 0x10000 firmware.bin
-esptool --chip esp32s3 --port COMx --baud 460800 verify-flash 0x10000 firmware.bin
+```bash
+RC1=build/release/pocket-brain-x4pro-rc1
+(cd $RC1 && sha256sum -c SHA256SUMS)                 # must print OK for firmware.bin
+$ET --before default-reset --after no-reset-stub flash-id
+$ET --before no-reset --after no-reset-stub write-flash --flash-mode keep --flash-freq keep --flash-size keep 0x10000 $RC1/firmware.bin
+$ET --before no-reset --after hard-reset verify-flash --flash-mode keep --flash-freq keep --flash-size keep 0x10000 $RC1/firmware.bin
 ```
+
+Only app0 is written. The bootloader, the partition table, otadata, nvs and littlefs stay as they are (D-016).
 
 **What to check after the first boot.** Each item is a first-run measure, carried over from Loops 003 and 004:
 
@@ -115,7 +140,7 @@ The rollback is the step C write: the full backup back at 0x0, then `verify-flas
 
 Afterwards, delete `~/.config/pocket-brain/pocketbrain.local.*` on the computers. Those tokens no longer exist on the device.
 
-**If the device no longer answers on USB**, put it in download mode and repeat the rollback.
+**If the device no longer answers on USB** (for example RC1 does not boot, or resets in a loop), first try the same commands again: `--before default-reset` resets through the USB-Serial/JTAG peripheral, which works while the chip is powered *(hypothesis for a crashing app)*. If that fails, put it in download mode by hand and repeat the rollback.
 
 - **Hypothesis, never tried:** GPIO0 is the Left button ([x4pro-flash-map.md](x4pro-flash-map.md)), so holding Left while powering on should enter download mode.
 - **Established:** USB download mode works. Three full reads went through it.

@@ -80,7 +80,7 @@ e9358775e0e7888d6a1ce5f60a3c4e7262a4a8210a6c1262d4ec7bb55e2421c5  build-info.jso
 
 There are two separate authorisations, in this order. Each covers only what it names.
 
-1. **Restore test.** On the X4 Pro, connected to Windows on port `COMx`:
+1. **Restore test.** On the X4 Pro, attached to WSL as `/dev/ttyACM0` (D-027):
    - write the owner's backup file back over the whole 16 MB flash at offset 0x0;
    - run `verify-flash`.
 

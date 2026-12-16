@@ -46,7 +46,7 @@ The owner's directive of 2026-12-15: run the software loops one after another, w
 
 1. ~~Second backup read with a matching SHA-256~~: done (`x4-second` = `x4-third`).
 2. ~~A copy of the restore image on another disk~~: done (owner); `C:\Backup` closed to other local accounts (recommended).
-3. esptool 5.3.0 on Windows (owner). The port is known: COM7.
+3. ~~esptool reaches the device~~: done in WSL through usbipd (Loop 007a); the procedure is written for it.
 4. Owner confirmation of D-015 to D-026 (D-027 accepted).
 5. ~~Authorisation 0, read-only gate 0~~: done in Loop 007a; `x4-fourth.bin` matches the device's six system regions (D-027).
 6. Authorisation 1: restore test, then the device checked by the owner.
