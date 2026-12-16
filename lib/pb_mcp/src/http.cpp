@@ -89,6 +89,17 @@ HttpResponse HttpService::handle(const HttpRequest& request) {
   if (request.body.size() > kMaxBodyBytes) {
     return simple_error(413, "too_large", "request body is larger than 64 KB");
   }
+  const bool needs_auth =
+      (request.path == "/mcp" || request.path == "/pair") && request.method == "POST";
+  if (needs_auth && limiter_ != nullptr) {
+    const std::uint64_t wait_ms = limiter_->retry_after_ms(request.client);
+    if (wait_ms > 0) {
+      HttpResponse response = simple_error(
+          429, "too_many_attempts", "too many failed attempts from this address; wait and retry");
+      response.headers.emplace_back("Retry-After", std::to_string((wait_ms + 999) / 1000));
+      return response;
+    }
+  }
   if (request.path == "/mcp") {
     if (request.method == "POST") {
       return handle_mcp(request);
@@ -113,6 +124,9 @@ HttpResponse HttpService::handle_mcp(const HttpRequest& request) {
   const std::optional<Principal> caller =
       tokens_.authenticate(bearer_token(request.header("authorization")));
   if (!caller) {
+    if (limiter_ != nullptr) {
+      limiter_->record_failure(request.client);
+    }
     HttpResponse response = simple_error(
         401, "unauthorized",
         "Missing or invalid bearer token. To pair this agent: on the device choose "
@@ -120,6 +134,9 @@ HttpResponse HttpService::handle_mcp(const HttpRequest& request) {
         "See GET /.well-known/pocket-brain.");
     response.headers.emplace_back("WWW-Authenticate", "Bearer realm=\"pocket-brain\"");
     return response;
+  }
+  if (limiter_ != nullptr) {
+    limiter_->record_success(request.client);
   }
   if (!media_type_is(request.header("content-type"), "application/json")) {
     return simple_error(415, "unsupported_media_type", "Content-Type must be application/json");
@@ -162,6 +179,9 @@ HttpResponse HttpService::handle_pair_request(const HttpRequest& request) {
   const PairingRequestResult result =
       pairing_.request(body["code"].as<std::string_view>(),
                        body["client_name"].as<std::string_view>(), scopes.value_or(kScopeNone));
+  if (result.error == PairingRequestError::WrongCode && limiter_ != nullptr) {
+    limiter_->record_failure(request.client);
+  }
   if (result.error != PairingRequestError::None) {
     const int status = result.error == PairingRequestError::WrongCode          ? 403
                        : result.error == PairingRequestError::AlreadyRequested ? 409
@@ -220,6 +240,10 @@ HttpResponse HttpService::discovery() const {
   versions.add(kLegacyVersionOlder);
   doc["auth"] = "bearer token from device-confirmed pairing";
   doc["pairing_open"] = pairing_.active();
+  if (!config_.tls_pin.empty()) {
+    doc["scheme"] = "https";
+    doc["tls_pin"] = "sha256//" + config_.tls_pin;
+  }
   return json_response(200, doc);
 }
 

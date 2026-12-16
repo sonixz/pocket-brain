@@ -172,13 +172,18 @@ std::string_view describe(PairingRequestError error) noexcept {
   return "unknown error";
 }
 
-std::string pairing_qr_payload(std::string_view host, std::uint16_t port, std::string_view code) {
+std::string pairing_qr_payload(std::string_view host, std::uint16_t port, std::string_view code,
+                               std::string_view pin) {
   std::string out = "pocketbrain://pair?host=";
   out += host;
   out += "&port=";
   out += std::to_string(port);
   out += "&code=";
   out += code;
+  if (!pin.empty()) {
+    out += "&pin=";
+    out += pin;
+  }
   return out;
 }
 

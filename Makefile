@@ -10,20 +10,33 @@ CXXFLAGS ?= -O2 -g
 INCLUDES := -Ilib/pb_core/include -Ilib/pb_mcp/include -Ilib/pb_memory/include -Ilib/pb_memory/host \
             -isystem third_party/ArduinoJson
 BUILD    := build/host
+# mbedTLS (same library and version as ESP-IDF) for pb_tls and pbsim, fetched
+# and checked by tools/fetch-mbedtls.sh. Override MBEDTLS_DIR to share a copy.
+MBEDTLS_DIR ?= build/third_party
+MBEDTLS  := $(MBEDTLS_DIR)/mbedtls-3.6.6
+MBEDTLS_LIBS := $(MBEDTLS)/library/libmbedtls.a $(MBEDTLS)/library/libmbedx509.a \
+                $(MBEDTLS)/library/libmbedcrypto.a
+TLS_INC  := -Ilib/pb_tls/include -isystem $(MBEDTLS)/include
 CLANG_FORMAT ?= clang-format
 
 CORE_SRC := $(wildcard lib/pb_core/src/*.cpp)
 MCP_SRC  := $(wildcard lib/pb_mcp/src/*.cpp)
 MEM_SRC  := $(wildcard lib/pb_memory/src/*.cpp) lib/pb_memory/host/folder_note_store.cpp
+TLS_SRC  := $(wildcard lib/pb_tls/src/*.cpp)
 HEADERS  := $(wildcard lib/pb_core/include/pb/*.hpp lib/pb_mcp/include/pb/mcp/*.hpp \
-            lib/pb_memory/include/pb/memory/*.hpp lib/pb_memory/host/*.hpp)
-SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(HEADERS) test/host/test_main.cpp test/host/test_mcp.cpp \
-            test/host/test_memory.cpp \
-            tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp src/main.cpp
+            lib/pb_memory/include/pb/memory/*.hpp lib/pb_memory/host/*.hpp \
+            lib/pb_tls/include/pb/tls/*.hpp)
+SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(HEADERS) test/host/test_main.cpp \
+            test/host/test_mcp.cpp test/host/test_memory.cpp test/host/test_tls.cpp \
+            tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
+            tools/pbsim/tls_stream.hpp src/main.cpp
 
 .PHONY: all test e2e sim lint format format-check scan clean
 
-all: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/pbcard $(BUILD)/pbsim
+all: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/pbcard $(BUILD)/pbsim
+
+$(MBEDTLS_LIBS) &:
+	bash tools/fetch-mbedtls.sh $(MBEDTLS_DIR)
 
 $(BUILD)/test_core: $(CORE_SRC) test/host/test_main.cpp $(HEADERS)
 	@mkdir -p $(BUILD)
@@ -40,32 +53,40 @@ $(BUILD)/test_memory: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) test/host/test_memory.cp
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) \
 	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) test/host/test_memory.cpp -o $@
 
-$(BUILD)/pbsim: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) tools/pbsim/pbsim.cpp $(HEADERS)
+$(BUILD)/test_tls: $(CORE_SRC) $(MCP_SRC) $(TLS_SRC) test/host/test_tls.cpp $(HEADERS) $(MBEDTLS_LIBS)
 	@mkdir -p $(BUILD)
-	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) tools/pbsim/pbsim.cpp -o $@
+	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) $(TLS_INC) \
+	  $(CORE_SRC) $(MCP_SRC) $(TLS_SRC) test/host/test_tls.cpp $(MBEDTLS_LIBS) -o $@
+
+$(BUILD)/pbsim: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
+                tools/pbsim/tls_stream.hpp $(HEADERS) $(MBEDTLS_LIBS)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(TLS_INC) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) \
+	  tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp $(MBEDTLS_LIBS) -o $@
 
 $(BUILD)/pbcard: $(CORE_SRC) tools/pbcard/pbcard.cpp $(HEADERS)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(CORE_SRC) tools/pbcard/pbcard.cpp -o $@
 
-test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/pbcard
+test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/pbcard
 	./$(BUILD)/test_core
 	./$(BUILD)/test_mcp
 	./$(BUILD)/test_memory
+	./$(BUILD)/test_tls
 	./$(BUILD)/pbcard check test/fixtures/card-good
 	! ./$(BUILD)/pbcard check test/fixtures/card-bad > /dev/null
 
 # Lint = strict compile of every translation unit with all warnings as errors.
-lint:
-	$(CXX) $(CXXSTD) $(WARN) -fsyntax-only $(INCLUDES) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) \
-	  test/host/test_main.cpp test/host/test_mcp.cpp test/host/test_memory.cpp \
-	  tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp
+lint: $(MBEDTLS_LIBS)
+	$(CXX) $(CXXSTD) $(WARN) -fsyntax-only $(INCLUDES) $(TLS_INC) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) \
+	  test/host/test_main.cpp test/host/test_mcp.cpp test/host/test_memory.cpp test/host/test_tls.cpp \
+	  tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp
 
 # End-to-end: real HTTP requests (curl) against the running simulator.
 e2e: $(BUILD)/pbsim
 	bash test/e2e/pbsim_e2e.sh $(BUILD)/pbsim
 
-# Run the simulator interactively (127.0.0.1:8765, data in build/pbsim/).
+# Run the simulator interactively (https://127.0.0.1:8765, data in build/pbsim/).
 sim: $(BUILD)/pbsim
 	@mkdir -p build/pbsim
 	./$(BUILD)/pbsim --card build/pbsim/card --state build/pbsim/tokens.json

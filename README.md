@@ -35,7 +35,7 @@ See [ROADMAP.md](ROADMAP.md).
 
 ```sh
 make test          # builds with sanitizers, runs the core, MCP and memory unit tests and pbcard checks
-make e2e           # starts pbsim and drives it with curl like a coding agent
+make e2e           # starts pbsim and drives it over pinned HTTPS like a coding agent
 make lint          # strict compile, all warnings are errors
 make format-check  # clang-format check (make format to fix)
 make scan          # public-safety scan: secrets and hardware identifiers
@@ -54,28 +54,28 @@ make
 ## Try the MCP server in the simulator
 
 ```sh
-make sim                                   # pbsim on http://127.0.0.1:8765/mcp
+make sim                                   # pbsim on https://localhost:8765/mcp
 ```
 
-In the pbsim terminal type `pair`: it prints a code (the device would show it as a QR code). From another terminal, the agent asks to pair:
+pbsim speaks HTTPS only, with its own self-signed certificate. It prints the certificate pin when it starts. In the pbsim terminal type `pair`: it prints a code and the QR payload (the device shows the same text as a QR code). From another terminal, pair your agent in one command, using the QR payload:
 
 ```sh
-curl -s -H 'Content-Type: application/json' \
-  -d '{"code":"<CODE>","client_name":"My agent","scopes":["read"]}' http://127.0.0.1:8765/pair
+tools/pb-pair.sh 'pocketbrain://pair?host=localhost&port=8765&code=<CODE>&pin=<PIN>'
 ```
 
-Type `approve` in pbsim, then fetch the token **once** with `curl -s http://127.0.0.1:8765/pair/<request_id>`. Use it as `Authorization: Bearer <token>` on `POST /mcp`. `tokens` lists paired agents and `revoke <id>` removes one. See [test/e2e/pbsim_e2e.sh](test/e2e/pbsim_e2e.sh) for every request.
+Type `approve` in pbsim. `pb-pair` then saves the token in `~/.config/pocket-brain/localhost.token` (mode 600) and the certificate next to it. It prints the command that adds Pocket Brain to Claude Code. Add `--write` to ask for write permission. `tokens` in pbsim lists paired agents and `revoke <id>` removes one.
 
 pbsim reads the notes in `build/pbsim/card` (put a few `.md` files in `Projects/` or `Areas/` before `make sim`). Ask what you know about something:
 
 ```sh
-curl -s -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -H 'Authorization: Bearer <token>' \
+curl -s -k --pinnedpubkey 'sha256//<PIN printed by pbsim>' \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -H "Authorization: Bearer $(cat ~/.config/pocket-brain/localhost.token)" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pb_memory_search","arguments":{"query":"e-ink reader"}}}' \
-  http://127.0.0.1:8765/mcp
+  https://localhost:8765/mcp
 ```
 
-The answer lists the best notes first, with their path and a short excerpt. `pb_read_note` returns one note and `pb_list_notes` lists them.
+`-k` only skips the certificate-authority check. `--pinnedpubkey` still refuses any certificate that is not the device's. The answer lists the best notes first, with their path and a short excerpt. `pb_read_note` returns one note and `pb_list_notes` lists them. See [test/e2e/pbsim_e2e.sh](test/e2e/pbsim_e2e.sh) for every request.
 
 ## Build the firmware (no upload)
 

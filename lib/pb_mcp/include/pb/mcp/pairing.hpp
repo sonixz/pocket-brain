@@ -101,6 +101,8 @@ std::string_view describe(PairingRequestError error) noexcept;
 
 // The text encoded in the pairing QR code, e.g.
 // "pocketbrain://pair?host=pocketbrain.local&port=8765&code=ABCDEFGH"
-std::string pairing_qr_payload(std::string_view host, std::uint16_t port, std::string_view code);
+// `pin` is the certificate pin in URL-safe base64 without padding (empty: omitted).
+std::string pairing_qr_payload(std::string_view host, std::uint16_t port, std::string_view code,
+                               std::string_view pin = {});
 
 }  // namespace pb::mcp

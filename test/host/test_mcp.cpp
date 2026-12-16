@@ -214,6 +214,8 @@ void test_pairing() {
 
   CHECK(pairing_qr_payload("pocketbrain.local", 8765, "ABCDEFGH") ==
         "pocketbrain://pair?host=pocketbrain.local&port=8765&code=ABCDEFGH");
+  CHECK(pairing_qr_payload("pocketbrain.local", 8765, "ABCDEFGH", "a-b_c") ==
+        "pocketbrain://pair?host=pocketbrain.local&port=8765&code=ABCDEFGH&pin=a-b_c");
 }
 
 // --- MCP server ---------------------------------------------------------------
@@ -540,6 +542,70 @@ void test_tunnel() {
 
 }  // namespace
 
+void test_rate_limit() {
+  FakeClock clock;
+  AuthRateLimiter limiter(clock);
+  for (std::uint32_t i = 0; i + 1 < AuthRateLimiter::kFreeFailures; ++i) {
+    limiter.record_failure("10.0.0.9");
+  }
+  CHECK(limiter.retry_after_ms("10.0.0.9") == 0);
+  limiter.record_failure("10.0.0.9");  // fifth failure: one second
+  CHECK(limiter.retry_after_ms("10.0.0.9") == 1000);
+  CHECK(limiter.retry_after_ms("10.0.0.8") == 0);  // other clients unaffected
+  limiter.record_failure("10.0.0.9");
+  CHECK(limiter.retry_after_ms("10.0.0.9") == 2000);  // doubles
+  for (int i = 0; i < 40; ++i) {
+    limiter.record_failure("10.0.0.9");
+  }
+  CHECK(limiter.retry_after_ms("10.0.0.9") == AuthRateLimiter::kMaxDelayMs);  // capped
+  clock.now += AuthRateLimiter::kMaxDelayMs;
+  CHECK(limiter.retry_after_ms("10.0.0.9") == 0);
+  limiter.record_success("10.0.0.9");
+  CHECK(limiter.tracked() == 0);
+  for (int i = 0; i < 100; ++i) {
+    limiter.record_failure("10.1.0." + std::to_string(i));
+  }
+  CHECK(limiter.tracked() == AuthRateLimiter::kMaxClients);  // bounded table
+
+  // Through HttpService: bad tokens lead to 429 with Retry-After; others still served.
+  CountingRandom random;
+  TokenStore tokens(random, clock);
+  PairingManager pairing(tokens, random, clock);
+  MemorySink sink;
+  McpServer server{ServerInfo{}};
+  register_notebook_tools(server, sink);
+  DeviceConfig config;
+  config.tls_pin = "PIN=";
+  HttpService http(server, tokens, pairing, config);
+  AuthRateLimiter http_limiter(clock);
+  http.set_rate_limiter(&http_limiter);
+  const std::string ping = R"({"jsonrpc":"2.0","id":1,"method":"ping"})";
+  HttpRequest bad = post_mcp(ping, "pbt_wrong");
+  bad.client = "192.168.1.66";
+  for (std::uint32_t i = 0; i < AuthRateLimiter::kFreeFailures; ++i) {
+    CHECK(http.handle(bad).status == 401);
+  }
+  const HttpResponse blocked = http.handle(bad);
+  CHECK(blocked.status == 429 && blocked.header("Retry-After") == "1");
+  HttpRequest pair_attempt;
+  pair_attempt.method = "POST";
+  pair_attempt.path = "/pair";
+  pair_attempt.client = bad.client;
+  pair_attempt.headers.emplace_back("content-type", "application/json");
+  pair_attempt.body = R"({"code":"AAAAAAAA","client_name":"x","scopes":["read"]})";
+  CHECK(http.handle(pair_attempt).status == 429);  // pairing is limited too
+  HttpRequest other = post_mcp(ping, "pbt_wrong");
+  other.client = "192.168.1.67";
+  CHECK(http.handle(other).status == 401);
+
+  HttpRequest well_known;
+  well_known.method = "GET";
+  well_known.path = "/.well-known/pocket-brain";
+  const std::string discovery = http.handle(well_known).body;
+  CHECK(discovery.find("\"tls_pin\":\"sha256//PIN=\"") != std::string::npos);
+  CHECK(discovery.find("\"scheme\":\"https\"") != std::string::npos);
+}
+
 int main() {
   test_sha256();
   test_encodings();
@@ -549,6 +615,7 @@ int main() {
   test_server_modern();
   test_http();
   test_tunnel();
+  test_rate_limit();
   std::printf("%d checks, %d failures\n", g_checks, g_failures);
   return g_failures == 0 ? 0 : 1;
 }

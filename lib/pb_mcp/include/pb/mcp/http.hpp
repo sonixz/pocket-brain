@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "pb/mcp/pairing.hpp"
+#include "pb/mcp/rate_limit.hpp"
 #include "pb/mcp/server.hpp"
 #include "pb/mcp/tokens.hpp"
 
@@ -28,6 +29,7 @@ struct HttpRequest {
   std::string path;                                          // without the query string
   std::vector<std::pair<std::string, std::string>> headers;  // names in lowercase
   std::string body;
+  std::string client;  // peer address, for the failed-authentication back-off
 
   // First value of a header (name in lowercase), or "".
   [[nodiscard]] std::string_view header(std::string_view lowercase_name) const;
@@ -48,6 +50,9 @@ struct DeviceConfig {
   // Browser origins allowed to call the device. Agents do not send Origin;
   // browsers do, and an unknown Origin is refused (DNS rebinding protection).
   std::vector<std::string> allowed_origins;
+  // Base64 SHA-256 of the TLS certificate's public key; announced in discovery
+  // and the pairing QR code so agents can pin it. Empty = no TLS (tests only).
+  std::string tls_pin;
 };
 
 class HttpService {
@@ -56,6 +61,8 @@ class HttpService {
       : server_(server), tokens_(tokens), pairing_(pairing), config_(std::move(config)) {}
 
   HttpResponse handle(const HttpRequest& request);
+  // Optional: back off clients that present bad tokens or pairing codes.
+  void set_rate_limiter(AuthRateLimiter* limiter) { limiter_ = limiter; }
 
   static constexpr std::size_t kMaxBodyBytes = 64 * 1024;
 
@@ -69,6 +76,7 @@ class HttpService {
   TokenStore& tokens_;
   PairingManager& pairing_;
   DeviceConfig config_;
+  AuthRateLimiter* limiter_ = nullptr;
 };
 
 // mDNS advertisement the firmware should publish (design; see docs).

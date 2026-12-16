@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # End-to-end smoke test: starts pbsim and drives it with curl like a coding agent.
+# Everything goes over HTTPS pinned to the simulator's certificate.
 # The script plays the device owner by writing commands to pbsim's stdin.
 # Usage: bash test/e2e/pbsim_e2e.sh [path-to-pbsim]
 set -euo pipefail
 PBSIM=${1:-build/host/pbsim}
 WORK=$(mktemp -d)
 PORT=${PBSIM_PORT:-18765}
-BASE="http://127.0.0.1:$PORT"
+BASE="https://localhost:$PORT"
 mkfifo "$WORK/device"
 # A small synthetic card, like the one an owner would have (no real notes).
 mkdir -p "$WORK/card/Projects" "$WORK/card/Areas" "$WORK/card/Resources"
@@ -21,7 +22,24 @@ trap cleanup EXIT
 fail() { echo "E2E FAIL: $*"; echo "--- pbsim log"; cat "$WORK/pbsim.log"; exit 1; }
 step() { echo "== $*"; }
 
-for _ in $(seq 50); do curl -s -o /dev/null "$BASE/.well-known/pocket-brain" && break; sleep 0.1; done
+PIN=""
+for _ in $(seq 100); do PIN=$(sed -n 's/.*certificate pin \(sha256\/\/[A-Za-z0-9+\/=]*\).*/\1/p' "$WORK/pbsim.log"); [ -n "$PIN" ] && break; sleep 0.1; done
+[ -n "$PIN" ] || fail "pbsim printed no certificate pin"
+for _ in $(seq 50); do command curl -sk --pinnedpubkey "$PIN" -o /dev/null "$BASE/.well-known/pocket-brain" && break; sleep 0.1; done
+
+step "0. TLS: pinned HTTPS works; wrong pin, no pin and plain HTTP do not"
+command curl -sk --pinnedpubkey "$PIN" "$BASE/.well-known/pocket-brain" | tee "$WORK/r"; echo
+grep -q "\"tls_pin\":\"$PIN\"" "$WORK/r" || fail "discovery does not announce the pin"
+rc=0; command curl -sk --pinnedpubkey "sha256//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" -o /dev/null "$BASE/.well-known/pocket-brain" || rc=$?
+[ "$rc" = 90 ] || fail "a wrong pin was not refused by curl (exit $rc)"
+rc=0; command curl -s -o /dev/null "$BASE/.well-known/pocket-brain" || rc=$?
+[ "$rc" = 60 ] || fail "an unpinned, unverified connection was not refused (exit $rc)"
+rc=0; command curl -s -m 5 -o /dev/null "http://localhost:$PORT/mcp" -d '{}' || rc=$?
+[ "$rc" != 0 ] || fail "plain HTTP got an answer"
+echo "wrong pin: curl exit 90; no pin: exit 60; plain HTTP: exit $rc (no answer)"
+
+# From here on, every curl call is pinned to the simulator's certificate.
+curl() { command curl -k --pinnedpubkey "$PIN" "$@"; }
 
 MCP_HEADERS=(-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream')
 META='"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{"name":"e2e","version":"1"}}'
@@ -116,6 +134,34 @@ code=$(curl -s -o /dev/null -w '%{http_code}' "${MCP_HEADERS[@]}" -H 'Origin: ht
 [ "$code" = 403 ] || fail "origin not refused ($code)"
 grep -q pbt_ "$WORK/tokens.json" && fail "plaintext token in state file"
 [ "$(stat -c %a "$WORK/tokens.json")" = 600 ] || fail "state file permissions"
+[ "$(stat -c %a "$WORK/identity.pem")" = 600 ] || fail "identity file permissions"
+grep -q "PRIVATE KEY" "$WORK/pbsim.log" && fail "private key in the device log"
+grep -q "$WRITE_TOKEN" "$WORK/pbsim.log" && fail "token in the device log"
+
+step "8b. one-command pairing with tools/pb-pair.sh, as written in the README"
+echo "pair" >&3
+for _ in $(seq 50); do QR=$(sed -n 's/.*QR payload: \(pocketbrain:[^ ]*\).*/\1/p' "$WORK/pbsim.log" | tail -1); [ -n "$QR" ] && [ "$QR" != "$(cat "$WORK/last-qr" 2>/dev/null)" ] && grep -q "code=$(sed -n 's/.*Code: \([A-Z2-7]\{8\}\).*/\1/p' "$WORK/pbsim.log" | tail -1)" <<< "$QR" && break; sleep 0.1; done
+echo "$QR" > "$WORK/last-qr"
+bash tools/pb-pair.sh "$QR" --name "E2E pb-pair" --out "$WORK/agent" > "$WORK/pb-pair.out" 2>&1 &
+PAIR_PID=$!
+for _ in $(seq 50); do grep -q '"E2E pb-pair" asks' "$WORK/pbsim.log" && break; sleep 0.1; done
+echo "approve" >&3
+wait "$PAIR_PID" || { cat "$WORK/pb-pair.out"; fail "pb-pair failed"; }
+cat "$WORK/pb-pair.out"
+grep -q pbt_ "$WORK/pb-pair.out" && fail "pb-pair printed the token"
+[ "$(stat -c %a "$WORK/agent/localhost.token")" = 600 ] || fail "token file permissions"
+PAIRED=$(cat "$WORK/agent/localhost.token")
+# The saved certificate works as a trust anchor by name (how Node-based MCP clients trust it).
+command curl -s --cacert "$WORK/agent/localhost.pem" "${MCP_HEADERS[@]}" -H "Authorization: Bearer $PAIRED" \
+  -H 'MCP-Protocol-Version: 2025-11-25' -d '{"jsonrpc":"2.0","id":10,"method":"ping"}' "$BASE/mcp" | tee "$WORK/r"; echo
+grep -q '"result":{}' "$WORK/r" || fail "the saved certificate and token do not work"
+
+step "9. repeated bad tokens are slowed down (429 with Retry-After)"
+for _ in 1 2 3 4 5; do curl -s -o /dev/null "${MCP_HEADERS[@]}" -H "Authorization: Bearer pbt_wrong" -d '{"jsonrpc":"2.0","id":8,"method":"ping"}' "$BASE/mcp"; done
+code=$(curl -s -D "$WORK/h" -o /dev/null -w '%{http_code}' "${MCP_HEADERS[@]}" -H "Authorization: Bearer $WRITE_TOKEN" -d '{"jsonrpc":"2.0","id":9,"method":"ping"}' "$BASE/mcp")
+[ "$code" = 429 ] || fail "no back-off after bad tokens ($code)"
+grep -qi '^retry-after: 1' "$WORK/h" || fail "no Retry-After"
+echo "after 5 bad tokens: $code, $(grep -i '^retry-after' "$WORK/h" | tr -d '\r')"
 
 echo "--- device log"
 cat "$WORK/pbsim.log"

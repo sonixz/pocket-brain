@@ -8,8 +8,10 @@
 //
 // Usage: pbsim [--host 127.0.0.1] [--port 8765] [--card DIR] [--state FILE]
 //              [--advertise HOST]
-// Defaults bind to 127.0.0.1 only. Tokens are never printed except in the
-// one-time pairing response sent to the agent.
+// Defaults bind to 127.0.0.1 only. HTTPS only: the simulator makes its own
+// P-256 key and self-signed certificate (identity.pem next to the state file,
+// mode 0600) and prints the pin agents use. Tokens and the private key are
+// never printed; a token appears only in the one-time pairing response.
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netinet/in.h>
@@ -37,8 +39,11 @@
 #include "folder_note_store.hpp"
 #include "pb/mcp/http.hpp"
 #include "pb/mcp/notebook_tools.hpp"
+#include "pb/mcp/rate_limit.hpp"
 #include "pb/memory/engine.hpp"
 #include "pb/memory/memory_tools.hpp"
+#include "pb/tls/identity.hpp"
+#include "tls_stream.hpp"
 
 namespace fs = std::filesystem;
 using namespace pb::mcp;
@@ -111,7 +116,7 @@ std::string lower(std::string text) {
 }
 
 // Reads one HTTP/1.1 request. Returns false on malformed or oversized input.
-bool read_request(int fd, HttpRequest& request) {
+bool read_request(pbsim::TlsStream& stream, HttpRequest& request) {
   std::string data;
   char buffer[4096];
   std::size_t header_end = std::string::npos;
@@ -119,7 +124,7 @@ bool read_request(int fd, HttpRequest& request) {
     if (data.size() > 16 * 1024) {
       return false;
     }
-    const ssize_t n = ::recv(fd, buffer, sizeof buffer, 0);
+    const ssize_t n = stream.read(buffer, sizeof buffer);
     if (n <= 0) {
       return false;
     }
@@ -162,7 +167,7 @@ bool read_request(int fd, HttpRequest& request) {
   }
   request.body = data.substr(header_end + 4);
   while (request.body.size() < content_length) {
-    const ssize_t n = ::recv(fd, buffer, sizeof buffer, 0);
+    const ssize_t n = stream.read(buffer, sizeof buffer);
     if (n <= 0) {
       return false;
     }
@@ -170,17 +175,6 @@ bool read_request(int fd, HttpRequest& request) {
   }
   request.body.resize(content_length);
   return true;
-}
-
-void send_all(int fd, const std::string& data) {
-  std::size_t sent = 0;
-  while (sent < data.size()) {
-    const ssize_t n = ::send(fd, data.data() + sent, data.size() - sent, MSG_NOSIGNAL);
-    if (n <= 0) {
-      return;
-    }
-    sent += static_cast<std::size_t>(n);
-  }
 }
 
 std::string serialize(const HttpResponse& response) {
@@ -201,6 +195,7 @@ struct Options {
   std::string advertise;
   fs::path card = "pbsim-card";
   fs::path state = "pbsim-tokens.json";
+  std::string pin;  // filled at start from the identity
 };
 
 bool parse_options(int argc, char** argv, Options& options) {
@@ -229,19 +224,68 @@ bool parse_options(int argc, char** argv, Options& options) {
     }
   }
   if (options.advertise.empty()) {
-    options.advertise = options.host;
+    // The certificate names localhost, not 127.0.0.1: advertise the name.
+    options.advertise = options.host == "127.0.0.1" ? "localhost" : options.host;
   }
   return true;
 }
 
-void save_tokens(const TokenStore& tokens, const fs::path& state) {
-  const fs::path temp = state.string() + ".tmp";
-  {
-    std::ofstream out(temp, std::ios::trunc);
-    out << tokens.to_json();
+// Writes a private file (mode 0600 from the start, then renamed into place).
+bool write_private(const fs::path& path, const std::string& content) {
+  const fs::path temp = path.string() + ".tmp";
+  ::unlink(temp.c_str());
+  const int fd = ::open(temp.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
+  if (fd < 0) {
+    return false;
   }
-  fs::permissions(temp, fs::perms::owner_read | fs::perms::owner_write);
-  fs::rename(temp, state);
+  const ssize_t written = ::write(fd, content.data(), content.size());
+  ::close(fd);
+  if (written != static_cast<ssize_t>(content.size())) {
+    return false;
+  }
+  std::error_code ec;
+  fs::rename(temp, path, ec);
+  return !ec;
+}
+
+void save_tokens(const TokenStore& tokens, const fs::path& state) {
+  if (!write_private(state, tokens.to_json())) {
+    std::fprintf(stderr, "error: cannot write token state %s\n", state.c_str());
+  }
+}
+
+// Loads the simulator's TLS identity, or makes one the first time.
+bool load_or_create_identity(const fs::path& file, pb::mcp::RandomSource& random,
+                             const std::string& advertise, pb::tls::Identity& identity,
+                             std::string& error) {
+  static constexpr std::string_view kCertStart = "-----BEGIN CERTIFICATE-----";
+  if (fs::exists(file)) {
+    std::ifstream in(file, std::ios::binary);
+    std::string text(16 * 1024, '\0');
+    in.read(text.data(), static_cast<std::streamsize>(text.size()));
+    text.resize(static_cast<std::size_t>(in.gcount()));
+    const std::size_t split = text.find(kCertStart);
+    if (split == std::string::npos) {
+      error = "no certificate in " + file.string();
+      return false;
+    }
+    return pb::tls::load_identity(random, text.substr(0, split), text.substr(split), identity,
+                                  error);
+  }
+  pb::tls::IdentityOptions options;
+  options.dns_names = {"pocketbrain.local", "localhost"};
+  if (advertise != "localhost" && advertise != "pocketbrain.local" &&
+      advertise.find_first_not_of("0123456789.") != std::string::npos) {
+    options.dns_names.push_back(advertise);
+  }
+  if (!pb::tls::generate_identity(random, options, identity, error)) {
+    return false;
+  }
+  if (!write_private(file, identity.key_pem + identity.cert_pem)) {
+    error = "cannot write " + file.string();
+    return false;
+  }
+  return true;
 }
 
 void device_command(const std::string& line, TokenStore& tokens, PairingManager& pairing,
@@ -253,7 +297,9 @@ void device_command(const std::string& line, TokenStore& tokens, PairingManager&
     const PairingStart start = pairing.start();
     std::printf("[device] Pairing open for %llu s. Code: %s\n[device] QR payload: %s\n",
                 static_cast<unsigned long long>(kPairingWindowMs / 1000), start.code.c_str(),
-                pairing_qr_payload(options.advertise, options.port, start.code).c_str());
+                pairing_qr_payload(options.advertise, options.port, start.code,
+                                   pb::tls::pin_for_url(options.pin))
+                    .c_str());
   } else if (command == "approve") {
     const auto pending = pairing.pending();
     if (!pending) {
@@ -347,10 +393,23 @@ int main(int argc, char** argv) {
   McpServer server{ServerInfo{}};
   register_notebook_tools(server, memory);
   pb::memory::register_memory_tools(server, memory);
+  const fs::path identity_file = options.state.parent_path() / "identity.pem";
+  pb::tls::Identity identity;
+  std::string tls_error;
+  pbsim::TlsServer tls;
+  if (!load_or_create_identity(identity_file, random, options.advertise, identity, tls_error) ||
+      !tls.init(random, identity, tls_error)) {
+    std::fprintf(stderr, "error: TLS identity: %s\n", tls_error.c_str());
+    return 2;
+  }
+  options.pin = identity.pin;
   DeviceConfig config;
   config.host = options.advertise;
   config.port = options.port;
+  config.tls_pin = identity.pin;
   HttpService http(server, tokens, pairing, config);
+  pb::mcp::AuthRateLimiter limiter(clock);
+  http.set_rate_limiter(&limiter);
 
   const int listener = ::socket(AF_INET, SOCK_STREAM, 0);
   const int yes = 1;
@@ -365,8 +424,10 @@ int main(int argc, char** argv) {
                  std::strerror(errno));
     return 2;
   }
-  std::printf("pbsim: Pocket Brain simulator listening on http://%s:%u (MCP at /mcp)\n",
+  std::printf("pbsim: Pocket Brain simulator listening on https://%s:%u (MCP at /mcp)\n",
               options.host.c_str(), options.port);
+  std::printf("pbsim: certificate pin sha256//%s (identity in %s)\n", identity.pin.c_str(),
+              identity_file.c_str());
   std::printf("pbsim: card folder %s, %zu note(s) indexed, %zu skipped, %zu paired agent(s).\n",
               options.card.c_str(), indexed.indexed, indexed.skipped, tokens.list().size());
   std::puts("pbsim: type `help` for device commands.");
@@ -391,21 +452,35 @@ int main(int argc, char** argv) {
       }
     }
     if ((fds[0].revents & POLLIN) != 0) {
-      const int client = ::accept(listener, nullptr, nullptr);
+      sockaddr_in peer{};
+      socklen_t peer_size = sizeof peer;
+      const int client = ::accept(listener, reinterpret_cast<sockaddr*>(&peer), &peer_size);
       if (client < 0) {
         continue;
       }
+      char peer_text[INET_ADDRSTRLEN] = "?";
+      ::inet_ntop(AF_INET, &peer.sin_addr, peer_text, sizeof peer_text);
       timeval timeout{2, 0};
       ::setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
+      ::setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof timeout);
+      pbsim::TlsStream stream(tls, client);
+      std::string handshake_error;
+      if (!stream.handshake(handshake_error)) {
+        std::printf("[tls] handshake refused from %s: %s\n", peer_text, handshake_error.c_str());
+        ::close(client);
+        continue;
+      }
       HttpRequest request;
+      request.client = peer_text;
       HttpResponse response;
-      if (read_request(client, request)) {
+      if (read_request(stream, request)) {
         response = http.handle(request);
       } else {
         response.status = 400;
         response.body = "{\"error\":\"bad_request\"}";
       }
-      send_all(client, serialize(response));
+      stream.write_all(serialize(response));
+      stream.close_notify();
       ::close(client);
       std::printf("[http] %s %s -> %d\n", request.method.c_str(), request.path.c_str(),
                   response.status);
