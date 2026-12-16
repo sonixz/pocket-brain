@@ -334,3 +334,21 @@ The owner read a fresh full backup, `x4-fourth.bin` (16 MiB), with the CrossPoin
 - A full-image match is only possible if the reader does not run between the backup and the check. This will rarely hold.
 
 **Gate 0 verdict: passed** under D-027. `x4-fourth.bin` is the restore image: its system regions match the device. The owner says the four backups are now also copied off this disk. If `x4-fourth.bin` is restored, the reader's settings and data come back as they were at backup time.
+
+## 10. Gate 1: restore test done (2026-12-16, 11:55–11:57, authorisation 1)
+
+The owner woke the device, attached it to WSL and said « Go, étape 1 ». The commands were those of [flash-procedure.md](flash-procedure.md) §4b.
+
+| Command | Result |
+|---|---|
+| `flash-id` (`--after no-reset-stub`) | Passed: 16 MB, manufacturer 0x0b, device 0x4018 |
+| `write-flash` of `x4-fourth.bin` at 0x0, size, mode and frequency kept | 16 MiB written in 71.6 s (4.3 MB compressed); `Hash of data verified.` |
+| `verify-flash 0x0 x4-fourth.bin`, then hard reset | `Verification successful (digest matched).` The full image matched for the first time, because the reader did not run in between |
+
+**Established:**
+- The owner reports that the stock reader restarted normally (« Oui, le lecteur a bien redémarré »).
+- The device held no personal data before the restore.
+- The rollback path is proven on this device. Gate 1: **passed**.
+
+**Next:** gate 2, RC1 at 0x10000, after D-016 is confirmed and with its own authorisation.
+
