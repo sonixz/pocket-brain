@@ -50,7 +50,7 @@ The owner's directive of 2026-12-15: run the software loops one after another, w
 4. Owner confirmation of D-015 to D-026 (D-027 accepted).
 5. ~~Authorisation 0, read-only gate 0~~: done in Loop 007a; `x4-fourth.bin` matches the device's six system regions (D-027).
 6. ~~Authorisation 1, restore test~~: done 2026-12-16; full image verified, stock reader restarted (owner).
-7. Authorisation 2: RC1 written at 0x10000.
+7. ~~Authorisation 2, RC1 written at 0x10000~~: done 2026-12-16; verified; CrossPoint boots (owner).
 
 Details: [docs/pre-flash-readiness.md](../docs/pre-flash-readiness.md) §6.
 

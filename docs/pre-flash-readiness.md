@@ -352,3 +352,20 @@ The owner woke the device, attached it to WSL and said « Go, étape 1 ». The c
 
 **Next:** gate 2, RC1 at 0x10000. D-016 was accepted by the owner the same day; the step needs its own authorisation.
 
+## 11. Gate 2: RC1 installed and booted (2026-12-16, 12:02–12:04, authorisation 2)
+
+The owner accepted D-016, woke and attached the device, and said « Go étape 2 ». The commands were those of [flash-procedure.md](flash-procedure.md) §5.
+
+| Command | Result |
+|---|---|
+| Hashes of the RC1 folder (`sha256sum -c SHA256SUMS`) and offline `check-app` against `x4-fourth.bin` | 4 of 4 OK; PASS, 1 warning (ESP-IDF 6.1 bootloader, 5.5 app) |
+| `flash-id` (`--after no-reset-stub`) | Passed |
+| `write-flash` of `firmware.bin` at 0x10000 | 5 620 608 B written in 39.9 s; `Hash of data verified.` |
+| `verify-flash` of the bootloader, partition table, otadata and `firmware.bin`, then hard reset | 4 of 4 `digest matched`: RC1 written; the bootloader, partition table and otadata are unchanged (D-016) |
+
+**Established:**
+- The owner reports that CrossPoint boots. The home screen shows « No Open Book », Browse Files, Library, File Transfer and Settings.
+- The stock ESP-IDF 6.1 bootloader starts the ESP-IDF 5.5 app. This removes the last warning of the offline check.
+
+**Not yet seen:** the Pocket Brain screens (identity, server, pairing) and the first-run measures. Rollback stays the gate 1 write of `x4-fourth.bin`.
+
