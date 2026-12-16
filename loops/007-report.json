@@ -1,0 +1,130 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-007",
+  "summary": "Loop 007 is a read-only hardware preflight. Nothing was written, erased or reset, no serial port was opened, and no esptool command ran against the device. The four Agent Manager launch parameters are requested and applied: brain and document verified by Agent Manager; loop0 unverified from Agent Manager's side but answering in this session; remote applied, its claude.ai visibility not visible from Agent Manager, and git remote reachable. The Loop 006 report validates with loop0; the owner has not accepted it yet. State found: the X4 Pro is now attached to WSL by usbipd. This session did not attach it. It appears as /dev/ttyACM0 (303A:1001, group dialout), no process holds it, and Windows no longer lists COM7. esptool is still absent on Windows. The existing esptool 5.3.0 in WSL (PlatformIO) reaches the attached device with no USB/IP change, so nothing was installed. x4-second and x4-third are still identical (hashes compared privately). No independent copy was found: there is only drive C:, and the usual user folders hold no other copy. The C:\\Backup permissions are unchanged and still open to other local accounts. RC1 passes SHA256SUMS and check-app (1 warning). The esptool 5.3.0 source was reviewed before any device command. Every connection reads eFuse registers for chip type, features and MAC; flash-id also reads the flash type from eFuse; verify-flash is digest-only without --diff. The mandate excludes any eFuse access, so the preflight stopped before its first device command. Preflight verdict: NO-GO, pending the owner's answer on the read-only eFuse register reads. First-flash recommendation, separate: not yet. Also fixed: the docs no longer use -ExecutionPolicy Bypass (the RemoteSigned policy allows the script from the repository on C:). The pre-flash script now reports when the device is attached to WSL, and its default release path works.",
+  "delivered": [
+    "Launch-parameter evidence for remote, brain, document and loop0",
+    "Loop 006 report validated; Loop 007 mission rendered and saved",
+    "Passive device state: attached to WSL as /dev/ttyACM0, port free, no USB/IP change",
+    "Private backup check (second equals third), independent-copy search, ACL read-only review",
+    "RC1 integrity and compatibility re-checked offline",
+    "Documented review of esptool 5.3.0 options and source before any device command; exact gate 0 commands written for the owner",
+    "docs/pre-flash-readiness.md §8: preflight verdict and a separate first-flash recommendation; STATUS, TRACKER, ROADMAP, devlog loop-007",
+    "tools/windows-preflash-check.ps1: attached-to-WSL message, working default release path, no execution-policy bypass in docs"
+  ],
+  "changedFiles": [
+    "ROADMAP.md",
+    "STATUS.md",
+    "devlog/index.html",
+    "devlog/loop-007.html",
+    "docs/pre-flash-readiness.md",
+    "loops/007-mission.md",
+    "loops/007-report.json",
+    "loops/TRACKER.md",
+    "tools/windows-preflash-check.ps1",
+    "tools/windows-usb-inventory.ps1"
+  ],
+  "decisions": [
+    "No new decision; D-015 to D-026 remain proposed (the mandate does not confirm them)",
+    "Assumed: use the existing esptool 5.3.0 in WSL rather than preparing a Windows venv, since the device is already attached to WSL"
+  ],
+  "tests": [
+    {
+      "command": "Agent Manager session_status: launch parameters remote, brain, document, loop0",
+      "result": "passed",
+      "notes": "4 of 4 requested and applied; brain and document verified; remote and loop0 unverified from Agent Manager's side; loop0 tools answered here; git ls-remote origin answered"
+    },
+    {
+      "command": "loop0 validate_report on loops/006-report.json",
+      "result": "passed",
+      "notes": "valid, no warning"
+    },
+    {
+      "command": "Passive USB detection: Windows PnP, usbipd list, WSL sysfs and /dev",
+      "result": "passed",
+      "notes": "303a:1001 Attached to WSL, /dev/ttyACM0 crw-rw---- root:dialout, no holder process; no port opened"
+    },
+    {
+      "command": "esptool presence",
+      "result": "passed",
+      "notes": "Windows: absent (no module, no command); WSL: 5.3.0 in PlatformIO penv"
+    },
+    {
+      "command": "Backups: x4-second equals x4-third (offline, private)",
+      "result": "passed",
+      "notes": "SHA-256 equal (not printed); flashimg diff: identical"
+    },
+    {
+      "command": "Independent copy of the backup on another drive",
+      "result": "failed",
+      "notes": "only drive C:; no other 16 MiB x4-*.bin in Documents, Desktop, Downloads or OneDrive"
+    },
+    {
+      "command": "C:\\Backup ACL read-only review",
+      "result": "failed",
+      "notes": "BUILTIN\\Users read and Authenticated Users modify, inherited; not changed"
+    },
+    {
+      "command": "RC1 sha256sum -c SHA256SUMS and flashimg check-app (offline, not a physical test)",
+      "result": "passed",
+      "notes": "4 files OK; PASS with 1 warning (ESP-IDF 6.1 bootloader, 5.5 app)"
+    },
+    {
+      "command": "esptool 5.3.0 option and source review",
+      "result": "passed",
+      "notes": "connection reads eFuse registers (chip type, features, MAC); flash-id reads flash type from eFuse; verify-flash digest-only without --diff"
+    },
+    {
+      "command": "powershell -NoProfile -File tools\\windows-preflash-check.ps1 -BackupDir C:\\Backup (as documented, no bypass)",
+      "result": "passed",
+      "notes": "run from the C: path; reports attached-to-WSL, backups, ACL warning, RC1 OK"
+    },
+    {
+      "command": "esptool flash-id on the X4 Pro",
+      "result": "not_run",
+      "notes": "stopped: any esptool connection reads eFuse registers, excluded by the mandate"
+    },
+    {
+      "command": "esptool verify-flash 0x0 x4-third.bin on the X4 Pro",
+      "result": "not_run",
+      "notes": "same reason"
+    },
+    {
+      "command": "make test, make format-check, make scan",
+      "result": "passed",
+      "notes": "55 + 205 + 75 + 27 checks, 8 flashimg tests; scan 138 files clean"
+    },
+    {
+      "command": "CI on the Loop 007 documentation commit",
+      "result": "not_run",
+      "notes": "read after push"
+    }
+  ],
+  "blockers": [
+    "Owner: say whether esptool's read-only eFuse register reads during connection are allowed; without that, no esptool command can run",
+    "Owner: copy x4-third.bin to another disk (none found); confirm D-015 to D-026; restricting C:\\Backup recommended",
+    "Gates 1 and 2 need separate authorisations; nothing is written before them"
+  ],
+  "remainingWork": [
+    "Gate 0 (flash-id, verify-flash) once the owner decides on eFuse register reads",
+    "After authorisations: restore test, RC1 install, first-run measures",
+    "Whether the ESP-IDF 6.1 stock bootloader starts the ESP-IDF 5.5 app: hypothesis until gate 2",
+    "Static analysis of the firmware-only files",
+    "Later loops: semantic index, OpenAI tunnel",
+    "Dependabot PRs #1 and #2",
+    "BACKLOG.md is out of date (items done in Loops 003 to 006 still listed)"
+  ],
+  "recommendedNextSteps": [
+    "Owner answers: allow or refuse esptool's read-only eFuse register reads for gate 0 (two commands in docs/pre-flash-readiness.md §8)",
+    "Owner copies x4-third.bin to a USB key or another disk"
+  ],
+  "reportedAt": "2026-12-16T09:50:00-05:00",
+  "submittedBy": "Claude Code (Opus 5.5), session Pocket Brain — Loop 001 — AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  }
+}

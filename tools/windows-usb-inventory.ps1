@@ -10,7 +10,7 @@
   usbipd-win is installed (needed to pass the device to WSL).
 
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools\windows-usb-inventory.ps1
+  powershell -NoProfile -File tools\windows-usb-inventory.ps1
 #>
 [CmdletBinding()]
 param()

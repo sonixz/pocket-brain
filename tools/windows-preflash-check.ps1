@@ -14,15 +14,23 @@
   and needs no administrator rights. The USB serial number and instance paths are not
   printed. Backup hashes are printed for the owner's own comparison: do not publish them.
 
+.NOTES
+  Run it from the repository on a local disk (here C:). The RemoteSigned execution policy then
+  allows it; no execution-policy bypass is needed. Run from a \\wsl.localhost path, it is blocked.
+
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools\windows-preflash-check.ps1 `
+  powershell -NoProfile -File tools\windows-preflash-check.ps1 `
     -BackupDir C:\Backup -ReleaseDir build\release\pocket-brain-x4pro-rc1
 #>
 [CmdletBinding()]
 param(
   [string]$BackupDir = 'C:\Backup',
-  [string]$ReleaseDir = (Join-Path $PSScriptRoot '..\build\release\pocket-brain-x4pro-rc1')
+  [string]$ReleaseDir = ''
 )
+if (-not $ReleaseDir) {
+  $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+  $ReleaseDir = Join-Path $scriptDir '..\build\release\pocket-brain-x4pro-rc1'
+}
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Continue'
 
@@ -46,7 +54,12 @@ foreach ($name in 'esptool', 'esptool.exe', 'esptool.py') {
 
 Section 'Device (PnP database only; no port is opened)'
 $ports = @(Get-PnpDevice -PresentOnly -Class Ports -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -match 'VID_303A' })
-if ($ports.Count -eq 0) {
+$attached = $false
+$usbipdCmd = Get-Command usbipd -ErrorAction SilentlyContinue
+if ($usbipdCmd) { $attached = [bool](& usbipd list 2>$null | Select-String -Pattern '303a:1001.*Attached') }
+if ($ports.Count -eq 0 -and $attached) {
+  Write-Output 'No Espressif serial port on Windows: the X4 Pro is attached to WSL by usbipd (it appears there as /dev/ttyACM0).'
+} elseif ($ports.Count -eq 0) {
   Write-Output 'No Espressif (VID 303A) serial port present: plug the X4 Pro with a data cable and wake it.'
 } else {
   foreach ($p in $ports) {

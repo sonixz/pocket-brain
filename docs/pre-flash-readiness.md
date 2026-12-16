@@ -1,13 +1,13 @@
-# Pre-flash readiness for the X4 Pro (Loop 006)
+# Pre-flash readiness for the X4 Pro (Loops 006 and 007)
 
-> Loop 006 · Last reviewed: 2026-12-16
-> **Nothing was written to the device, and no COM port was opened.** Every finding below comes from reading files on disk (the owner's backups, the RC1 folder), from Windows' device database or from source code. Claims are marked **Established** (seen in this loop), **Hypothesis** (likely, not proven) or **Owner** (only the owner can confirm). Backup hashes are deliberately not written here.
+> Loop 006, updated by the Loop 007 hardware preflight (§8) · Last reviewed: 2026-12-16
+> **Nothing was written to the device, and no serial port was opened, in either loop.** Every finding below comes from reading files on disk (the owner's backups, the RC1 folder), from Windows' device database or from source code. Claims are marked **Established** (seen in this loop), **Hypothesis** (likely, not proven) or **Owner** (only the owner can confirm). Backup hashes are deliberately not written here.
 
 ## Verdict
 
 | Step | Verdict | Why |
 |---|---|---|
-| Gate 0 · read-only esptool check | **NO-GO until esptool is installed on Windows** | esptool is not installed on Windows; it has never talked to this device from Windows |
+| Gate 0 · read-only esptool check | **NO-GO: stopped before the first device command (Loop 007, §8)** | Every esptool connection reads eFuse registers, which the Loop 007 mandate excludes; the owner must decide |
 | Gate 1 · restore test (a write) | **NO-GO** | Needs gate 0 done, an off-disk copy of the backup and the owner's separate authorisation |
 | Gate 2 · RC1 install (a write) | **NO-GO** | Needs gate 1 done and its own authorisation |
 
@@ -140,12 +140,12 @@ All of them are still **proposed**: only the owner confirms decisions.
 | 3 | Differences with the first read explained | **Done** (§1): only `nvs` and `littlefs` | Agent |
 | 4 | A copy of `x4-third.bin` on another disk or a USB key | **Open**: the three files are on the same disk | Owner |
 | 5 | `C:\Backup` closed to other local accounts | **Open** (recommended, not blocking) | Owner |
-| 6 | esptool 5.3.0 installed on Windows | **Open** | Owner |
-| 7 | Device port known | **Done**: COM7 (303A:1001), shared but not attached to WSL | — |
+| 6 | esptool 5.3.0 available | **Done in WSL** (PlatformIO, reaches the attached device); not installed on Windows | — |
+| 7 | Device port known | **Done**: in Loop 007 the device is attached to WSL as `/dev/ttyACM0` (303A:1001); on Windows it was COM7 | — |
 | 8 | RC1 present, hashes OK, CI green, offline compatibility PASS | **Done** (§3) | Agent |
 | 9 | Flash and rollback procedure, with gate 0 | **Done** ([flash-procedure.md](flash-procedure.md)) | Agent |
 | 10 | Decisions D-015 to D-026 confirmed | **Open** | Owner |
-| 11 | Gate 0, the read-only check: `flash-id` and `verify-flash` of `x4-third.bin` | **Open**, needs authorisation 0 | Owner + agent |
+| 11 | Gate 0, the read-only check: `flash-id` and `verify-flash` of `x4-third.bin` | **Open**: authorised in Loop 007 but stopped, because esptool reads eFuse registers (§8) | Owner + agent |
 | 12 | Device charged above 50 %, on USB, no other program on COM7 | At the time of the step | Owner |
 
 **GO for gate 0** once items 6 and 12 are done, and the owner authorises it.
@@ -157,9 +157,69 @@ All of them are still **proposed**: only the owner confirms decisions.
 From the repository folder in PowerShell:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\windows-preflash-check.ps1 -BackupDir C:\Backup
+powershell -NoProfile -File tools\windows-preflash-check.ps1 -BackupDir C:\Backup
 ```
 
 It reports Python, esptool, the COM port, the usbipd state, the backup sizes and hashes (private), whether the backup folder is open to other accounts, and the RC1 hash check. It opens no port and needs no administrator rights.
 
 Offline dump tools, from WSL or Windows: `python3 -I tools/flashimg/flashimg.py inspect|diff|check-app …`. They never print NVS values or file contents.
+
+## 8. Loop 007 hardware preflight (2026-12-16)
+
+The owner authorised a read-only preflight: « J'autorise la Loop 007 Hardware Preflight, exclusivement en lecture seule … Aucun flash ni changement privilégié. » The same mandate excludes « eFuse (tout accès eFuse exclus) » and asks to stop on any unmet precondition.
+
+### Launch parameters
+
+| Parameter | Requested | Applied | Evidence |
+|---|---|---|---|
+| remote | yes | yes | Agent Manager `session_status`: applied, connection "unverified" (claude.ai visibility cannot be seen from Agent Manager); `git ls-remote origin` answers |
+| brain | yes | yes | Agent Manager: "verified", the Brain answered this session's calls |
+| document | yes | yes | Agent Manager: "verified", 25 proposals, 25 applied |
+| loop0 | yes | yes | Agent Manager: applied, "unverified" from its side; this session called `loop0_guide`, `validate_report` and `render_mission` successfully |
+
+### What changed since Loop 006 (established)
+
+- The X4 Pro is now **attached to WSL** by usbipd (it shows `Attached`; this session did not attach it). Windows no longer lists COM7. WSL shows `/dev/ttyACM0` (303A:1001, group `dialout`, which this user belongs to). No process holds the port.
+- esptool is still **not installed on Windows**. The existing esptool 5.3.0 in WSL (inside PlatformIO) can reach the attached device without any USB/IP change, so no Windows install was prepared.
+- `x4-second.bin` and `x4-third.bin` are still identical (hash comparison and `flashimg diff`); hashes stay private. No independent copy was found on another drive: the PC has only drive C:, and no other 16 MiB `x4-*.bin` was found in Documents, Desktop, Downloads or OneDrive (three levels deep).
+- `C:\Backup` access is unchanged: inherited read for `BUILTIN\Users`, modify for `Authenticated Users`. Nothing was changed.
+- RC1: `SHA256SUMS` passes for the four files; `check-app` gives PASS with the same single warning.
+- PowerShell's policy for this user is `RemoteSigned`. A script run from a `\\wsl.localhost` path is blocked; run from the repository on `C:` it is allowed. The commands in this page no longer use `-ExecutionPolicy Bypass`.
+
+### Why no device command ran
+
+The esptool 5.3.0 source was reviewed before running anything (`esptool/__init__.py` lines 566–572, `cmds.py` `flash_id` and `verify_flash`):
+
+- **On every connection**, before any command, esptool prints the chip type, features, crystal and MAC. All of them are read from **eFuse registers** (read-only register reads, never a write).
+- `flash-id` also reads the "flash type set in eFuse" field.
+- `verify-flash` compares an MD5 digest computed on the chip; it reads raw flash only with `--diff`, which would not be used.
+
+So no esptool command can avoid an eFuse register read, and the mandate excludes any eFuse access. The preflight stopped there. **Not run:** `flash-id`, `verify-flash`.
+
+### Preflight verdict
+
+**NO-GO for now**, for one reason only: the eFuse exclusion. Everything else needed for gate 0 is in place: device attached and reachable as `/dev/ttyACM0` without any change, esptool 5.3.0 present, backups stable, RC1 verified, options reviewed.
+
+What would make it GO: the owner says whether esptool's **read-only** eFuse register reads during connection are allowed. If yes, gate 0 would run exactly these two commands, from WSL, with any MAC redacted from the output:
+
+```bash
+PY=~/.platformio/penv/bin/python   # esptool 5.3.0, already installed
+$PY -m esptool --chip esp32s3 --port /dev/ttyACM0 --before default-reset --after no-reset flash-id
+$PY -m esptool --chip esp32s3 --port /dev/ttyACM0 --before default-reset --after hard-reset \
+    verify-flash --flash-mode keep --flash-freq keep --flash-size keep 0x0 /mnt/c/Backup/x4-third.bin
+```
+
+- `--before default-reset` resets the chip into download mode over the USB-Serial/JTAG link. That is the same path the backups and the Loop 002 security query used; no button is needed.
+- `--after hard-reset` restarts the stock reader at the end. The stock reader may then rewrite `nvs` and `littlefs`, as it did between the first and second backups.
+- Through usbipd, long transfers failed twice in Loop 002. These two commands exchange little data: the 16 MB digest is computed on the chip.
+
+### Recommendation for the first flash (separate from the preflight)
+
+**Not recommended yet.** It stays an owner decision, after:
+
+1. gate 0 passed (above);
+2. a copy of `x4-third.bin` on another disk (none found);
+3. decisions D-015 to D-026 confirmed by the owner; they are still **proposed**;
+4. a separate authorisation for gate 1, the restore test, then another for gate 2, RC1.
+
+Whether the stock ESP-IDF 6.1 bootloader starts the ESP-IDF 5.5 app remains a hypothesis until gate 2.

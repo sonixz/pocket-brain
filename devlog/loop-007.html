@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 007 — Hardware preflight (read-only) · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.nav{font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 007 — Hardware preflight (read-only)</h1>
+<p class="lead">2026-12-16 · Everything for the read-only device check is in place. The check stopped before its first command because the mandate excludes any eFuse access, and esptool reads eFuse registers on every connection. Preflight verdict: NO-GO until the owner decides. Nothing touched the device.</p>
+
+<h2>Why</h2>
+<blockquote>« J'autorise la Loop 007 Hardware Preflight, exclusivement en lecture seule, avec les quatre paramètres Agent Manager obligatoires. Aucun flash ni changement privilégié. » […] « Si les conditions de sécurité et d'accès sont satisfaites, effectuer uniquement les opérations esptool officiellement non destructives de lecture/identification et de vérification » […] « eFuse (tout accès eFuse exclus) » […] « STOP et explique l'action précise au propriétaire. »</blockquote>
+
+<h2>What happened</h2>
+<ul>
+  <li><strong>Launch parameters.</strong> remote, brain, document and loop0 are requested and applied in Agent Manager. brain and document are verified there. loop0 answered this session. remote is applied, but its claude.ai visibility cannot be seen from Agent Manager.</li>
+  <li><strong>Device.</strong> The X4 Pro is now attached to WSL by usbipd; this session did not attach it. It is <code>/dev/ttyACM0</code> (303A:1001), group dialout, and no process holds it. Windows no longer shows COM7.</li>
+  <li><strong>Tools.</strong> esptool is still absent on Windows. The existing esptool 5.3.0 in WSL can reach the attached device with no USB/IP change, so nothing was installed.</li>
+  <li><strong>Backups.</strong> The second and third are still identical; the hashes stay private. No independent copy was found: there is only drive C:. The folder permissions are unchanged and still open to other local accounts.</li>
+  <li><strong>RC1.</strong> The four files pass <code>SHA256SUMS</code>, and <code>check-app</code> passes with the same single warning.</li>
+  <li><strong>esptool review before any command.</strong> On connection, esptool 5.3.0 prints the chip type, features and MAC, all read from eFuse registers (<code>__init__.py</code> lines 566 to 572). <code>flash-id</code> also reads the flash type from eFuse. <code>verify-flash</code> compares digests only, and would show raw bytes only with <code>--diff</code>. The mandate excludes any eFuse access, so the loop stopped here.</li>
+  <li><strong>PowerShell.</strong> The policy is RemoteSigned. Scripts run from <code>\\wsl.localhost</code> are blocked, and no bypass was used. Run from the repository on C:, the pre-flash check works, so the docs no longer mention <code>-ExecutionPolicy Bypass</code>. The script now explains when the device is attached to WSL.</li>
+</ul>
+
+<h2>Real use: the documented Windows check, run as written (hashes redacted)</h2>
+<pre>== Device (PnP database only; no port is opened)
+No Espressif serial port on Windows: the X4 Pro is attached to WSL by usbipd (it appears there as /dev/ttyACM0).
+usbipd: Attached  (Attached = WSL owns the port; detach before using it from Windows)
+
+== Backups
+x4-second.bin            16777216 bytes (16 MiB)  &lt;redacted&gt;
+x4-third.bin             16777216 bytes (16 MiB)  &lt;redacted&gt;
+WARNING: C:\Backup is readable by other local accounts (BUILTIN\Users, NT AUTHORITY\Authenticated Users). …
+
+== Release candidate
+All release files match SHA256SUMS.
+
+Nothing was written, erased or reset. No COM port was opened.</pre>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
+  <tr><td>Launch parameters</td><td>passed</td><td>4 of 4 applied; remote and loop0 "unverified" from Agent Manager's side</td></tr>
+  <tr><td>Loop 006 report validation (loop0)</td><td>passed</td><td>valid, no warning</td></tr>
+  <tr><td>Passive USB detection (Windows PnP, usbipd, WSL sysfs)</td><td>passed</td><td>Attached to WSL as /dev/ttyACM0; port free</td></tr>
+  <tr><td>Backups: second equal to third (offline)</td><td>passed</td><td>hashes compared privately</td></tr>
+  <tr><td>Independent copy on another drive</td><td>failed</td><td>none found; only drive C:</td></tr>
+  <tr><td>RC1 integrity and compatibility (offline)</td><td>passed</td><td>4 files OK; check-app PASS, 1 warning</td></tr>
+  <tr><td><code>esptool flash-id</code> on the device</td><td>not_run</td><td>stopped: eFuse register reads are excluded by the mandate</td></tr>
+  <tr><td><code>esptool verify-flash 0x0 x4-third.bin</code> on the device</td><td>not_run</td><td>same reason</td></tr>
+  <tr><td><code>make test</code>, <code>make scan</code></td><td>passed</td><td>see the report</td></tr>
+</table>
+
+<h2>Verdicts</h2>
+<ul>
+  <li><strong>Preflight: NO-GO</strong>, for one reason only: the owner must say whether esptool's read-only eFuse register reads are allowed. The exact commands are in <a href="../docs/pre-flash-readiness.md">pre-flash-readiness.md §8</a>.</li>
+  <li><strong>First flash: not recommended yet.</strong> It needs gate 0, an off-disk copy, decisions D-015 to D-026 confirmed, then separate authorisations for gates 1 and 2.</li>
+</ul>
+
+<p class="nav">Mission: <code>loops/007-mission.md</code> · Report: <code>loops/007-report.json</code></p>
+</main>
+</body>
+</html>

@@ -9,8 +9,9 @@ Pocket Brain is built in loops (see [LOOP.md](LOOP.md)). Each loop is reviewed a
 | **003** | CrossPoint integration and memory engine | Pinned CrossPoint + 3 patches + Pocket Brain screen, built in CI with a size gate; `pb_memory` BM25 search and 3 read tools; X4 Pro flash map from the backup | None |
 | 004 | Security | Device MCP server over HTTPS (certificate pinned in the pairing QR), pairing screen, tokens in NVS (hashes only), failed-auth rate limit, CrossPoint's unauthenticated routes guarded | None |
 | 005 | Release candidate | Artifacts with SHA-256 manifest, GPLv3 source bundle, flash and rollback procedure, static analysis, known limits, pre-flash checklist; then the owner's separate authorisation is asked | **Hard stop** before any write |
-| **006** | Pre-flash readiness | Explain the three backups, read-only inventory, offline RC1 compatibility check, GO/NO-GO gates 0–2 | **Hard stop** kept; no write |
-| 007+ | Remote and V2 | Tunnel through the official client, then native; embeddings as an extra ranking signal; PARA classification by the archivist | — |
+| 006 | Pre-flash readiness | Explain the three backups, read-only inventory, offline RC1 compatibility check, GO/NO-GO gates 0–2 | **Hard stop** kept; no write |
+| **007** | Hardware preflight (read-only) | Launch parameters, device state, esptool review, preflight GO/NO-GO; no device command because eFuse reads were excluded | **Hard stop** kept |
+| 008+ | Remote and V2 | Tunnel through the official client, then native; embeddings as an extra ranking signal; PARA classification by the archivist | — |
 
 ## Principles that shape the order
 
