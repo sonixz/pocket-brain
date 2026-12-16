@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pairs this computer's coding agent with a Pocket Brain device, in one command.
 #
-#   tools/pb-pair.sh 'pocketbrain://pair?host=…&port=…&code=…&pin=…' [--name NAME] [--write] [--out DIR]
+#   tools/pb-pair.sh 'pocketbrain://pair?host=…&port=…&code=…&pin=…' [--name NAME] [--write] [--habits] [--out DIR]
 #
 # The text comes from the device's pairing screen (QR code). Every request is
 # HTTPS pinned to the device's certificate (the `pin` in the QR text), so no
@@ -11,19 +11,27 @@
 #   DIR/<host>.pem    the device certificate (for MCP clients such as Claude Code)
 # DIR defaults to ~/.config/pocket-brain. Needs curl 7.88+ and python3.
 set -euo pipefail
-URI=${1:?usage: pb-pair.sh '<pocketbrain://pair?...>' [--name NAME] [--write] [--out DIR]}
+URI=${1:?usage: pb-pair.sh '<pocketbrain://pair?...>' [--name NAME] [--write] [--habits] [--out DIR]}
 shift
 NAME="$(whoami)@$(hostname -s 2>/dev/null || echo computer) agent"
-SCOPES='["read"]'
+WRITE=0
+HABITS=0
 OUT="${XDG_CONFIG_HOME:-$HOME/.config}/pocket-brain"
 while [ $# -gt 0 ]; do
   case "$1" in
     --name) NAME=${2:?}; shift 2 ;;
-    --write) SCOPES='["read","write"]'; shift ;;
+    --write) WRITE=1; shift ;;
+    --habits) HABITS=1; shift ;;  # daily check-ins (health data): only if the agent needs them
     --out) OUT=${2:?}; shift 2 ;;
     *) echo "pb-pair: unknown option $1" >&2; exit 2 ;;
   esac
 done
+
+SCOPES='["read"'
+SCOPE_TEXT=read
+if [ "$WRITE" = 1 ]; then SCOPES+=',"write"'; SCOPE_TEXT+=", write"; fi
+if [ "$HABITS" = 1 ]; then SCOPES+=',"habits"'; SCOPE_TEXT+=", habits"; fi
+SCOPES+=']'
 
 # Parse the QR text: host, port, code, pin (URL-safe base64) and optional ip.
 read -r HOST PORT CODE PIN IP < <(python3 -I -c '
@@ -81,7 +89,6 @@ mkdir -p "$OUT"
 ( umask 077; printf '%s\n' "$TOKEN" > "$OUT/$HOST.token" )
 "${CURL[@]}" -o /dev/null -w '%{certs}' "$BASE/.well-known/pocket-brain" | \
   sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p' > "$OUT/$HOST.pem"
-SCOPE_TEXT=$([ "$SCOPES" = '["read"]' ] && echo read || echo "read and write")
 
 cat <<DONE
 pb-pair: paired with $SCOPE_TEXT permission.

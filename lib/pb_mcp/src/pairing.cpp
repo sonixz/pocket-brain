@@ -106,7 +106,7 @@ PairingRequestResult PairingManager::request(std::string_view code, std::string_
     result.error = PairingRequestError::BadName;
     return result;
   }
-  if (requested_scopes == kScopeNone || (requested_scopes & ~(kScopeRead | kScopeWrite)) != 0) {
+  if (requested_scopes == kScopeNone || (requested_scopes & ~kAllScopes) != 0) {
     result.error = PairingRequestError::BadScopes;
     return result;
   }
@@ -167,7 +167,7 @@ std::string_view describe(PairingRequestError error) noexcept {
     case PairingRequestError::BadName:
       return "client_name is missing or not printable";
     case PairingRequestError::BadScopes:
-      return "scopes must be a list of \"read\" and/or \"write\"";
+      return "scopes must be a list of \"read\", \"write\" and/or \"habits\"";
   }
   return "unknown error";
 }

@@ -15,6 +15,7 @@
 #include "pb/mcp/notebook_tools.hpp"
 #include "pb/mcp/server.hpp"
 #include "pb/memory/engine.hpp"
+#include "pb/memory/habits.hpp"
 #include "pb/memory/index.hpp"
 #include "pb/memory/memory_tools.hpp"
 
@@ -293,6 +294,112 @@ void test_folder_store() {
   fs::remove_all(root);
 }
 
+void test_habits() {
+  // Dates and paths.
+  CHECK(valid_stamp(LocalStamp{2024, 2, 29, 23, 59}));
+  CHECK(!valid_stamp(LocalStamp{2026, 2, 29, 7, 0}));
+  CHECK(!valid_stamp(LocalStamp{2026, 4, 31, 7, 0}));
+  CHECK(!valid_stamp(LocalStamp{1970, 1, 1, 0, 0}));  // clock never set
+  CHECK(!valid_stamp(LocalStamp{2026, 12, 17, 24, 0}));
+  CHECK(checkin_path(LocalStamp{2026, 12, 17, 7, 42}) == "Areas/Habits/2026-12/2026-12-17-0742.md");
+  CHECK(checkin_path(LocalStamp{2026, 13, 1, 7, 42}).empty());
+  CHECK(is_habit_path("Areas/Habits/2026-12/2026-12-17-0742.md"));
+  CHECK(!is_habit_path("Areas/health.md"));
+  CHECK(!is_habit_path("Areas/Habit"));
+
+  // Readiness: 1 -> 0, 10 -> 100, rounded; at least 3 answers.
+  CheckIn c;
+  c.when = LocalStamp{2026, 12, 17, 7, 42};
+  CHECK(readiness(c).recorded == 0 && !readiness(c).score);
+  c.gauges[0] = 10;
+  c.gauges[1] = 1;
+  CHECK(!readiness(c).score);
+  c.gauges[3] = 7;
+  CHECK(readiness(c).recorded == 3 && readiness(c).score == 56);  // (9+0+6)/27 = 55.6
+  c.gauges = {10, 10, 10, 10, 10};
+  CHECK(readiness(c).score == 100);
+  c.gauges = {1, 1, 1, 1, 1};
+  CHECK(readiness(c).score == 0);
+
+  // Markdown round trip; a skipped gauge is absent, never a number.
+  CheckIn morning;
+  morning.when = LocalStamp{2026, 12, 17, 7, 5};
+  morning.gauges = {7, 6, std::nullopt, 8, 5};
+  const std::string md = checkin_markdown(morning);
+  CHECK(md.rfind("---\ntitle: Check-in 2026-12-17 07:05\ntype: checkin\n", 0) == 0);
+  CHECK(md.find("time: \"07:05\"") != std::string::npos);
+  CHECK(md.find("mood:") == std::string::npos);
+  CHECK(md.find("- Mood: not recorded") != std::string::npos);
+  CHECK(md.find("Readiness: 61/100 (4 of 5 recorded)") != std::string::npos);
+  const auto back = parse_checkin(md);
+  CHECK(back && back->when.minute == 5 && back->gauges == morning.gauges);
+  CHECK(!parse_checkin("# just a note"));
+  CHECK(!parse_checkin("---\ntype: checkin\ndate: 2026-02-30\ntime: \"07:00\"\n---\n"));
+  const auto odd = parse_checkin(
+      "---\ntype: checkin\ndate: 2026-12-17\ntime: \"07:00\"\nenergy: 11\nmood: 0\ncomfort: "
+      "x\n---\n");
+  CHECK(odd && !odd->gauges[0] && !odd->gauges[2] && !odd->gauges[3]);
+
+  // Saving: same minute gets -2, then -3; invalid clock refused.
+  MapStore store;
+  auto first = save_checkin(store, morning);
+  CHECK(first.ok && first.path == "Areas/Habits/2026-12/2026-12-17-0705.md");
+  auto second = save_checkin(store, morning);
+  CHECK(second.ok && second.path == "Areas/Habits/2026-12/2026-12-17-0705-2.md");
+  CheckIn unset;
+  CHECK(!save_checkin(store, unset).ok);
+  CheckIn evening = morning;
+  evening.when.hour = 21;
+  evening.gauges = {4, std::nullopt, 6, std::nullopt, std::nullopt};
+  CHECK(save_checkin(store, evening).ok);
+  store.files["Areas/health.md"] = "# Health\nWalk every day. Energy matters.";
+  store.files["Projects/plan.md"] = "# Plan\nMorning energy routine.";
+
+  // Tools: habit notes need the habits scope.
+  CountingRandom random;
+  MemoryEngine engine(store, random);
+  engine.rebuild();
+  pb::mcp::McpServer server{pb::mcp::ServerInfo{}};
+  register_memory_tools(server, engine);
+  const pb::mcp::Principal reader{"tk_R", "reader", pb::mcp::kScopeRead};
+  const pb::mcp::Principal coach{
+      "tk_H", "coach", static_cast<std::uint8_t>(pb::mcp::kScopeRead | pb::mcp::kScopeHabits)};
+  const pb::mcp::Principal habits_only{"tk_O", "habits", pb::mcp::kScopeHabits};
+
+  auto hidden = call(server, reader, "pb_memory_search", R"({"query":"check-in energy"})");
+  bool leaked = false;
+  for (JsonVariantConst r : hidden["result"]["structuredContent"]["results"].as<JsonArrayConst>()) {
+    leaked = leaked || is_habit_path(r["path"].as<std::string_view>());
+  }
+  CHECK(!leaked);
+  CHECK(hidden["result"]["structuredContent"]["results"].size() == 2);
+  auto shown = call(server, coach, "pb_memory_search", R"({"query":"check-in","limit":20})");
+  CHECK(shown["result"]["structuredContent"]["results"].size() == 3);
+  CHECK(call(server, reader, "pb_read_note",
+             R"({"path":"Areas/Habits/2026-12/2026-12-17-0705.md"})")["result"]["isError"] == true);
+  CHECK(call(server, coach, "pb_read_note",
+             R"({"path":"Areas/Habits/2026-12/2026-12-17-0705.md"})")["result"]["isError"] ==
+        false);
+  auto areas = call(server, reader, "pb_list_notes", R"({"folder":"Areas"})");
+  CHECK(areas["result"]["structuredContent"]["notes"].size() == 1);
+  CHECK(call(server, coach, "pb_list_notes",
+             R"({"folder":"Areas"})")["result"]["structuredContent"]["notes"]
+            .size() == 4);
+
+  CHECK(call(server, reader, "pb_habit_checkins", "{}")["result"]["isError"] == true);
+  auto list = call(server, habits_only, "pb_habit_checkins", R"({"limit":2})");
+  JsonVariantConst items = list["result"]["structuredContent"]["checkins"];
+  CHECK(items.size() == 2);
+  CHECK(items[0]["time"] == "21:05" && items[0]["energy"] == 4 && items[0]["recorded"] == 2);
+  CHECK(items[0]["readiness"].isNull());
+  CHECK(items[1]["date"] == "2026-12-17" && items[1]["readiness"] == 61);
+  CHECK(items[1]["mood"].isNull());
+  CHECK(list["result"]["structuredContent"]["truncated"] == true);
+  CHECK(
+      call(server, habits_only, "pb_memory_search", R"({"query":"energy"})")["result"]["isError"] ==
+      true);  // habits alone does not open the notebook
+}
+
 }  // namespace
 
 int main() {
@@ -300,6 +407,7 @@ int main() {
   test_index();
   test_engine();
   test_tools();
+  test_habits();
   test_folder_store();
   std::printf("%d checks, %d failures\n", g_checks, g_failures);
   return g_failures == 0 ? 0 : 1;

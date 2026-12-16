@@ -22,6 +22,7 @@ inline constexpr std::size_t kMaxNoteReadBytes = 256 * 1024;  // same as pbcard 
 inline constexpr std::size_t kMaxListedNotes = 4000;
 inline constexpr std::size_t kExcerptBytes = 200;
 inline constexpr std::size_t kMaxSearchResults = 20;
+inline constexpr std::size_t kMaxCheckinsListed = 200;
 
 struct RebuildReport {
   std::size_t listed = 0;

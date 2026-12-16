@@ -12,6 +12,7 @@ The owner's directive of 2026-12-15: run the software loops one after another, w
 | 006 | Pre-flash readiness: backups explained, inventory, offline RC1 check, GO/NO-GO | Done; **hard stop kept** | [006-report.json](006-report.json) |
 | 007 | Hardware preflight, read-only | Done; stopped before the first device command (eFuse reads excluded by the mandate); NO-GO | [007-report.json](007-report.json) |
 | 007a | Preflight resume: eFuse reads allowed, esptool code reviewed | Done; flash-id passed; full digest mismatch, confined by a per-region check to nvs and littlefs; system intact; fresh backup `x4-fourth.bin` verified (system regions), gate 0 passed (D-027) | [007a-report.json](007a-report.json) |
+| 008 | Pocket Habit step 1: daily check-in saved as a note, `habits` permission (D-029), RC3 | In progress: software done, CI and device test pending | [008-mission.md](008-mission.md) |
 | — | First upload | **Hard stop**: gate 0 (read-only), gate 1 (restore), gate 2 (RC1), each with its own authorisation | — |
 
 ## Done in Loop 003

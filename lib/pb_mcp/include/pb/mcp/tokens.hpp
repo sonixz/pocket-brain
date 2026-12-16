@@ -17,14 +17,18 @@
 namespace pb::mcp {
 
 // Permission bits. Read is the default; Write must be granted on the device.
+// Habits covers the daily check-ins under Areas/Habits/ (health data, D-029):
+// read alone does not show them.
 enum Scope : std::uint8_t {
   kScopeNone = 0,
   kScopeRead = 1U << 0,
   kScopeWrite = 1U << 1,
+  kScopeHabits = 1U << 2,
 };
+inline constexpr std::uint8_t kAllScopes = kScopeRead | kScopeWrite | kScopeHabits;
 
 std::string scopes_to_string(std::uint8_t scopes);  // e.g. "read write"
-// Parses "read", "write" items; unknown words are rejected (nullopt).
+// Parses "read", "write", "habits" items; unknown words are rejected (nullopt).
 std::optional<std::uint8_t> scopes_from_words(const std::vector<std::string_view>& words);
 
 inline constexpr std::size_t kMaxTokens = 16;
