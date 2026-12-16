@@ -369,3 +369,18 @@ The owner accepted D-016, woke and attached the device, and said « Go étape 2 
 
 **Not yet seen:** the Pocket Brain screens (identity, server, pairing) and the first-run measures. Rollback stays the gate 1 write of `x4-fourth.bin`.
 
+### First run: Pocket Brain screen, pairing and MCP (2026-12-16, afternoon)
+
+**Established:**
+- **Wi-Fi and server.** The owner joined Wi-Fi from the screen. It shows the HTTPS address, the IP, the pin prefix, the note count, the agent count and the free memory.
+- **Pin.** The pin prefix on the screen equals the SHA-256 of the public key served on port 8765, as computed on the computer. The owner checked it.
+- **TLS.** The server speaks TLS 1.2 (ECDHE-ECDSA-AES256-GCM-SHA384) with a self-signed `pocketbrain.local` certificate. The first handshake took more than 15 s and the next connection was refused. Later handshakes took 0.5 s (hypothesis: the first one ran while the screen was busy or the server was starting).
+- **Pairing.** It worked: `tools/pb-pair.sh` with read scope, approved on the device. The token is stored with mode 600 and never printed.
+- **MCP.** `initialize` answers as server `pocket-brain` 0.2.0. `tools/list` returns 4 tools in 0.4 s. `pb_list_notes` answers `No notes.`, because the card has no PARA notes yet.
+
+**Defect found (RC1, X4 Pro):** the pairing and approval could not be reached by default.
+- The X4 Pro has only two physical navigation keys, Left and Right, plus Power. OK and Back come from the touch screen and the capacitive Home key (FreeInk `BoardConfig`).
+- The Pocket Brain screen only reads the logical Confirm button. It has no touch target, and the owner saw no button hint.
+- Workaround used: Settings → Controls → power **Double click = Confirm**. A double click then opens the pairing QR and approves the agent.
+- Fix for RC2: touch targets for Pair, Approve and Deny, and visible hints on touch boards.
+
