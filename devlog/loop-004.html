@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 004 — Agent server over HTTPS with a pinned certificate · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.nav{font-size:14px;color:var(--muted)}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:12.5px;line-height:1.45}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 004 — Agent server over HTTPS with a pinned certificate, pairing screen and tokens kept safe</h1>
+<p class="lead">2026-12-15 · No token or note crosses the network in clear any more. Each device makes its own key. The pairing QR code carries that key's fingerprint (the pin). One command on the computer pairs an agent over a connection pinned to it. The device firmware now has the HTTPS agent server and the pairing screen. It is compiled and has never run on the device.</p>
+
+<h2>Why</h2>
+<p>The owner wrote "TLS local (NE PAS exposer de jetons en clair)". A plain HTTP server on the home Wi-Fi would let anyone nearby read bearer tokens and notes. A public certificate authority does not fit a device on a LAN. The trust therefore travels the way the pairing code already does: on the device screen, through the owner.</p>
+
+<h2>What changed</h2>
+<ul>
+<li><strong><code>lib/pb_tls</code></strong> (MIT): an EC P-256 key and a self-signed certificate made with mbedTLS 3.6.6, the library ESP-IDF ships. The pin is the SHA-256 of the public key. A test checks that it equals the pin OpenSSL computes.</li>
+<li><strong>mbedTLS on the host</strong>: <code>tools/fetch-mbedtls.sh</code> downloads the release, checks the SHA-256 published on the release page, and builds it in 4 seconds. No system package or sudo is needed.</li>
+<li><strong>pbsim speaks HTTPS only.</strong> It keeps its identity in <code>identity.pem</code> (mode 600) and prints its pin.</li>
+<li><strong><code>tools/pb-pair.sh</code></strong>: give it the QR text and it does the rest:
+<ul>
+<li>it asks to pair over the pinned connection;</li>
+<li>it waits for your approval on the device;</li>
+<li>it saves the token (mode 600) and the certificate;</li>
+<li>it prints the <code>claude mcp add</code> command, without ever showing the token.</li>
+</ul></li>
+<li><strong>Back-off</strong>: after 5 bad tokens or pairing codes, an address waits 1 s, then 2 s, 4 s and so on, up to 5 minutes. The answer is <code>429</code> with <code>Retry-After</code>.</li>
+<li><strong>Firmware</strong>: the Pocket Brain screen now
+<ul>
+<li>makes and keeps its identity in NVS;</li>
+<li>joins Wi-Fi and serves MCP on <code>https://pocketbrain.local:8765</code> (<code>esp_https_server</code>);</li>
+<li>shows the pairing code and QR, and the agent's name before you approve;</li>
+<li>lists agents and revokes them;</li>
+<li>keeps token hashes in NVS, written only when the list changes.</li>
+</ul></li>
+<li><strong>Log check</strong>: <code>tools/check-log-secrets.sh</code> runs in <code>make test</code>. It fails if any print statement could write a token, a key, a request body or a note.</li>
+</ul>
+
+<h2>TLS, as curl sees it (e2e step 0)</h2>
+<pre>== 0. TLS: pinned HTTPS works; wrong pin, no pin and plain HTTP do not
+{"name":"Pocket Brain","mcp_endpoint":"/mcp",…,"scheme":"https","tls_pin":"sha256//yT3F6uomM3G13yBVsr31AUaCba4rCqchV8fK1GNjhJw="}
+wrong pin: curl exit 90; no pin: exit 60; plain HTTP: exit 56 (no answer)</pre>
+
+<h2>One-command pairing (e2e step 8b and the README, run as written)</h2>
+<pre>$ tools/pb-pair.sh 'pocketbrain://pair?host=localhost&amp;port=8765&amp;code=OXJKT47D&amp;pin=w8qmsao8D0kHhDJQHjQ_-aubydjCUACQSkMf-hbnu-8'
+pb-pair: on the device, approve "py@py agent" (2 minutes).
+pb-pair: paired with read permission.
+  token:       ~/.config/pocket-brain/localhost.token (mode 600)
+  certificate: ~/.config/pocket-brain/localhost.pem
+  pin:         sha256//w8qmsao8D0kHhDJQHjQ/+aubydjCUACQSkMf+hbnu+8=
+
+Claude Code:
+  NODE_EXTRA_CA_CERTS="~/.config/pocket-brain/localhost.pem" claude mcp add --transport http pocket-brain \
+    https://localhost:8765/mcp --header "Authorization: Bearer $(cat '~/.config/pocket-brain/localhost.token')"
+
+$ curl -s -k --pinnedpubkey 'sha256//w8qm…u+8=' … pb_memory_search "e-ink reader"
+- Projects/reader.md (Reader project, score 0.77): Notes about the e-ink reader and its battery.</pre>
+<p>(Home directory shortened to <code>~</code> here; the walkthrough ran with a temporary home, so it did not touch the real configuration.)</p>
+
+<h2>Back-off (e2e step 9)</h2>
+<pre>after 5 bad tokens: 429, Retry-After: 1</pre>
+
+<h2>Firmware size</h2>
+<table>
+<tr><th>Build (x4pro)</th><th>Static RAM</th><th>Flash used</th><th>firmware.bin</th></tr>
+<tr><td>CrossPoint, unmodified</td><td>113 676 B</td><td>5 400 682 B</td><td>5 405 952 B</td></tr>
+<tr><td>Loop 003 (screen + memory)</td><td>113 708 B</td><td>5 417 614 B</td><td>5 422 880 B</td></tr>
+<tr><td>Loop 004 (+ HTTPS agent server, pairing, NVS)</td><td>114 196 B</td><td>5 615 394 B</td><td>5 620 656 B</td></tr>
+<tr><td>Limit (CrossPoint app slot)</td><td>—</td><td>—</td><td>6 553 600 B</td></tr>
+</table>
+
+<h2>Checks</h2>
+<ul>
+<li><code>make test</code>: 55 + 205 + 72 + 27 checks, 0 failures (ASan/UBSan), log check clean — passed</li>
+<li><code>make e2e</code>: E2E PASS, all over pinned HTTPS, including pb-pair and back-off — passed</li>
+<li><code>make lint</code>, <code>make format-check</code>, <code>make scan</code> (119 files clean), patch scope — passed</li>
+<li><code>firmware/build.sh</code>: SUCCESS, size gate passed — passed (see the report for the clean second build)</li>
+<li>Pairing screen, HTTPS handshake and heap on the real X4 Pro — <strong>not run</strong> (no device action is allowed)</li>
+</ul>
+
+<h2>What is left</h2>
+<ul>
+<li>Loop 005: release candidate. It needs artifacts with SHA-256, a GPLv3 source bundle, the flash and rollback procedure, the known limits and the pre-flash checklist. The build must also become reproducible.</li>
+<li>First run on the device, after the owner's separate authorisation:
+<ul>
+<li>measure the handshake heap;</li>
+<li>measure the key generation time;</li>
+<li>check the screens.</li>
+</ul></li>
+<li>Owner: second backup read, tested restore, confirmation of D-015 to D-022.</li>
+</ul>
+<p class="nav">Mission: <code>loops/004-mission.md</code> · Report: <code>loops/004-report.json</code> · Tracker: <code>loops/TRACKER.md</code></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,129 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-004",
+  "summary": "Loop 004 removes clear-text tokens from the design. lib/pb_tls (MIT) makes a device identity with mbedTLS 3.6.6, the library ESP-IDF ships: an EC P-256 key, a self-signed certificate for pocketbrain.local, and the SPKI SHA-256 pin. A test shows the pin equals what OpenSSL computes. The host fetches mbedTLS from its release archive, checked against the published SHA-256. pbsim serves HTTPS only. The pairing QR text and /.well-known carry the pin. tools/pb-pair.sh pairs an agent in one command over pinned HTTPS: it stores the token (0600) and the certificate and prints the Claude Code command without showing the token. pb_mcp gains a failed-authentication back-off (429, Retry-After) on /mcp and /pair. The e2e runs entirely over pinned HTTPS: a wrong pin, an unpinned connection and plain HTTP are refused. The firmware gains PocketBrainService and a new PocketBrainActivity: esp_https_server on 8765, mDNS, pairing code and QR with pin and IP, approve/deny with the agent's name, agent list with revoke, identity and token hashes in NVS (written only when the set changes). It builds at 5 620 656 bytes, under the 0x640000 gate, twice. A log check in make test forbids printing tokens, keys, bodies or notes. Nothing ran on the device; no device action happened.",
+  "delivered": [
+    "lib/pb_tls: generate_identity, load_identity (key/certificate match), spki_pin, curl and URL pin forms; 27 host checks",
+    "tools/fetch-mbedtls.sh: mbedTLS 3.6.6 archive verified against the release page SHA-256, built locally; Makefile and CI wired",
+    "pb_mcp: AuthRateLimiter (32 addresses, 5 free failures, 1 s doubling to 5 min) on /mcp and /pair; HttpRequest.client; DeviceConfig.tls_pin in discovery; pairing_qr_payload with pin",
+    "pbsim: HTTPS only via tools/pbsim/tls_stream (mbedTLS server), identity.pem 0600, pin printed, advertises localhost, back-off enabled",
+    "tools/pb-pair.sh: one-command pairing from the QR text, pinned; token file 0600; certificate saved for NODE_EXTRA_CA_CERTS; prints the claude mcp add command",
+    "e2e over pinned HTTPS: step 0 TLS refusals, step 8b pb-pair and saved certificate as trust anchor, step 9 back-off; private key and tokens absent from the log",
+    "firmware: PocketBrainService (esp_https_server, mDNS, NVS identity and tokens, mutex with the server task) and PocketBrainActivity (prepare, Wi-Fi, ready, pairing with QR, approve/deny, agents and revoke); i18n patch with 19 strings in English and French",
+    "tools/check-log-secrets.sh run by make test",
+    "Docs: security-tls-secrets rewritten (threat model, sequence diagram, limits), D-019 to D-022, D-013 superseded, STATUS, ARCHITECTURE, ROADMAP, TRACKER, README, firmware README, flash map memory budget, crosspoint-integration, devlog loop-004"
+  ],
+  "changedFiles": [
+    ".github/workflows/ci.yml",
+    "ARCHITECTURE.md",
+    "DECISIONS.md",
+    "Makefile",
+    "README.md",
+    "ROADMAP.md",
+    "STATUS.md",
+    "devlog/index.html",
+    "devlog/loop-004.html",
+    "docs/crosspoint-integration.md",
+    "docs/security-tls-secrets.md",
+    "docs/x4pro-flash-map.md",
+    "firmware/README.md",
+    "firmware/build.sh",
+    "firmware/overlay/src/activities/network/PocketBrainActivity.cpp",
+    "firmware/overlay/src/activities/network/PocketBrainActivity.h",
+    "firmware/overlay/src/pocketbrain/PocketBrainService.cpp",
+    "firmware/overlay/src/pocketbrain/PocketBrainService.h",
+    "firmware/patches/0003-i18n-pocket-brain-strings.patch",
+    "lib/pb_mcp/include/pb/mcp/http.hpp",
+    "lib/pb_mcp/include/pb/mcp/pairing.hpp",
+    "lib/pb_mcp/include/pb/mcp/rate_limit.hpp",
+    "lib/pb_mcp/src/http.cpp",
+    "lib/pb_mcp/src/pairing.cpp",
+    "lib/pb_mcp/src/rate_limit.cpp",
+    "lib/pb_tls/include/pb/tls/identity.hpp",
+    "lib/pb_tls/src/identity.cpp",
+    "loops/004-mission.md",
+    "loops/004-report.json",
+    "loops/TRACKER.md",
+    "test/e2e/pbsim_e2e.sh",
+    "test/host/test_mcp.cpp",
+    "test/host/test_tls.cpp",
+    "tools/check-log-secrets.sh",
+    "tools/fetch-mbedtls.sh",
+    "tools/pb-pair.sh",
+    "tools/pbsim/pbsim.cpp",
+    "tools/pbsim/tls_stream.cpp",
+    "tools/pbsim/tls_stream.hpp"
+  ],
+  "decisions": [
+    "D-019 device TLS with esp_https_server and mbedTLS; host uses the same mbedTLS 3.6.6 fetched and checked: proposed",
+    "D-020 trust by SPKI SHA-256 pin carried in the pairing QR; pb-pair pins every request: proposed",
+    "D-021 identity and token hashes in NVS namespace pocketbrain; token list written only when the set changes: proposed",
+    "D-022 failed-authentication back-off on /mcp and /pair: proposed",
+    "D-013 (plain HTTP for V1) superseded"
+  ],
+  "tests": [
+    {
+      "command": "make test",
+      "result": "passed",
+      "notes": "test_core 55, test_mcp 205, test_memory 72, test_tls 27 checks, 0 failures, ASan/UBSan; OpenSSL CLI pin comparison ran; check-log-secrets clean on 23 files"
+    },
+    {
+      "command": "make e2e",
+      "result": "passed",
+      "notes": "E2E PASS over https://localhost with --pinnedpubkey: wrong pin curl exit 90, no pin exit 60, plain HTTP exit 56; pairing, scoped tools, memory tools, revoke, origin; pb-pair paired and the saved certificate worked with --cacert; 429 with Retry-After 1 after bad tokens"
+    },
+    {
+      "command": "make lint && make format-check && make scan && firmware/scripts/check-patches.sh",
+      "result": "passed",
+      "notes": "scan: 119 files clean (a test literal that looked like a PEM key marker was split)"
+    },
+    {
+      "command": "README simulator walkthrough (make sim, pair, tools/pb-pair.sh with the QR text, approve, pinned curl search), run as written with a temporary HOME",
+      "result": "passed",
+      "notes": "token saved 0600 under ~/.config/pocket-brain; search 'e-ink reader' returned Projects/reader.md"
+    },
+    {
+      "command": "firmware/build.sh (incremental work dir)",
+      "result": "passed",
+      "notes": "SUCCESS 5 min 16 s; RAM 114 196 B, flash 5 615 394 B, firmware.bin 5 620 656 B < 6 553 600 B; no warnings in Pocket Brain files; httpd_ssl_start, pb::tls and HttpService symbols linked"
+    },
+    {
+      "command": "firmware/build.sh (fresh empty work dir, second build)",
+      "result": "passed",
+      "notes": "SUCCESS 8 min 22 s, same sizes; SHA-256 differs from the first build (work directory path enters the image): reproducibility is a Loop 005 item"
+    },
+    {
+      "command": "CI run on the pushed commit",
+      "result": "not_run",
+      "notes": "to be read after push"
+    },
+    {
+      "command": "Device: pairing screen, HTTPS handshake, heap during handshake, key generation time on the X4 Pro",
+      "result": "not_run",
+      "notes": "no device action allowed before the owner's separate authorisation"
+    }
+  ],
+  "blockers": [
+    "First upload blocked by the owner's hard stop: second backup read with matching SHA-256, a tested restore and a separate explicit authorisation are missing",
+    "All device behaviour of the agent server is compiled but unverified until that first run"
+  ],
+  "remainingWork": [
+    "Loop 005: release candidate: firmware.bin and GPLv3 source bundle with a SHA-256 manifest, reproducible build (work-dir path leaks into the image), flash procedure (app-only at 0x10000) and rollback (full backup write), known limits, pre-flash checklist including heap and handshake measurements",
+    "Measure index size and time for 1 000 synthetic notes on the host",
+    "Owner: second backup read and restore test; confirm D-002, D-009, D-011 to D-022; Dependabot PRs #1 and #2"
+  ],
+  "recommendedNextSteps": [
+    "Start Loop 005 (release candidate) under the autonomy directive, ending at the hard stop",
+    "Owner makes the second backup read and compares SHA-256 privately",
+    "Owner reviews D-015 to D-022"
+  ],
+  "reportedAt": "2026-12-15T21:41:00-05:00",
+  "submittedBy": "Claude Code (Opus 5.5), session Pocket Brain — Loop 001 — AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  }
+}

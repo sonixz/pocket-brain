@@ -3,23 +3,28 @@
 #pragma once
 
 #include <memory>
+#include <string>
 
 #include "activities/Activity.h"
 
-namespace pb::memory {
-class MemoryEngine;
-struct RebuildReport;
-}  // namespace pb::memory
+namespace pocketbrain {
+class PocketBrainService;
+}
 
-enum class PocketBrainState { INDEXING, READY };
+enum class PocketBrainState { PREPARING, WIFI, STARTING, READY, PAIRING, AGENTS, ERROR };
 
 /**
- * Shows the state of the on-device notebook memory: how many notes the
- * lexical index holds, what was skipped, and memory use. Confirm re-indexes
- * the card; Back returns to the network menu.
+ * The agent server for coding agents, as one screen:
+ * - PREPARING: loads the device identity and tokens from NVS, indexes the card;
+ * - WIFI: joins Wi-Fi with CrossPoint's own Wi-Fi screen;
+ * - READY: shows the HTTPS address, the certificate pin, notes and agents;
+ *   Confirm = pair an agent, Right = agents, Back = exit;
+ * - PAIRING: shows the code and a QR code (host, port, code, pin, IP); when an
+ *   agent asks, shows its name and permission: Confirm = approve, Back = deny;
+ * - AGENTS: paired agents; Left/Right select, Confirm twice = revoke.
  *
- * The agent server (MCP over HTTPS, pairing, tokens) is not compiled in yet:
- * it ships with TLS so that no token ever crosses the network in clear.
+ * CrossPoint's own file-transfer web server (plain HTTP, no authentication) is
+ * never started from here, so it is off while the agent server runs.
  */
 class PocketBrainActivity final : public Activity {
  public:
@@ -29,15 +34,22 @@ class PocketBrainActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
+  bool skipLoopDelay() override { return state == PocketBrainState::PAIRING; }
+  bool preventAutoSleep() override;
 
  private:
-  void rebuild();
+  void prepare();
+  void onWifiResult(bool connected, const std::string& ip);
+  void renderReady(int top);
+  void renderPairing(int top);
+  void renderAgents(int top);
 
-  PocketBrainState state = PocketBrainState::INDEXING;
-  std::unique_ptr<pb::memory::MemoryEngine> engine;
-  std::size_t indexed = 0;
-  std::size_t skipped = 0;
-  std::size_t terms = 0;
-  bool truncated = false;
-  unsigned long indexMs = 0;
+  PocketBrainState state = PocketBrainState::PREPARING;
+  std::unique_ptr<pocketbrain::PocketBrainService> service;
+  std::string pairingCode;
+  unsigned long pairingUntil = 0;
+  bool pendingShown = false;
+  int agentIndex = 0;
+  bool revokeArmed = false;
+  unsigned long lastPersist = 0;
 };

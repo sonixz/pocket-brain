@@ -64,15 +64,15 @@ flowchart LR
 | Patch only the network menu, its dispatch and i18n; check it | Done: 3 patches, 43 added and 3 changed lines; `scripts/check-patches.sh` |
 | Pocket Brain screen: index the card, show notes, words and memory; Confirm re-indexes | Done (compiled; **not run on a device**) |
 | Notes on the microSD through `HalNoteStore` (CrossPoint `HalStorage`), path guard on every path | Done (compiled; the same engine is tested on the host) |
-| MCP server, pairing QR, approve/deny, token list | **Moved to Loop 004** with TLS: showing a pairing code with no server behind it would mislead the owner |
-| Route `/mcp` and `/pair`, mDNS `_pocketbrain._tcp`, protect CrossPoint's unauthenticated routes | Loop 004 |
+| MCP server over HTTPS, pairing QR with pin, approve/deny, agent list and revoke, NVS persistence | Done in Loop 004 (compiled; **not run on a device**) |
+| `/mcp`, `/pair`, `/.well-known` on `esp_https_server` port 8765; mDNS `_pocketbrain._tcp`; CrossPoint's unauthenticated server is never started from the Pocket Brain screen | Done in Loop 004 (compiled) |
 | Build in CI, size gate below 0x640000 | Done: CI job `crosspoint`, gate in `build.sh` |
 | Upload | **Never** without a tested restore and the owner's separate authorisation |
 
-Measured cost (Loop 003, x4pro):
-- static RAM +32 bytes;
-- flash +16 932 bytes;
-- `firmware.bin` 5 422 880 bytes, against 5 405 952 for unmodified CrossPoint.
+Measured cost (x4pro):
+- Loop 003 (screen + memory engine): static RAM +32 bytes, flash +16 932 bytes, `firmware.bin` 5 422 880 bytes;
+- Loop 004 (with the HTTPS agent server): static RAM +520 bytes, flash +214 712 bytes, `firmware.bin` 5 620 656 bytes;
+- unmodified CrossPoint: `firmware.bin` 5 405 952 bytes.
 
 ## 4. License consequences
 

@@ -10,8 +10,8 @@
 | Module | What it does | Planned loop |
 |---|---|---|
 | Notebook memory | Search, read and list your notes from an agent; search runs on the device (BM25) | Built (003) |
-| MCP over Wi-Fi (V1) | MCP server over HTTPS with the certificate pinned in the pairing QR code, mDNS discovery, per-agent tokens with read or read+write permission, pairing confirmed on the device | Built on the host (002), device with TLS in 004 |
-| Pocket Brain inside CrossPoint | A Pocket Brain row in File Transfer; every CrossPoint feature kept | Builds (003), pairing screen in 004 |
+| MCP over Wi-Fi (V1) | MCP server over HTTPS with the certificate pinned in the pairing QR code, mDNS discovery, per-agent tokens with read or read+write permission, pairing confirmed on the device | Built: host (002–004), device compiled (004), not yet run |
+| Pocket Brain inside CrossPoint | A Pocket Brain row in File Transfer; every CrossPoint feature kept | Builds with the pairing screen (004); never run |
 | Remote access | OpenAI Secure MCP Tunnel: official client on your computer first, native client on the device later | Study and prototype (002), 004+ |
 | Semantic notebook (V2) | Compact index on the microSD; embeddings and PARA classification through a remote API | Later |
 
@@ -22,6 +22,7 @@ See [ROADMAP.md](ROADMAP.md).
 - `lib/pb_core`: a portable C++17 core with the PARA place model, a path guard that rejects path traversal and names that would break on FAT cards, and a bounded front-matter parser.
 - `pbcard`: a read-only command-line tool that checks a card folder before it goes into the device.
 - `lib/pb_mcp`: the MCP service: per-agent tokens (stored as hashes), device-confirmed pairing, MCP 2026-07-28 and 2025-11-25, HTTP routing, and two tools (`pb_list_places`, `pb_capture_note`).
+- `lib/pb_tls`: the device identity for HTTPS: its own key, a self-signed certificate and the pin agents check. `tools/pb-pair.sh` pairs an agent in one command.
 - `lib/pb_memory`: the notebook memory: a bounded BM25 search over your notes, and the tools `pb_memory_search`, `pb_read_note` and `pb_list_notes`.
 - `pbsim`: the device on your computer. It indexes a card folder, serves MCP over HTTP on 127.0.0.1, and your terminal plays the device's screen and buttons.
 - `firmware/`: the X4 Pro firmware, built from a pinned CrossPoint commit plus three small patches and a Pocket Brain screen ([firmware/README.md](firmware/README.md)). It only builds. **Do not upload it.**

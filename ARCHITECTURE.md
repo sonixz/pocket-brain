@@ -1,6 +1,6 @@
 # Architecture · Pocket Brain
 
-> Last reviewed: 2026-12-15 (Loop 003). Built: `lib/pb_core` (Loop 001); `lib/pb_mcp`, `tools/pbsim`, the X4 Pro firmware skeleton (Loop 002); `lib/pb_memory` and the CrossPoint-based firmware build in `firmware/` (Loop 003). Everything marked *proposed* is a plan (see [DECISIONS.md](DECISIONS.md)).
+> Last reviewed: 2026-12-15 (Loop 004). Built: `lib/pb_core` (Loop 001); `lib/pb_mcp`, `tools/pbsim`, the X4 Pro firmware skeleton (Loop 002); `lib/pb_memory` and the CrossPoint-based firmware build in `firmware/` (Loop 003); `lib/pb_tls`, pinned HTTPS, `pb-pair` and the device agent server (Loop 004). Everything marked *proposed* is a plan (see [DECISIONS.md](DECISIONS.md)).
 
 ## Vision in one paragraph
 
@@ -36,7 +36,7 @@ flowchart LR
   openai -. Secure MCP Tunnel, outbound only .-> tc
 ```
 
-The diagram shows who can talk to the notebook. Agents on the home network reach the device directly, with a token that the owner granted on the device itself. Remote AI clients never reach the device directly: they go through a tunnel client that only makes outbound connections. It matters because the device has no flash encryption (D-007), so the network boundary and the per-agent tokens are the main protections. It leaves out the reader features of CrossPoint, the V2 index and USB access. Today the agent side runs in `pbsim` on the computer. The CrossPoint-based firmware builds with the memory engine and its screen; its agent server comes with TLS in Loop 004 (D-018). The firmware has never been uploaded.
+The diagram shows who can talk to the notebook. Agents on the home network reach the device directly, with a token that the owner granted on the device itself. Remote AI clients never reach the device directly: they go through a tunnel client that only makes outbound connections. It matters because the device has no flash encryption (D-007), so the network boundary and the per-agent tokens are the main protections. It leaves out the reader features of CrossPoint, the V2 index and USB access. Today the agent side runs in `pbsim` on the computer. The CrossPoint-based firmware builds with the memory engine, the HTTPS agent server and the pairing screen (D-018 to D-020). The firmware has never been uploaded or run.
 
 ## Components
 
@@ -55,14 +55,17 @@ The diagram shows who can talk to the notebook. Agents on the home network reach
 | `tools/pbsim` | The device on the computer: HTTP/1.1 on 127.0.0.1, terminal as screen and buttons, notes in a folder | **Built (002)** |
 | `src/main.cpp` | X4 Pro firmware skeleton: links pb_core + pb_mcp; with build-time Wi-Fi credentials it serves through Arduino `WebServer` and mDNS | **Builds; never uploaded** |
 | `firmware/` | Pinned CrossPoint + 3 patches + overlay (`PocketBrainActivity`, `HalNoteStore` on the microSD) + the MIT libraries → x4pro image, size gate | **Builds in CI (003); never uploaded** |
-| Device agent server | HTTPS with the certificate pinned in the pairing QR; pairing screen; tokens in NVS | Proposed (004, D-018) |
+| `lib/pb_tls` | Device identity on mbedTLS 3.6.6: EC P-256 key, self-signed certificate, SPKI SHA-256 pin | **Built (004)** |
+| `lib/pb_mcp` rate limit | Back-off per client address on bad tokens and pairing codes (429, Retry-After) | **Built (004)** |
+| `tools/pb-pair.sh` | One-command pairing from the QR text over pinned HTTPS; token saved 0600 | **Built (004)** |
+| Device agent server (`firmware/overlay`) | `esp_https_server` on 8765, mDNS, pairing QR with pin, approve/deny, agent list, NVS persistence | **Compiled (004); never run** |
 | V2 index | Compact embeddings index on microSD; PARA classification by remote API / archivist | Proposed (later) |
 
 ## Main flow: pairing, then an authenticated call
 
 ```mermaid
 ---
-title: Pairing and first call (scope: built in pb_mcp, run by pbsim and the e2e test) · Last reviewed: 2026-12-15
+title: Pairing and first call (scope: built in pb_mcp and pb_tls, run by pbsim and the e2e test over pinned HTTPS) · Last reviewed: 2026-12-15
 ---
 sequenceDiagram
   participant O as Owner at the device
@@ -70,8 +73,8 @@ sequenceDiagram
   participant A as Coding agent
   A->>D: POST /mcp without token
   D-->>A: 401 with WWW-Authenticate and how to pair
-  O->>D: Pair agent, screen shows QR code with an 8-char code
-  A->>D: POST /pair with code, client name, scopes
+  O->>D: Pair agent, screen shows QR code with an 8-char code and the certificate pin
+  A->>D: POST /pair with code, client name, scopes, over TLS pinned to the device key
   D-->>A: 202 with request id and poll path
   D->>O: Agent asks for read or write
   O->>D: Approve, may lower to read
@@ -81,7 +84,7 @@ sequenceDiagram
   D-->>A: only the tools this token may call
 ```
 
-The diagram shows the security promise of V1: no agent gets a token unless the owner, holding the device, approves it, and the token is delivered once. A wrong code five times or two minutes without an answer closes the pairing. It leaves out revocation (the owner removes a token on the device, the next call gets 401) and the 2026-07-28 header checks.
+The diagram shows the security promise of V1: no agent gets a token unless the owner, holding the device, approves it; the token is delivered once, and only over TLS checked against the pin the owner carried from the device screen. A wrong code five times or two minutes without an answer closes the pairing. It leaves out revocation (the owner removes a token on the device, the next call gets 401), the back-off after bad credentials (429) and the 2026-07-28 header checks. `tools/pb-pair.sh` plays the agent side of the pairing in one command.
 
 ## MCP protocol handling
 

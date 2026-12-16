@@ -60,7 +60,7 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
 - **Alternatives:** OAuth 2.1 with a host-side authorization server (heavier, needs a computer); a single shared password (no revocation per agent).
 - **Revisit:** if MCP clients require OAuth for remote servers, or for the tunnel path.
 
-## D-013 · Plain HTTP on the LAN for V1, TLS with a pinned certificate next — proposed (2026-12-15)
+## D-013 · Plain HTTP on the LAN for V1, TLS with a pinned certificate next — superseded by D-018 to D-020 (2026-12-15)
 - **Risk accepted for V1:** tokens and notes travel in clear on the home Wi-Fi. Mitigations: per-agent revocable tokens, read-only default, server on only while its screen is open, Origin check.
 - **Next:** TLS on the device with mbedTLS and a certificate fingerprint in the pairing QR code, measured on the hardware. Details in [docs/security-tls-secrets.md](docs/security-tls-secrets.md).
 
@@ -89,3 +89,21 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
 - **Context:** the owner wrote "TLS local (NE PAS exposer de jetons en clair)". A pairing code shown with no server behind it would mislead the owner.
 - **Decision:** the Loop 003 device screen shows the memory index only. The MCP listener, pairing QR, approve/deny and token list are added in Loop 004 over HTTPS, with the certificate pinned in the QR code.
 - **Supersedes:** D-013's "plain HTTP on the LAN for V1" for the device. The simulator stays on 127.0.0.1.
+
+## D-019 · Device TLS: ESP-IDF `esp_https_server` with mbedTLS; host: the same mbedTLS 3.6.6 — proposed (2026-12-15)
+- **Context:** the owner asked that no token travel in clear. CrossPoint links wolfSSL for its HTTPS client; ESP-IDF ships mbedTLS 3.6.6 with X.509 writing, P-256 and an HTTPS server.
+- **Decision:** the device serves MCP with `esp_https_server` (TLS 1.2, ECDHE-ECDSA). Host builds fetch the mbedTLS 3.6.6 release archive, check its published SHA-256 and build it locally, so `pb_tls` runs the same code on both sides.
+- **Alternatives:** wolfSSL (would touch CrossPoint's configuration); a TLS proxy on the computer (does not protect the Wi-Fi hop); OpenSSL on the host (different library from the device, and not installed here).
+
+## D-020 · Trust = SPKI SHA-256 pin carried by the pairing QR code — proposed (2026-12-15)
+- **Decision:** each device makes its own P-256 key and self-signed certificate. The pairing QR text carries `pin=` (SHA-256 of the public key). `tools/pb-pair.sh` pins every request to it, stores the token (mode 600) and the certificate for MCP clients that need a trust anchor.
+- **Why:** no certificate authority, works offline on a LAN, and the pin reaches the computer through the owner, not through the network.
+- **Consequences:** a new device identity means every agent pairs again. Node-based clients trust the saved certificate by name, so `pocketbrain.local` must resolve.
+
+## D-021 · Device secrets in NVS namespace `pocketbrain`; token list written only when it changes — proposed (2026-12-15)
+- **Decision:** identity key and certificate, and the token list (hashes only), live in NVS. The list is written when a token is added or revoked, not on every use (`last_used_ms` would otherwise wear the flash).
+- **Known limit:** with flash encryption off (D-007), someone holding the device can read the key and the hashes. Documented in [docs/security-tls-secrets.md](docs/security-tls-secrets.md).
+
+## D-022 · Failed-authentication back-off on `/mcp` and `/pair` — proposed (2026-12-15)
+- **Decision:** per client address, 5 free failures, then 1 s doubling up to 5 minutes, answered with `429` and `Retry-After`; at most 32 tracked addresses.
+- **Why:** guessing a 256-bit token is hopeless anyway; this keeps a noisy client from burning the device's CPU on TLS handshakes.

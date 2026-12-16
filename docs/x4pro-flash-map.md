@@ -89,6 +89,8 @@ GPIO0 is a strapping pin and is also the Left button. Holding Left at power-on c
 |---|---|---|
 | CrossPoint x4pro baseline, unmodified | RAM 113 676 B (static), flash 5 400 682 B, `firmware.bin` 5 405 952 B | Established (Loop 003 build) |
 | With Pocket Brain (screen + memory engine) | RAM 113 708 B (+32 B), flash 5 417 614 B (+16 932 B), `firmware.bin` 5 422 880 B | Established (Loop 003 build) |
+| With the agent server (HTTPS, pairing, NVS, pb_tls) | RAM 114 196 B (+520 B over baseline), flash 5 615 394 B (+214 712 B), `firmware.bin` 5 620 656 B | Established (Loop 004 build) |
+| TLS session heap | mbedTLS allocates from internal RAM only (`CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC`), 16 KB records; about 40–50 KB per handshake; at most 2 open sockets | Config established; size is a hypothesis to measure on first run |
 | Index limits | 4 000 notes, 60 000 distinct words, 32 KB of text per note, 256 KB largest readable note | Established (code) |
 | Where the index lives | Heap; with `CONFIG_SPIRAM_USE_MALLOC`, large blocks go to the 8 MB PSRAM | Hypothesis until measured on the unit |
 | Index size for 1 000 typical notes | Not measured on the device yet | Unknown (Loop 005 estimate on the host) |

@@ -4,33 +4,24 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <WiFi.h>
 #include <esp_heap_caps.h>
-#include <esp_random.h>
 
 #include <cstdio>
-#include <pb/memory/engine.hpp>
 
 #include "MappedInputManager.h"
+#include "SilentRestart.h"
+#include "WifiSelectionActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
-#include "pocketbrain/HalNoteStore.h"
+#include "pocketbrain/PocketBrainService.h"
+#include "util/QrUtils.h"
 #include "util/TaskWatchdog.h"
 
 namespace {
 
-class EspRandom final : public pb::mcp::RandomSource {
- public:
-  void fill(std::uint8_t* out, std::size_t size) override { esp_fill_random(out, size); }
-};
-
-pocketbrain::HalNoteStore& noteStore() {
-  static pocketbrain::HalNoteStore store;
-  return store;
-}
-
-EspRandom& randomSource() {
-  static EspRandom random;
-  return random;
+const char* scopeText(std::uint8_t scopes) {
+  return (scopes & pb::mcp::kScopeWrite) != 0 ? tr(STR_PB_READ_WRITE) : tr(STR_PB_READ_ONLY);
 }
 
 }  // namespace
@@ -40,45 +31,237 @@ PocketBrainActivity::PocketBrainActivity(GfxRenderer& renderer, MappedInputManag
 
 PocketBrainActivity::~PocketBrainActivity() = default;
 
+bool PocketBrainActivity::preventAutoSleep() { return service && service->status().serverRunning; }
+
 void PocketBrainActivity::onEnter() {
   Activity::onEnter();
-  engine = std::make_unique<pb::memory::MemoryEngine>(noteStore(), randomSource());
-  state = PocketBrainState::INDEXING;
+  service = std::make_unique<pocketbrain::PocketBrainService>();
+  state = PocketBrainState::PREPARING;
   requestUpdate();
 }
 
 void PocketBrainActivity::onExit() {
   Activity::onExit();
-  engine.reset();  // frees the index (PSRAM)
+  if (service) {
+    service->stopServer();  // also saves the token list
+  }
+  service.reset();
+  if (WiFi.getMode() != WIFI_MODE_NULL) {
+    WiFi.disconnect(false);
+    delay(30);
+    silentRestart();  // same clean exit as CrossPoint's Calibre screen
+  }
 }
 
-void PocketBrainActivity::rebuild() {
-  const unsigned long started = millis();
-  const pb::memory::RebuildReport report = engine->rebuild();
-  indexMs = millis() - started;
-  indexed = report.indexed;
-  skipped = report.skipped;
-  truncated = report.truncated;
-  terms = engine->stats().terms;
-  LOG_INF("PB", "Indexed %u notes (%u skipped) in %lu ms", static_cast<unsigned>(indexed),
-          static_cast<unsigned>(skipped), indexMs);
-  state = PocketBrainState::READY;
+void PocketBrainActivity::prepare() {
+  resetTaskWatchdogIfSubscribed();
+  if (!service->loadSecrets()) {
+    state = PocketBrainState::ERROR;
+    requestUpdate();
+    return;
+  }
+  resetTaskWatchdogIfSubscribed();
+  service->rebuildIndex();
+  LOG_INF("PB", "Indexed %u notes in %lu ms", static_cast<unsigned>(service->status().notesIndexed),
+          service->status().indexMs);
+  if (WiFi.status() == WL_CONNECTED) {
+    onWifiResult(true, WiFi.localIP().toString().c_str());
+    return;
+  }
+  state = PocketBrainState::WIFI;
+  startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
+                         [this](const ActivityResult& result) {
+                           if (result.isCancelled) {
+                             onWifiResult(false, "");
+                           } else {
+                             onWifiResult(true, std::get<WifiResult>(result.data).ip);
+                           }
+                         });
+}
+
+void PocketBrainActivity::onWifiResult(bool connected, const std::string& ip) {
+  if (!connected) {
+    finish();
+    return;
+  }
+  state = PocketBrainState::STARTING;
+  requestUpdateAndWait();
+  state = service->startServer(ip) ? PocketBrainState::READY : PocketBrainState::ERROR;
   requestUpdate();
 }
 
 void PocketBrainActivity::loop() {
-  if (state == PocketBrainState::INDEXING) {
-    resetTaskWatchdogIfSubscribed();
-    rebuild();
+  if (state == PocketBrainState::PREPARING) {
+    prepare();
     return;
   }
-  if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
-    finish();
+  if (!service) {
     return;
   }
-  if (mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
-    state = PocketBrainState::INDEXING;
-    requestUpdate();
+  if (millis() - lastPersist > 2000) {
+    lastPersist = millis();
+    service->persistIfChanged();
+  }
+  const bool back = mappedInput.wasPressed(MappedInputManager::Button::Back);
+  const bool confirm = mappedInput.wasPressed(MappedInputManager::Button::Confirm);
+  const bool left = mappedInput.wasPressed(MappedInputManager::Button::Left) ||
+                    mappedInput.wasPressed(MappedInputManager::Button::Up);
+  const bool right = mappedInput.wasPressed(MappedInputManager::Button::Right) ||
+                     mappedInput.wasPressed(MappedInputManager::Button::Down);
+
+  switch (state) {
+    case PocketBrainState::READY:
+      if (back) {
+        finish();
+      } else if (confirm) {
+        const pb::mcp::PairingStart start = service->startPairing();
+        pairingCode = start.code;
+        pairingUntil = millis() + pb::mcp::kPairingWindowMs;
+        pendingShown = false;
+        state = PocketBrainState::PAIRING;
+        requestUpdate();
+      } else if (right) {
+        agentIndex = 0;
+        revokeArmed = false;
+        state = PocketBrainState::AGENTS;
+        requestUpdate();
+      }
+      break;
+    case PocketBrainState::PAIRING: {
+      const bool pending = service->pendingApproval().has_value();
+      if (pending && confirm) {
+        service->approve();
+        service->persistIfChanged();
+        state = PocketBrainState::READY;
+        requestUpdate();
+      } else if (back) {
+        if (pending) {
+          service->deny();
+        } else {
+          service->cancelPairing();
+        }
+        state = PocketBrainState::READY;
+        requestUpdate();
+      } else if (pending != pendingShown) {
+        pendingShown = pending;  // an agent just asked: show its name
+        requestUpdate();
+      } else if (!pending && static_cast<long>(millis() - pairingUntil) > 0) {
+        state = PocketBrainState::READY;  // the code expired
+        requestUpdate();
+      }
+      break;
+    }
+    case PocketBrainState::AGENTS: {
+      const auto agents = service->tokens();
+      if (back) {
+        state = PocketBrainState::READY;
+        requestUpdate();
+      } else if ((left || right) && !agents.empty()) {
+        const int count = static_cast<int>(agents.size());
+        agentIndex = (agentIndex + (right ? 1 : count - 1)) % count;
+        revokeArmed = false;
+        requestUpdate();
+      } else if (confirm && !agents.empty()) {
+        if (!revokeArmed) {
+          revokeArmed = true;  // second press revokes
+        } else {
+          service->revoke(agents[static_cast<std::size_t>(agentIndex) % agents.size()].id);
+          agentIndex = 0;
+          revokeArmed = false;
+        }
+        requestUpdate();
+      }
+      break;
+    }
+    case PocketBrainState::ERROR:
+      if (back || confirm) {
+        finish();
+      }
+      break;
+    default:
+      break;
+  }
+}
+
+void PocketBrainActivity::renderReady(int top) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int x = metrics.contentSidePadding;
+  const int line = renderer.getLineHeight(UI_12_FONT_ID) + metrics.verticalSpacing;
+  const auto& st = service->status();
+  char text[128];
+  int y = top;
+  std::snprintf(text, sizeof text, "https://%s.local:%u", pocketbrain::kHostName,
+                static_cast<unsigned>(pocketbrain::kPort));
+  renderer.drawText(UI_12_FONT_ID, x, y, text, true, EpdFontFamily::BOLD);
+  y += line;
+  std::snprintf(text, sizeof text, "IP %s", service->ip().c_str());
+  renderer.drawText(UI_12_FONT_ID, x, y, text);
+  y += line;
+  std::snprintf(text, sizeof text, "%s %.16s...", tr(STR_PB_PIN), st.pin.c_str());
+  renderer.drawText(UI_12_FONT_ID, x, y, text);
+  y += line;
+  std::snprintf(text, sizeof text, "%s: %u%s  (%lu ms)", tr(STR_PB_NOTES), static_cast<unsigned>(st.notesIndexed),
+                st.indexTruncated ? " +" : "", st.indexMs);
+  renderer.drawText(UI_12_FONT_ID, x, y, text);
+  y += line;
+  std::snprintf(text, sizeof text, "%s: %u", tr(STR_PB_AGENTS), static_cast<unsigned>(service->tokens().size()));
+  renderer.drawText(UI_12_FONT_ID, x, y, text);
+  y += line;
+  std::snprintf(text, sizeof text, "%s: %u KB + PSRAM %u KB", tr(STR_PB_MEMORY),
+                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
+  renderer.drawText(SMALL_FONT_ID, x, y, text);
+}
+
+void PocketBrainActivity::renderPairing(int top) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int pageWidth = renderer.getScreenWidth();
+  const int pageHeight = renderer.getScreenHeight();
+  const int x = metrics.contentSidePadding;
+  const int line = renderer.getLineHeight(UI_12_FONT_ID) + metrics.verticalSpacing;
+  const auto pending = service->pendingApproval();
+  if (pending) {
+    int y = top + line;
+    renderer.drawText(UI_12_FONT_ID, x, y, tr(STR_PB_AGENT_ASKS), true, EpdFontFamily::BOLD);
+    y += line;
+    const std::string name = renderer.truncatedText(UI_12_FONT_ID, ("\"" + pending->client_name + "\"").c_str(),
+                                                    pageWidth - 2 * x, EpdFontFamily::BOLD);
+    renderer.drawText(UI_12_FONT_ID, x, y, name.c_str(), true, EpdFontFamily::BOLD);
+    y += line;
+    renderer.drawText(UI_12_FONT_ID, x, y, scopeText(pending->requested_scopes));
+    return;
+  }
+  char text[64];
+  std::snprintf(text, sizeof text, "%s  %s", tr(STR_PB_CODE), pairingCode.c_str());
+  renderer.drawCenteredText(UI_12_FONT_ID, top, text, true, EpdFontFamily::BOLD);
+  const int qrTop = top + line + metrics.verticalSpacing;
+  const int hintHeight = renderer.getLineHeight(SMALL_FONT_ID) * 2 + metrics.buttonHintsHeight;
+  const int side = std::min(pageWidth - 2 * x, pageHeight - qrTop - hintHeight);
+  QrUtils::drawQrCode(renderer, Rect{(pageWidth - side) / 2, qrTop, side, side}, service->qrPayload(pairingCode));
+  renderer.drawCenteredText(SMALL_FONT_ID, qrTop + side + metrics.verticalSpacing, tr(STR_PB_PAIR_HINT));
+}
+
+void PocketBrainActivity::renderAgents(int top) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int x = metrics.contentSidePadding;
+  const int pageWidth = renderer.getScreenWidth();
+  const int line = renderer.getLineHeight(UI_12_FONT_ID) + metrics.verticalSpacing;
+  const auto agents = service->tokens();
+  if (agents.empty()) {
+    renderer.drawText(UI_12_FONT_ID, x, top, tr(STR_PB_NO_AGENTS));
+    return;
+  }
+  int y = top;
+  for (std::size_t i = 0; i < agents.size(); ++i) {
+    const bool selected = static_cast<int>(i) == agentIndex;
+    std::string row = std::string(selected ? "> " : "  ") + agents[i].client_name + " (" +
+                      scopeText(agents[i].scopes) + ")";
+    row = renderer.truncatedText(UI_12_FONT_ID, row.c_str(), pageWidth - 2 * x, EpdFontFamily::REGULAR);
+    renderer.drawText(UI_12_FONT_ID, x, y, row.c_str(), true, selected ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
+    y += line;
+  }
+  if (revokeArmed) {
+    renderer.drawText(UI_12_FONT_ID, x, y + line, tr(STR_PB_CONFIRM_REVOKE), true, EpdFontFamily::BOLD);
   }
 }
 
@@ -88,35 +271,49 @@ void PocketBrainActivity::render(RenderLock&&) {
   const int pageHeight = renderer.getScreenHeight();
   renderer.clearScreen();
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_POCKET_BRAIN));
+  const int top = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing * 3;
+  const int middle = (pageHeight - renderer.getLineHeight(UI_12_FONT_ID)) / 2;
+  const char* back = tr(STR_BACK);
+  const char* confirm = "";
+  const char* previous = "";
+  const char* next = "";
 
-  const int line = renderer.getLineHeight(UI_12_FONT_ID) + metrics.verticalSpacing;
-  if (state == PocketBrainState::INDEXING) {
-    renderer.drawCenteredText(UI_12_FONT_ID, (pageHeight - line) / 2, tr(STR_PB_INDEXING));
-  } else {
-    char text[96];
-    int y = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing * 3;
-    const int x = metrics.contentSidePadding;
-    std::snprintf(text, sizeof text, "%s: %u%s", tr(STR_PB_NOTES), static_cast<unsigned>(indexed),
-                  truncated ? " +" : "");
-    renderer.drawText(UI_12_FONT_ID, x, y, text, true, EpdFontFamily::BOLD);
-    y += line;
-    std::snprintf(text, sizeof text, "%s: %u", tr(STR_PB_SKIPPED), static_cast<unsigned>(skipped));
-    renderer.drawText(UI_12_FONT_ID, x, y, text);
-    y += line;
-    std::snprintf(text, sizeof text, "%s: %u  (%lu ms)", tr(STR_PB_TERMS), static_cast<unsigned>(terms), indexMs);
-    renderer.drawText(UI_12_FONT_ID, x, y, text);
-    y += line;
-    std::snprintf(text, sizeof text, "%s: %u KB + PSRAM %u KB", tr(STR_PB_MEMORY),
-                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
-                  static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
-    renderer.drawText(UI_12_FONT_ID, x, y, text);
-    y += line * 2;
-    const std::string off = renderer.truncatedText(SMALL_FONT_ID, tr(STR_PB_SERVER_OFF),
-                                                   pageWidth - metrics.contentSidePadding * 2, EpdFontFamily::REGULAR);
-    renderer.drawText(SMALL_FONT_ID, x, y, off.c_str());
+  switch (state) {
+    case PocketBrainState::PREPARING:
+    case PocketBrainState::WIFI:
+      renderer.drawCenteredText(UI_12_FONT_ID, middle, tr(STR_PB_INDEXING));
+      break;
+    case PocketBrainState::STARTING:
+      renderer.drawCenteredText(UI_12_FONT_ID, middle, tr(STR_PB_STARTING));
+      break;
+    case PocketBrainState::READY:
+      renderReady(top);
+      confirm = tr(STR_PB_PAIR);
+      next = tr(STR_PB_AGENTS);
+      break;
+    case PocketBrainState::PAIRING:
+      renderPairing(top);
+      if (service->pendingApproval()) {
+        back = tr(STR_PB_DENY);
+        confirm = tr(STR_PB_APPROVE);
+      }
+      break;
+    case PocketBrainState::AGENTS:
+      renderAgents(top);
+      confirm = tr(STR_PB_REVOKE);
+      previous = "<";
+      next = ">";
+      break;
+    case PocketBrainState::ERROR: {
+      renderer.drawCenteredText(UI_12_FONT_ID, middle, tr(STR_CONNECTION_FAILED), true, EpdFontFamily::BOLD);
+      if (service && !service->status().error.empty()) {
+        renderer.drawCenteredText(SMALL_FONT_ID, middle + renderer.getLineHeight(UI_12_FONT_ID) * 2,
+                                  service->status().error.c_str());
+      }
+      break;
+    }
   }
-
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_PB_REINDEX), "", "");
+  const auto labels = mappedInput.mapLabels(back, confirm, previous, next);
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer();
 }

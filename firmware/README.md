@@ -13,7 +13,7 @@ This folder turns a pinned [CrossPoint Reader](https://github.com/crosspoint-rea
 | `patches/` | The only changes to CrossPoint files: the menu row, its dispatch, English and French strings |
 | `scripts/check-patches.sh` | Fails if a patch touches any other CrossPoint file |
 | `overlay/` | New files added to the CrossPoint tree: `PocketBrainActivity` (the screen) and `HalNoteStore` (notes on the microSD card) |
-| `build.sh` | Fetch → check → patch → overlay → copy `lib/pb_core`, `lib/pb_mcp`, `lib/pb_memory` → `pio run -e x4pro` → size gate → SHA-256 |
+| `build.sh` | Fetch → check → patch → overlay → copy `lib/pb_core`, `lib/pb_mcp`, `lib/pb_memory`, `lib/pb_tls` → `pio run -e x4pro` → size gate → SHA-256 |
 
 ## Build
 
@@ -25,17 +25,24 @@ firmware/build.sh /path/to/work   # or any folder (a Linux path is much faster t
 
 The first build downloads the ESP32-S3 toolchain and CrossPoint's libraries (about 7 minutes). Later builds take about 4 minutes. The result is `<work>/.pio/build/x4pro/firmware.bin`. The script prints its size and SHA-256 and fails when the image does not fit the 0x640000-byte app slot.
 
-## What the Pocket Brain screen does today
+## What the Pocket Brain screen does
 
-File Transfer → **Pocket Brain**. The screen indexes the Markdown notes in the PARA folders at the card root (`Inbox`, `Projects`, `Areas`, `Resources`, `Archives`). It then shows:
+File Transfer → **Pocket Brain**:
 
-- how many notes it indexed and skipped;
-- how many words are in the index and how long indexing took;
-- free internal RAM and free PSRAM.
+1. **Preparing.** The first time, the device makes its own TLS key and certificate and keeps them in NVS (namespace `pocketbrain`). It then indexes the Markdown notes in the PARA folders at the card root (`Inbox`, `Projects`, `Areas`, `Resources`, `Archives`).
+2. **Wi-Fi.** CrossPoint's own Wi-Fi screen.
+3. **Ready.** The agent server runs at `https://pocketbrain.local:8765/mcp` (mDNS `_pocketbrain._tcp`). The screen shows the address, the IP, the start of the certificate pin, the notes indexed, the paired agents and free memory.
+   - **Confirm**: pair an agent.
+   - **Right**: the agent list.
+   - **Back**: exit (the server stops and Wi-Fi turns off).
+4. **Pairing.** A code and a QR code. The QR text holds the host, port, code, pin and IP; on the computer, `tools/pb-pair.sh '<QR text>'` does the rest. When the agent asks, the screen shows its name and permission.
+   - **Confirm**: approve.
+   - **Back**: deny.
+5. **Agents.** Left and Right select an agent. Confirm twice revokes it.
 
-**Confirm** re-indexes. **Back** returns to the menu.
+CrossPoint's own file-transfer web server (plain HTTP, no login) is not started from this screen.
 
-The agent server (MCP over HTTPS, pairing, tokens) is **not compiled in yet**. It arrives with TLS (Loop 004), so that no token ever travels in clear on the network.
+**Compiled, never run on a device.** The first run on the X4 Pro needs the owner's separate authorisation (see [docs/x4pro-flash-map.md](../docs/x4pro-flash-map.md)).
 
 ## Licence
 
