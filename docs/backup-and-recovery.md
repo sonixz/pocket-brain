@@ -1,9 +1,21 @@
 # Backup and recovery plan
 
-> Status: **written, not executed** (Loop 001). Last reviewed: 2026-12-15.
+> Status: **partly executed** (Loop 002): security state read, **one** full backup made by the owner. Second read and restore test **not done**. Last reviewed: 2026-12-15.
 > Every step that talks to the chip needs the owner's explicit authorisation for that step. Nothing here is run by CI or by default tooling.
 
 Writing firmware to an e-reader can make it unusable. This plan makes sure that, before Pocket Brain writes anything, a complete and verified copy of the original firmware exists and a way to restore it is known to work.
+
+## Where we are (Loop 002)
+
+| Step | State | Notes |
+|---|---|---|
+| 1. Security state | **Done** | Secure Boot off, Flash Encryption off, download mode works ([hardware-audit.md §0](hardware-audit.md#0-loop-002-update-2026-12-15--supersedes-the-hypotheses-below)) |
+| 2. Full backup, read 1 | **Done by the owner** | CrossPoint web debug tool (<https://crosspointreader.com/debug>, "Back up full flash", Web Serial in Chrome or Edge on Windows). esptool through usbipd failed twice and was not retried |
+| 2. Full backup, read 2 + SHA-256 compare | **Not done** | Owner action: make a second read with the same tool, compare SHA-256 with the first; keep both private |
+| 3. Restore path | Documented, **not tested** | Preferred: write the full backup back with `esptool write-flash 0 <backup>` (a write: needs a new explicit authorisation). Alternative: the CrossPoint web tools offer a restore of the official firmware; not verified by this project |
+| 4. Restore test | **Not done** | Needs authorisation. Gate before any Pocket Brain or CrossPoint install |
+
+Because one read can carry a silent USB error, a second matching read is required before the backup is trusted.
 
 ## Principles
 

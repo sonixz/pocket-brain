@@ -1,10 +1,31 @@
-# Hardware and environment audit (Loop 001)
+# Hardware and environment audit
 
-> Date: 2026-12-15 · Method: **non-destructive**, read-only inventory · Last reviewed: 2026-12-15
-> Nothing was flashed, erased, unlocked or reset. No serial port was opened, the bootloader was never entered and no eFuse was read.
+> Loop 001 audit, updated in Loop 002 · Method: **non-destructive**, read-only · Last reviewed: 2026-12-15
+> Nothing was flashed, erased or unlocked. In Loop 002 the owner authorised one read-only security query (which resets the chip into download mode) and a read-only backup attempt; see §0.
 > Identifiers that are unique to the owner's device (USB serial number, MAC address, Windows instance paths) are **redacted** from this public file.
 
 Each claim is marked **Established** (with its evidence) or **Hypothesis**.
+
+## 0. Loop 002 update (2026-12-15) — supersedes the hypotheses below
+
+With the owner's specific authorisation for each action, the following was done. Identifiers unique to the device (MAC address, USB serial number) are kept in a private folder outside Git and outside the Brain.
+
+| Question | Answer | Status / evidence |
+|---|---|---|
+| Device model | **Xteink X4 Pro** | Established: confirmed by the owner |
+| Chip | **ESP32-S3** (QFN56), revision v0.2; Wi-Fi, BLE 5, dual core 240 MHz | Established: one authorised `esptool get_security_info` run |
+| PSRAM | 8 MB embedded | Established: chip description |
+| Flash | 16 MB, quad mode, 3.3 V | Established: `flash_id` |
+| Secure Boot | **Disabled** | Established |
+| Flash Encryption | **Disabled** (`SPI_BOOT_CRYPT_CNT` 0) | Established |
+| eFuse key blocks | All unused | Established |
+| USB download mode | Works over the native USB-Serial/JTAG (303A:1001) | Established |
+| USB in WSL | usbipd-win installed by the owner, device bound and attached; user in `dialout` | Established |
+| Behaviour | The device leaves USB when it sleeps or after a hard reset; the owner must wake it | Established (observed) |
+| Full flash read over usbipd | Failed twice with esptool ("Packet content transfer stopped" after a few seconds); stopped without retries, as the owner required | Established |
+| Full flash backup | Made by the owner in Chrome/Edge on Windows with the CrossPoint web debug tool ("Back up full flash", Web Serial): 16,777,216 bytes, image header byte `0xE9` present | Established (one read). Checksum kept private |
+
+Nothing was written, erased or unlocked, and no eFuse was changed. Sections 1 to 4 below are the Loop 001 audit, kept for history.
 
 ## 1. Summary
 

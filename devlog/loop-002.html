@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 002 — X4 Pro retarget and authenticated MCP over HTTP on the host · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.nav{font-size:14px;color:var(--muted)}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:12.5px;line-height:1.45}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 002 — X4 Pro retarget and authenticated MCP over HTTP on the host</h1>
+<p class="lead">2026-12-15 · A coding agent can now pair with a simulated Pocket Brain, get its own token once the owner approves on the "device", list only the tools it may use, and lose access when the token is revoked.</p>
+
+<h2>Why</h2>
+<blockquote>« PY autorise explicitement la poursuite du développement logiciel Pocket Brain maintenant. Lance Loop 002 […] Xteink X4 Pro ESP32-S3, conserver/réutiliser CrossPoint autant que possible, V1 serveur MCP Streamable HTTP sur Wi-Fi pour coding agents, découverte mDNS, authentification par jetons individuels révocables et permissions lecture/écriture, appairage via QR code temporaire confirmé sur l'appareil […] Prioriser dans cette loop une tranche verticale testable sur ordinateur/simulateur : MCP tools/list + ping authentifiés, architecture/ADR, tests CI, analyse ressources ESP32-S3 et risques TLS/secrets. […] STRICTEMENT aucun flash, erase, eFuse, write, ni installation CrossPoint sur appareil sans nouvelle autorisation explicite. »</blockquote>
+
+<h2>What changed</h2>
+<ul>
+  <li><strong>The target is now the Xteink X4 Pro (ESP32-S3).</strong> The firmware uses the same board profile and the same flash map as CrossPoint's X4 Pro build, so a CrossPoint-based Pocket Brain will fit the same partitions.</li>
+  <li><strong>A new library, <code>pb_mcp</code>, is the MCP server.</strong> It speaks both the newest MCP revision (2026-07-28, stateless) and the one most agents use today (2025-11-25, with <code>initialize</code> and <code>ping</code>).</li>
+  <li><strong>Each agent has its own token.</strong> A token is read-only or read+write. The device keeps only a hash of it. The owner can revoke it at any time.</li>
+  <li><strong>Pairing needs the owner's hand on the device.</strong> The device shows a 2-minute code (a QR code on the real screen). The agent sends it, the owner approves, possibly lowering write to read, and the agent receives its token once.</li>
+  <li><strong><code>pbsim</code> is the device on your computer.</strong> It is a real HTTP server on 127.0.0.1, and the terminal plays the device's screen and buttons. <code>make sim</code> starts it.</li>
+  <li><strong>Two first tools:</strong> <code>pb_list_places</code> (read) and <code>pb_capture_note</code> (write, into Inbox). A read-only token does not even see the write tool.</li>
+  <li><strong>Studies with sources:</strong> ESP32-S3 resources (measured builds), TLS and secrets risks, the OpenAI Secure MCP Tunnel protocol with a tested C++ message-layer prototype, and the CrossPoint integration plan with its GPLv3 consequence.</li>
+  <li><strong>Decisions D-008 to D-014</strong> are written down; D-004 and D-005 are superseded.</li>
+</ul>
+
+<h2>The end-to-end test, as an agent sees it</h2>
+<p>This is the output of <code>make e2e</code>, which CI runs on every push. Tokens are redacted by the script.</p>
+<pre>== 1. no token -&gt; 401 with pairing hint
+{&quot;error&quot;:&quot;unauthorized&quot;,&quot;message&quot;:&quot;Missing or invalid bearer token. To pair this agent: on the device choose Pocket Brain &gt; Pair agent, then POST /pair with ...
+== 2. pair a read-only agent; the device owner approves
+{&quot;status&quot;:&quot;approved&quot;,&quot;token&quot;:&quot;pbt_&lt;redacted&gt;&quot;,&quot;token_id&quot;:&quot;tk_4NSLQ2ZW&quot;,&quot;scopes&quot;:&quot;read&quot;,&quot;mcp_url&quot;:&quot;http://127.0.0.1:18765/mcp&quot;,&quot;message&quot;:&quot;Store this token now...
+
+== 3. legacy ping with the token
+{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:2,&quot;result&quot;:{}}
+== 4. 2026-07-28 tools/list with the read token lists only read tools
+{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:3,&quot;result&quot;:{&quot;tools&quot;:[{&quot;name&quot;:&quot;pb_list_places&quot;,&quot;title&quot;:&quot;List PARA places&quot;,&quot;description&quot;:&quot;List the top-level PARA folders of the Pocket B...
+== 5. write tool refused for the read token
+{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:4,&quot;result&quot;:{&quot;content&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;Permission denied: this token is read-only. Pair this agent again and allow write access ...
+== 6. pair a writer; capture lands in Inbox
+{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:5,&quot;result&quot;:{&quot;content&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;Captured into Inbox/capture-20261216-003928-127ccd.md&quot;}],&quot;isError&quot;:false,&quot;structuredConte...
+---
+title: &quot;E2E&quot;
+source: &quot;E2E writer&quot;
+tags: [inbox, captured]
+---
+Idea from the e2e test
+== 7. the owner revokes the read token -&gt; 401
+== 8. browser origin refused, state file has no plaintext token</pre>
+<p>And the "device" side of the same run:</p>
+<pre>--- device log
+pbsim: Pocket Brain simulator listening on http://127.0.0.1:18765 (MCP at /mcp)
+pbsim: card folder /tmp/tmp.d3BZQ8KY1n/card, 0 paired agent(s). Type `help` for device commands.
+[http] GET /.well-known/pocket-brain -&gt; 200
+[http] POST /mcp -&gt; 401
+[device] Pairing open for 120 s. Code: ZZMAJKPO
+[device] QR payload: pocketbrain://pair?host=127.0.0.1&amp;port=18765&amp;code=ZZMAJKPO
+[http] POST /pair -&gt; 202
+[device] &quot;E2E reader&quot; asks for read. Type approve [read|write...] or deny.
+[http] GET /pair/pr_6AWWDVRIRD7WZWUA -&gt; 200
+[device] Approved &quot;E2E reader&quot; with read permission.
+[http] GET /pair/pr_6AWWDVRIRD7WZWUA -&gt; 200
+[http] GET /pair/pr_6AWWDVRIRD7WZWUA -&gt; 404
+[http] POST /mcp -&gt; 200
+[http] POST /mcp -&gt; 200
+[http] POST /mcp -&gt; 200
+[device] Pairing open for 120 s. Code: INXY6NGB
+[device] QR payload: pocketbrain://pair?host=127.0.0.1&amp;port=18765&amp;code=INXY6NGB
+[http] POST /pair -&gt; 202
+[device] &quot;E2E writer&quot; asks for read write. Type approve [read|write...] or deny.
+[http] GET /pair/pr_7AMFRH6O67IHN2MV -&gt; 200
+[device] Approved &quot;E2E writer&quot; with read write permission.
+[http] GET /pair/pr_7AMFRH6O67IHN2MV -&gt; 200
+[http] POST /mcp -&gt; 200
+[device] tk_4NSLQ2ZW  E2E reader               read
+[device] tk_ATDWIKTS  E2E writer               read write
+[device] Revoked tk_4NSLQ2ZW.
+[http] POST /mcp -&gt; 401
+[http] POST /mcp -&gt; 403</pre>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Command</th><th>Result</th><th>Notes</th></tr>
+  <tr><td><code>make test</code></td><td>passed</td><td>Loop 001 core: 55 checks (unchanged); <code>pb_mcp</code>: 186 checks; ASan/UBSan; pbcard fixtures</td></tr>
+  <tr><td><code>make e2e</code></td><td>passed</td><td>8 steps with curl against pbsim, transcript above</td></tr>
+  <tr><td><code>make lint</code> · <code>make format-check</code></td><td>passed</td><td>Warnings are errors; clang-format 19</td></tr>
+  <tr><td><code>make scan</code></td><td>passed</td><td>No secrets or hardware identifiers in tracked files</td></tr>
+  <tr><td><code>pio run -e x4pro</code></td><td>passed</td><td>29,784 B RAM, 422,976 B flash; with Wi-Fi + WebServer + mDNS: 49,116 B RAM, 1,005,383 B flash (15.3 % of an OTA slot). Never uploaded</td></tr>
+  <tr><td>GitHub Actions</td><td>passed</td><td>Host job (with e2e), firmware job, gitleaks</td></tr>
+</table>
+
+<h2>What is left</h2>
+<ul>
+  <li><strong>Owner:</strong> a second backup read with a matching SHA-256, then a decision on testing the restore. Until then nothing is written to the device.</li>
+  <li><strong>Owner:</strong> confirm D-002 (MIT), D-009 (GPLv3 binary of the CrossPoint fork) and D-011 to D-014.</li>
+  <li>Loop 003: the CrossPoint fork with the Pocket Brain screen, pairing QR code and notes on the microSD.</li>
+  <li>TLS on the device with a pinned certificate; rate limiting; more notebook tools.</li>
+  <li>Tunnel: try the official <code>tunnel-client</code> on the computer first; the native client needs a test tunnel and a restricted key from the owner.</li>
+</ul>
+
+<p class="nav">Mission: <code>loops/002-mission.md</code> · Report: <code>loops/002-report.json</code></p>
+</main>
+</body>
+</html>

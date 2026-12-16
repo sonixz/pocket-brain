@@ -1,0 +1,149 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-002",
+  "summary": "Loop 002 retargets Pocket Brain to the confirmed Xteink X4 Pro (ESP32-S3, 16 MB flash, 8 MB PSRAM, Secure Boot and Flash Encryption off) and delivers an authenticated MCP-over-HTTP vertical slice that runs on the computer: lib/pb_mcp (per-agent revocable bearer tokens stored as SHA-256, read/write scopes, device-confirmed pairing with a 2-minute code and one-time token delivery, MCP 2026-07-28 stateless and 2025-11-25 legacy with ping, tools/list filtered by scope, HTTP rules 401/403/405/413/415, mDNS description, two notebook tools) and the pbsim simulator. Real requests were sent with curl to the running simulator (make e2e, in CI) and the README walkthrough was run exactly as written. The firmware builds for the X4 Pro with CrossPoint's board profile and partition map (29.8 KB RAM / 423 KB flash; 49.1 KB / 1.0 MB with Wi-Fi, WebServer and mDNS) and was never uploaded. Studies with sources: ESP32-S3 resources, TLS and secrets risks, the OpenAI Secure MCP Tunnel wire protocol with a unit-tested C++ message-layer prototype (never connected; embedded support by OpenAI unknown), and the CrossPoint fork plan with its GPLv3 binary consequence. Decisions D-008 to D-014 recorded, D-004 and D-005 superseded. No flash, erase, eFuse, write or CrossPoint installation happened. The backup has one owner-made read only; the second read and the restore procedure are not confirmed.",
+  "delivered": [
+    "lib/pb_mcp: crypto (SHA-256, base64url, base32, constant-time compare), tokens, pairing, MCP server (2026-07-28 + 2025-11-25), HTTP service and routes, notebook tools pb_list_places / pb_capture_note, mDNS service description",
+    "lib/pb_mcp tunnel.hpp/.cpp: Secure MCP Tunnel message-layer prototype (poll decode, response_timeout, command dispatch, response payload, control-plane headers), unit-tested, no network code",
+    "tools/pbsim: POSIX HTTP/1.1 simulator on 127.0.0.1 with device commands (pair, pending, approve, deny, tokens, revoke, quit); make sim",
+    "test/host/test_mcp.cpp (186 checks) and test/e2e/pbsim_e2e.sh (8 curl steps); make e2e",
+    "Firmware retargeted: default env x4pro (esp32-s3-devkitc1-n16r8, dio_opi, 16 MB, PSRAM), partitions/x4pro-16MB.csv identical to CrossPoint's layout, src/main.cpp linking pb_mcp with WebServer + mDNS behind build-time credentials; esp32s3 alias and esp32c3 portability env kept",
+    "CI: e2e step in the host job; cached PlatformIO firmware job building x4pro with and without the network stack",
+    "Vendored ArduinoJson 7.4.2 (MIT) for host builds with checksum and license",
+    "Docs: ARCHITECTURE.md rewritten (2 diagrams; 4 diagrams in total with the tunnel and CrossPoint docs, lint_diagrams ok), DECISIONS.md D-008..D-014, docs/esp32s3-resources.md, docs/security-tls-secrets.md, docs/secure-mcp-tunnel-study.md, docs/crosspoint-integration.md; hardware-audit, backup-and-recovery, third-party-licenses, README, STATUS, BACKLOG, ROADMAP updated",
+    "devlog/loop-002.html with the e2e transcript, linked from devlog/index.html"
+  ],
+  "changedFiles": [
+    ".github/workflows/ci.yml",
+    ".gitignore",
+    "ARCHITECTURE.md",
+    "BACKLOG.md",
+    "DECISIONS.md",
+    "Makefile",
+    "README.md",
+    "ROADMAP.md",
+    "STATUS.md",
+    "devlog/index.html",
+    "devlog/loop-002.html",
+    "docs/backup-and-recovery.md",
+    "docs/crosspoint-integration.md",
+    "docs/esp32s3-resources.md",
+    "docs/hardware-audit.md",
+    "docs/secure-mcp-tunnel-study.md",
+    "docs/security-tls-secrets.md",
+    "docs/third-party-licenses.md",
+    "lib/pb_mcp/include/pb/mcp/crypto.hpp",
+    "lib/pb_mcp/include/pb/mcp/http.hpp",
+    "lib/pb_mcp/include/pb/mcp/notebook_tools.hpp",
+    "lib/pb_mcp/include/pb/mcp/pairing.hpp",
+    "lib/pb_mcp/include/pb/mcp/server.hpp",
+    "lib/pb_mcp/include/pb/mcp/tokens.hpp",
+    "lib/pb_mcp/include/pb/mcp/tunnel.hpp",
+    "lib/pb_mcp/src/crypto.cpp",
+    "lib/pb_mcp/src/http.cpp",
+    "lib/pb_mcp/src/notebook_tools.cpp",
+    "lib/pb_mcp/src/pairing.cpp",
+    "lib/pb_mcp/src/server.cpp",
+    "lib/pb_mcp/src/tokens.cpp",
+    "lib/pb_mcp/src/tunnel.cpp",
+    "loops/002-mission.md",
+    "loops/002-report.json",
+    "partitions/x4pro-16MB.csv",
+    "platformio.ini",
+    "src/main.cpp",
+    "test/e2e/pbsim_e2e.sh",
+    "test/host/test_mcp.cpp",
+    "third_party/ArduinoJson/ArduinoJson-v7.4.2.h",
+    "third_party/ArduinoJson/ArduinoJson.h",
+    "third_party/ArduinoJson/LICENSE.txt",
+    "third_party/README.md",
+    "tools/pbsim/pbsim.cpp"
+  ],
+  "decisions": [
+    "D-008 reuse CrossPoint through a fork with a Pocket Brain activity: direction confirmed by the owner, plan proposed",
+    "D-009 the fork's firmware binary is GPLv3 (wolfSSL), Pocket Brain sources stay MIT: proposed, owner to confirm",
+    "D-010 target Xteink X4 Pro ESP32-S3: confirmed (supersedes D-005)",
+    "D-011 serve MCP 2026-07-28 and 2025-11-25 on one endpoint, no sessions: proposed",
+    "D-012 per-agent static bearer tokens with device-confirmed pairing instead of OAuth: proposed",
+    "D-013 plain HTTP on the LAN for V1, TLS with a pinned certificate next: proposed (risk accepted pending owner confirmation)",
+    "D-014 tunnel: official tunnel-client on the computer first, native C++ client later: proposed",
+    "Deviation: the mission named pio run -e esp32s3; the default env is now x4pro and esp32s3 extends it; both were built",
+    "Deviation: .gitignore pattern *token* excluded the token store sources; exact-path exceptions added, rule kept",
+    "Deviation: GCC 13 false positives inside ArduinoJson silenced by a pragma limited to the vendored shim",
+    "Deviation: the tunnel prototype deliberately omits the X-Tunnel-Client-Wire-Protocol-Version header (legacy semantics) until the newer contract is implemented"
+  ],
+  "tests": [
+    {
+      "command": "make test",
+      "result": "passed",
+      "notes": "test_core 55 checks, 0 failures (Loop 001, unchanged); test_mcp 186 checks, 0 failures; both with -fsanitize=address,undefined; pbcard good/bad fixtures as before"
+    },
+    {
+      "command": "make e2e",
+      "result": "passed",
+      "notes": "pbsim + curl: 401 with pairing hint; pairing approved on the device, token once then 404; legacy ping {}; 2026-07-28 tools/list shows only pb_list_places for a read token; pb_capture_note isError for read token and no file written; writer token captures into Inbox; revoked token 401; foreign Origin 403; state file has no plaintext token and mode 600. Transcript in devlog/loop-002.html"
+    },
+    {
+      "command": "make sim + README curl walkthrough",
+      "result": "passed",
+      "notes": "Run exactly as written in README: pair code, POST /pair 202, approve, GET /pair/<id> token (47 chars), POST /mcp tools/list 200, tokens lists the agent"
+    },
+    {
+      "command": "make lint && make format-check",
+      "result": "passed",
+      "notes": "strict -Werror compile of all host translation units; clang-format 19.1.7"
+    },
+    {
+      "command": "make scan",
+      "result": "passed",
+      "notes": "public-safety scan clean before each commit"
+    },
+    {
+      "command": "pio run -e x4pro",
+      "result": "passed",
+      "notes": "RAM 29,784 B (9.1%), flash 422,976 B (6.5% of 6,553,600); with PLATFORMIO_BUILD_FLAGS Wi-Fi placeholders: RAM 49,116 B (15.0%), flash 1,005,383 B (15.3%); zero warnings in project code"
+    },
+    {
+      "command": "pio run -e esp32s3 && pio run -e esp32c3",
+      "result": "passed",
+      "notes": "esp32s3 alias same figures as x4pro; esp32c3 portability build RAM 21,556 B, flash 432,870 B"
+    },
+    {
+      "command": "GitHub Actions ci on f45b61f",
+      "result": "passed",
+      "notes": "host (format, lint, test, e2e, scan), firmware (x4pro twice), gitleaks: all green, run 49687223962"
+    },
+    {
+      "command": "Tunnel prototype against api.openai.com",
+      "result": "not_run",
+      "notes": "No tunnel id or API key, and no authorisation to send anything to OpenAI; only the message layer is tested with fixtures"
+    }
+  ],
+  "blockers": [
+    "Device writes stay blocked by the owner until a second independent backup read matches the first (SHA-256) and a restore procedure is confirmed; then a new explicit authorisation is needed for any flash, including CrossPoint",
+    "Native tunnel client cannot be tried live without an owner-provided test tunnel and a restricted OpenAI API key; whether OpenAI supports embedded third-party tunnel clients is not stated"
+  ],
+  "remainingWork": [
+    "Owner: second backup read and SHA-256 comparison; decide on testing the restore",
+    "Owner: confirm D-002 (MIT), D-009 (GPLv3 fork binary), D-011 to D-014",
+    "Loop 003: CrossPoint fork with the Pocket Brain activity, routes on its web server, mDNS _pocketbrain._tcp, microSD NoteSink, measured flash and heap",
+    "Protect CrossPoint's unauthenticated web routes while the MCP server runs",
+    "TLS with pinned certificate, failed-auth rate limit, token persistence in NVS, more notebook tools",
+    "Tunnel: validate fixtures against openapi.json in CI; try the official tunnel-client on the computer",
+    "Dependabot PRs (checkout 4->7, gitleaks-action 2->3) still open for owner review"
+  ],
+  "recommendedNextSteps": [
+    "Owner makes the second backup read with the CrossPoint debug tool and compares SHA-256 locally",
+    "Owner reviews D-008 to D-014 and accepts or amends Loop 002",
+    "Start Loop 003 (CrossPoint fork) on the host and in CI only; request a specific authorisation before any device write"
+  ],
+  "reportedAt": "2026-12-15T20:04:37-05:00",
+  "submittedBy": "Claude Code (Opus 5.5), session Pocket Brain — Loop 001 — AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  }
+}

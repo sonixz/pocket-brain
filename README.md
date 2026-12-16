@@ -1,21 +1,18 @@
 # Pocket Brain
 
-**A pocket Second Brain on an e-ink reader.** Pocket Brain is an open-source firmware project for ESP32-based e-ink readers (first target: an Xteink reader). Your notes live as plain Markdown files on the microSD card, organised with the PARA method (Projects, Areas, Resources, Archives, plus an Inbox). The device stays local-first: no cloud and no AI model on board. Your AI assistant reaches it through the Model Context Protocol (MCP), over USB or over your local Wi-Fi.
+**A pocket Second Brain on an e-ink reader.** Pocket Brain is an open-source firmware project for the Xteink X4 Pro e-ink reader (ESP32-S3), built on top of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader). Your notes live as plain Markdown files on the microSD card, organised with the PARA method (Projects, Areas, Resources, Archives, plus an Inbox). The device stays local-first: no cloud and no AI model on board. Your coding agents reach it through the Model Context Protocol (MCP) over your local Wi-Fi, each with its own revocable token that you approve on the device.
 
-> **Status: pre-alpha (Loop 001).** There is no usable firmware yet. This repository contains the project foundation, a host-tested C++ core and a hardware audit.
+> **Status: pre-alpha (Loop 002).** The MCP service runs and is tested on a computer, in a device simulator. The firmware builds for the X4 Pro but has never been uploaded.
 > **Nothing in this repository flashes, unlocks or modifies a device.** Read [docs/backup-and-recovery.md](docs/backup-and-recovery.md) before you ever try.
 
 ## What it will do
 
 | Module | What it does | Planned loop |
 |---|---|---|
-| Notes (core) | PARA folders, Markdown notes with front matter, search, on the microSD card | 002 |
-| E-ink UI | Browse places, read and capture notes on the device | 002 |
-| MCP over USB | A small host bridge turns the USB serial link into an MCP stdio server | 003 |
-| MCP over Wi-Fi | MCP over HTTP on the local network (LAN or device access point), read-only by default | 004 |
-| Gateway | Optional: reach the device from a remote AI client through a private tunnel on your own computer ([MCP Tunnel Manager](#gateway)), with no inbound public port | 004+ |
-| Reader | Simple EPUB reading and Calibre import, DRM-free books only | 005 |
-| BLE keyboard | Optional typing with a Bluetooth keyboard | 006 |
+| MCP over Wi-Fi (V1) | MCP Streamable HTTP server, mDNS discovery, per-agent tokens with read or read+write permission, QR-code pairing confirmed on the device | Built on the host (002), device in 003 |
+| Pocket Brain activity in a CrossPoint fork | Server screen, pairing, token list; notes on the microSD | 003 |
+| Remote access | OpenAI Secure MCP Tunnel: official client on your computer first, native client on the device later | Study and prototype (002), 004+ |
+| Semantic notebook (V2) | Compact index on the microSD; embeddings and PARA classification through a remote API | Later |
 
 See [ROADMAP.md](ROADMAP.md).
 
@@ -23,7 +20,9 @@ See [ROADMAP.md](ROADMAP.md).
 
 - `lib/pb_core`: a portable C++17 core with the PARA place model, a path guard that rejects path traversal and names that would break on FAT cards, and a bounded front-matter parser.
 - `pbcard`: a read-only command-line tool that checks a card folder before it goes into the device.
-- A PlatformIO firmware skeleton that only builds. Do not upload it.
+- `lib/pb_mcp`: the MCP service: per-agent tokens (stored as hashes), device-confirmed pairing, MCP 2026-07-28 and 2025-11-25, HTTP routing, and two tools (`pb_list_places`, `pb_capture_note`).
+- `pbsim`: the device on your computer. It serves MCP over HTTP on 127.0.0.1 and your terminal plays the device's screen and buttons.
+- A PlatformIO firmware for the X4 Pro that only builds. Do not upload it.
 
 ## Prerequisites
 
@@ -33,7 +32,8 @@ See [ROADMAP.md](ROADMAP.md).
 ## Build and test
 
 ```sh
-make test          # builds the core with sanitizers, runs the unit tests and pbcard checks
+make test          # builds with sanitizers, runs the core and MCP unit tests and pbcard checks
+make e2e           # starts pbsim and drives it with curl like a coding agent
 make lint          # strict compile, all warnings are errors
 make format-check  # clang-format check (make format to fix)
 make scan          # public-safety scan: secrets and hardware identifiers
@@ -49,17 +49,32 @@ make
 
 `pbcard` only reads. It reports missing PARA folders, unsafe paths, notes over 256 KB and broken front matter.
 
-## Build the firmware skeleton (no upload)
+## Try the MCP server in the simulator
 
 ```sh
-pio run -e esp32c3     # or -e esp32s3
+make sim                                   # pbsim on http://127.0.0.1:8765/mcp
 ```
 
-Do **not** run `pio run -t upload`, `esptool` or a serial monitor against your reader yet: the target model and its protections are still unknown, and some readers are vendor-locked. See [docs/hardware-audit.md](docs/hardware-audit.md).
+In the pbsim terminal type `pair`: it prints a code (the device would show it as a QR code). From another terminal, the agent asks to pair:
+
+```sh
+curl -s -H 'Content-Type: application/json' \
+  -d '{"code":"<CODE>","client_name":"My agent","scopes":["read"]}' http://127.0.0.1:8765/pair
+```
+
+Type `approve` in pbsim, then fetch the token **once** with `curl -s http://127.0.0.1:8765/pair/<request_id>`. Use it as `Authorization: Bearer <token>` on `POST /mcp`. `tokens` lists paired agents and `revoke <id>` removes one. See [test/e2e/pbsim_e2e.sh](test/e2e/pbsim_e2e.sh) for every request.
+
+## Build the firmware (no upload)
+
+```sh
+pio run -e x4pro
+```
+
+Do **not** run `pio run -t upload`, `esptool` or a serial monitor against your reader: the firmware has never run on a device, and a restore path must be tested first. See [docs/backup-and-recovery.md](docs/backup-and-recovery.md).
 
 ## Gateway
 
-Pocket Brain never opens a public inbound port. Remote access, when you want it, goes through a tunnel client that you run on your own computer. It forwards to the device on your LAN or over USB. Each user configures their own keys and permissions, and none of that lives in this repository. Design notes: [ARCHITECTURE.md](ARCHITECTURE.md).
+Pocket Brain never opens a public inbound port. Remote access, when you want it, goes through an outbound-only tunnel client (OpenAI Secure MCP Tunnel). Each user configures their own keys and permissions, and none of that lives in this repository. Study: [docs/secure-mcp-tunnel-study.md](docs/secure-mcp-tunnel-study.md).
 
 ## Documents
 
@@ -67,6 +82,6 @@ Pocket Brain never opens a public inbound port. Remote access, when you want it,
 
 ## License
 
-Original Pocket Brain code is released under the [MIT License](LICENSE). Pocket Brain does not include CrossPoint Reader code today. A future firmware binary that links GPL code (for example wolfSSL) would be distributed under the GPLv3 as a whole. See [docs/third-party-licenses.md](docs/third-party-licenses.md).
+Original Pocket Brain code is released under the [MIT License](LICENSE). This repository includes no CrossPoint Reader code; it vendors ArduinoJson (MIT) for host builds. The planned CrossPoint-based firmware binary links wolfSSL and is therefore distributed under the GPLv3 as a whole. See [docs/crosspoint-integration.md](docs/crosspoint-integration.md) and [docs/third-party-licenses.md](docs/third-party-licenses.md).
 
 Pocket Brain is an independent project. It is not affiliated with Xteink, Espressif or the CrossPoint Reader project.

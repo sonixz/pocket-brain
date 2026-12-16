@@ -1,6 +1,7 @@
 # Third-party license audit
 
-> Loop 001 · Checked: 2026-12-15 · Last reviewed: 2026-12-15
+> Loop 001, updated in Loop 002 · Checked: 2026-12-15 · Last reviewed: 2026-12-15
+> CrossPoint reuse and its GPLv3 consequence: [crosspoint-integration.md](crosspoint-integration.md) (D-008, D-009).
 > Scope: CrossPoint Reader (studied as a possible base) and the libraries pinned in its `platformio.ini` (develop branch, version 2.1.0).
 > Method: the license label on each repository page (derived by GitHub from the LICENSE file), plus CrossPoint's `LICENSE` and `licenses/README.md`. This is an engineering audit, **not legal advice**.
 
@@ -8,8 +9,9 @@
 
 | Component | License | Status |
 |---|---|---|
-| Pocket Brain original code (`lib/pb_core`, `tools/`, `src/`, `test/`) | MIT | In repository |
-| Third-party code vendored in this repository | **None** | Established |
+| Pocket Brain original code (`lib/pb_core`, `lib/pb_mcp`, `tools/`, `src/`, `test/`) | MIT | In repository |
+| ArduinoJson 7.4.2 single header, vendored in `third_party/ArduinoJson/` for host builds (Loop 002) | MIT (license file kept next to it; checksum in [third_party/README.md](../third_party/README.md)) | In repository |
+| ArduinoJson 7.4.2 for the firmware | MIT, fetched by PlatformIO (`lib_deps`) | Build-time only |
 | PlatformIO platform (downloaded at build time, not committed) | Apache-2.0 (pioarduino platform-espressif32); the Arduino-ESP32 core it pulls is LGPL-2.1 | Build-time only |
 
 The Loop 001 firmware skeleton links Arduino-ESP32 (LGPL-2.1). It is not distributed. Before any binary release, the LGPL obligations (allow relinking, provide the core's source or a written offer) must be met.
@@ -45,7 +47,7 @@ The Loop 001 firmware skeleton links Arduino-ESP32 (LGPL-2.1). It is not distrib
 
 1. **Reusing CrossPoint or FreeInk code as source files is compatible with MIT**, as long as their copyright notices are kept (a `NOTICE` file and the original headers).
 2. **Linking wolfSSL makes the distributed firmware binary GPLv3 as a whole.** Pocket Brain's own source can stay MIT, but a release that includes wolfSSL must ship under GPLv3 terms, with complete corresponding source (including submodules and downloaded libraries, which a GitHub source archive omits).
-3. **Recommendation (proposed, owner to decide):** avoid wolfSSL in Pocket Brain. Use the TLS stack that ships with ESP-IDF/Arduino-ESP32 (mbedTLS, Apache-2.0) if TLS is needed. MCP over the local network can start with a pairing token over plain HTTP on the LAN, then add TLS. That keeps the whole firmware permissive (MIT + Apache-2.0 + LGPL-2.1 framework).
+3. **Superseded in Loop 002 by D-008/D-009** (owner direction: reuse CrossPoint, so the fork's binary is GPLv3). Original Loop 001 recommendation: avoid wolfSSL in Pocket Brain. Use the TLS stack that ships with ESP-IDF/Arduino-ESP32 (mbedTLS, Apache-2.0) if TLS is needed. MCP over the local network can start with a pairing token over plain HTTP on the LAN, then add TLS. That keeps the whole firmware permissive (MIT + Apache-2.0 + LGPL-2.1 framework).
 4. **LGPL-2.1 parts (Arduino-ESP32, arduinoWebSockets)** need a relinking path for binary releases. Ship the object files or the full build recipe with every release.
 5. **Fonts, icons and hyphenation data** have their own licenses. Audit each one before reuse, and keep the LPPL patterns out until their compatibility is settled.
 6. **Pin everything.** Use exact versions or commits, as CrossPoint does. Each release generates a license bundle (CrossPoint does this with `scripts/build_release_license.py`).

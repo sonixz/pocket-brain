@@ -1,84 +1,100 @@
 # Architecture · Pocket Brain
 
-> Last reviewed: 2026-12-15. Built in Loop 001: `lib/pb_core`, `tools/pbcard`, firmware skeleton `src/main.cpp`. Everything else on this page is **proposed** (see [DECISIONS.md](DECISIONS.md)).
+> Last reviewed: 2026-12-15 (Loop 002). Built: `lib/pb_core` (Loop 001), `lib/pb_mcp`, `tools/pbsim`, the X4 Pro firmware skeleton (Loop 002). Everything marked *proposed* is a plan (see [DECISIONS.md](DECISIONS.md)).
+
+## Vision in one paragraph
+
+Pocket Brain turns the Xteink X4 Pro e-ink reader (ESP32-S3) into a pocket notebook that coding agents can reach. **V1** is an MCP server over Streamable HTTP on the home Wi-Fi, found with mDNS. Each agent gets its own revocable token with read or read+write permission, through a temporary QR-code pairing that the owner confirms on the device. A native OpenAI Secure MCP Tunnel client is studied next. **V2** (later) adds a compact semantic index on the microSD, with embeddings and PARA classification done by a remote API or the owner's Second Brain archivist. CrossPoint Reader is reused as the base firmware (D-008).
 
 ## System context
 
 ```mermaid
 ---
-title: System context (scope: target system, dashed = proposed, not built) · Last reviewed: 2026-12-15
+title: System context (scope: V1 target system, dashed = proposed, not built) · Last reviewed: 2026-12-15
 ---
 flowchart LR
-  user([User])
-  subgraph device[Trust boundary: the e-ink reader]
-    fw[Pocket Brain firmware · ESP32-C3 hypothesis]
-    sd[(microSD card · PARA Markdown notes, books)]
+  owner([Owner])
+  subgraph device[Trust boundary: Xteink X4 Pro]
+    fw[CrossPoint fork with Pocket Brain activity]
+    mcp[pb_mcp: tokens, pairing, MCP server]
+    sd[(microSD: PARA Markdown notes)]
   end
-  subgraph host[Trust boundary: the user computer]
-    bridge[USB MCP bridge · stdio server]
-    ai[AI assistant / MCP client]
-    tunnel[Tunnel client · MCP Tunnel Manager]
-    pbcard[pbcard · card checker]
+  subgraph lan[Trust boundary: home network]
+    agent[Coding agent: Claude Code, Codex and others]
+    tc[Official tunnel-client on a computer]
   end
-  remote([Remote AI client])
+  openai([ChatGPT or OpenAI API])
 
-  user -- buttons, e-ink --> fw
-  fw --- sd
-  pbcard -. reads a card copy .-> sd
-  ai -- MCP stdio --> bridge
-  bridge -. JSON-RPC over USB CDC .-> fw
-  ai -. MCP over HTTP, LAN only .-> fw
-  remote -. private tunnel, no inbound port .-> tunnel
-  tunnel -. forwards .-> bridge
+  owner -- buttons: pair, approve, revoke --> fw
+  fw --> mcp
+  mcp --- sd
+  agent -- mDNS lookup _pocketbrain._tcp --> fw
+  agent -- MCP over HTTP, bearer token --> mcp
+  tc -. forwards to the LAN endpoint .-> mcp
+  openai -. Secure MCP Tunnel, outbound only .-> tc
 ```
 
-The diagram shows who talks to the device and across which boundaries. The device and the user's computer are separate trust zones. Only the user's computer may reach the device, over USB or the local network. Remote clients only get through a tunnel client that the user runs. It matters because every MCP request crosses a boundary, so each one passes the path guard and the read-only default. It leaves out BLE keyboards and Calibre import. In Loop 001 only `pbcard` and the core library exist. The dashed lines are proposals.
+The diagram shows who can talk to the notebook. Agents on the home network reach the device directly, with a token that the owner granted on the device itself. Remote AI clients never reach the device directly: they go through a tunnel client that only makes outbound connections. It matters because the device has no flash encryption (D-007), so the network boundary and the per-agent tokens are the main protections. It leaves out the reader features of CrossPoint, the V2 index and USB access. Today the device side runs in `pbsim` on the computer; the firmware has never been uploaded.
 
 ## Components
 
 | Component | Role | Status |
 |---|---|---|
-| `lib/pb_core` | Portable C++17 core: PARA places, note path guard, front-matter parser. No Arduino dependency, so it is tested on the host. | **Built (Loop 001)** |
-| `tools/pbcard` | Read-only host CLI that checks a card folder with the same core rules as the device | **Built (Loop 001)** |
-| `src/main.cpp` | Firmware skeleton: links the core, prints a self-check over USB CDC | **Built, never uploaded** |
-| Storage layer | SdFat on microSD; index of notes per place; bounded search | Proposed (002) |
-| E-ink UI | Display driver and input, probably from FreeInk SDK (MIT) | Proposed (002), reuse decision pending |
-| MCP device endpoint | JSON-RPC 2.0 framing over USB CDC, and HTTP on the LAN; tools `list_places`, `list_notes`, `read_note`, `search`, `capture` (write, needs permission) | Proposed (003-004) |
-| USB MCP bridge | Host program: MCP stdio server ↔ serial JSON-RPC. Handles device offline, timeouts and a `doctor` command. | Proposed (003) |
-| Gateway | Reuse MCP Tunnel Manager: ChatGPT/remote client → secure tunnel → tunnel client on the host → bridge or device LAN endpoint | Proposed (004+) |
-| Reader | EPUB (DRM-free) parsing and pagination; Calibre import into `Resources/` | Proposed (005) |
+| `lib/pb_core` | PARA places, note path guard, front-matter parser. No Arduino dependency. | **Built (Loop 001)**, unchanged |
+| `lib/pb_mcp` crypto | SHA-256, base64url, base32, constant-time compare; `RandomSource` and `Clock` interfaces | **Built (002)** |
+| `lib/pb_mcp` tokens | Per-agent tokens, read/write scopes, hash-only storage, JSON persistence, at most 16 | **Built (002)** |
+| `lib/pb_mcp` pairing | Temporary code (QR payload), approval on the device, one-time token delivery | **Built (002)** |
+| `lib/pb_mcp` server | JSON-RPC: MCP 2026-07-28 and 2025-11-25; `tools/list` filtered by scope; `tools/call` | **Built (002)** |
+| `lib/pb_mcp` http | Routes `/mcp`, `/pair`, `/pair/<id>`, `/.well-known/pocket-brain`; 401/403/405/413/415; mDNS description | **Built (002)** |
+| `lib/pb_mcp` notebook tools | `pb_list_places` (read), `pb_capture_note` (write, through `NoteSink`) | **Built (002)** |
+| `lib/pb_mcp` tunnel | Secure MCP Tunnel message layer (poll decode, command dispatch, response build) | **Prototype (002)**, never connected |
+| `tools/pbsim` | The device on the computer: HTTP/1.1 on 127.0.0.1, terminal as screen and buttons, notes in a folder | **Built (002)** |
+| `src/main.cpp` | X4 Pro firmware skeleton: links pb_core + pb_mcp; with build-time Wi-Fi credentials it serves through Arduino `WebServer` and mDNS | **Builds; never uploaded** |
+| CrossPoint fork | UI activity, routes on CrossPoint's web server, microSD `NoteSink` | Proposed (003) |
+| V2 index | Compact embeddings index on microSD; PARA classification by remote API / archivist | Proposed (later) |
 
-## Main flow: an AI reads a note over USB (proposed)
+## Main flow: pairing, then an authenticated call
 
 ```mermaid
 ---
-title: read_note over USB (scope: proposed Loop 003 flow) · Last reviewed: 2026-12-15
+title: Pairing and first call (scope: built in pb_mcp, run by pbsim and the e2e test) · Last reviewed: 2026-12-15
 ---
 sequenceDiagram
-  participant AI as AI assistant
-  participant B as USB MCP bridge (host)
-  participant F as Firmware
-  participant G as pb_core path guard
-  participant SD as microSD
-  AI->>B: tools/call read_note {path}
-  B->>F: JSON-RPC frame over USB CDC
-  F->>G: validate_note_path(path)
-  alt path rejected
-    G-->>F: PathError
-    F-->>B: error (describe(error))
-  else path ok
-    F->>SD: read, max 256 KB
-    SD-->>F: bytes
-    F-->>B: result {front matter, body}
-  end
-  B-->>AI: MCP result or error
+  participant O as Owner at the device
+  participant D as Device: HttpService
+  participant A as Coding agent
+  A->>D: POST /mcp without token
+  D-->>A: 401 with WWW-Authenticate and how to pair
+  O->>D: Pair agent, screen shows QR code with an 8-char code
+  A->>D: POST /pair with code, client name, scopes
+  D-->>A: 202 with request id and poll path
+  D->>O: Agent asks for read or write
+  O->>D: Approve, may lower to read
+  A->>D: GET /pair/request-id
+  D-->>A: token, shown once
+  A->>D: POST /mcp tools/list with Bearer token
+  D-->>A: only the tools this token may call
 ```
 
-The diagram shows why the path guard built in Loop 001 sits in the core. Every path coming from outside goes through `validate_note_path` before it reaches the card. The guard rejects `..`, absolute paths, hidden files and names that FAT cannot store. It leaves out framing details, authentication (not needed on USB, a pairing token on Wi-Fi) and capture, which uses the same guard plus a write permission.
+The diagram shows the security promise of V1: no agent gets a token unless the owner, holding the device, approves it, and the token is delivered once. A wrong code five times or two minutes without an answer closes the pairing. It leaves out revocation (the owner removes a token on the device, the next call gets 401) and the 2026-07-28 header checks.
+
+## MCP protocol handling
+
+| Request | 2026-07-28 (has `_meta` protocolVersion) | 2025-11-25 and 2025-06-18 |
+|---|---|---|
+| Headers | `MCP-Protocol-Version` must equal `_meta`; `Mcp-Method` must equal the method; `Mcp-Name` on `tools/call`; mismatch → 400, `-32020` | Unknown `MCP-Protocol-Version` → 400 |
+| Discovery | `server/discover` (supportedVersions, capabilities, serverInfo in `_meta`, `ttlMs`, `cacheScope: private`) | `initialize` (echoes a supported version, else 2025-11-25) |
+| `ping` | Not part of the revision → 404, `-32601` | Returns `{}` |
+| `tools/list` | Adds `resultType`, `ttlMs`, `cacheScope` | Plain list |
+| Notifications | 202, empty body | 202, empty body |
+| Unsupported version | 400, `-32022` with `supported` and `requested` | — |
+
+Sources: [MCP specification](https://modelcontextprotocol.io/specification) (revisions 2026-07-28 and 2025-11-25, read 2026-12-15).
 
 ## Constraints
 
-- **RAM:** about 380 KB usable on ESP32-C3 (CrossPoint README). Parsers have hard limits: 4 KB front matter, 32 keys, notes of 256 KB at most read at once.
-- **Storage:** FAT32/exFAT. Names must avoid `<>:"|?*`, control characters and a trailing dot or space.
-- **Power:** e-ink plus deep sleep. Wi-Fi only on demand.
-- **Licensing:** avoid GPL crypto in the firmware so it can stay permissive (see [docs/third-party-licenses.md](docs/third-party-licenses.md)).
+- **Memory:** measured on the X4 Pro build: 29.8 KB static RAM and 423 KB flash without network; 49.1 KB and 1.0 MB with Wi-Fi, WebServer and mDNS. 8 MB PSRAM for buffers. Details in [docs/esp32s3-resources.md](docs/esp32s3-resources.md).
+- **Bounds:** MCP body 64 KB, capture 8 KB, client name 48 bytes, 16 tokens, 4 KB front matter.
+- **Security:** no flash encryption (D-007); tokens stored as hashes; plain HTTP on the LAN in V1 (D-013). See [docs/security-tls-secrets.md](docs/security-tls-secrets.md).
+- **Licensing:** Pocket Brain sources MIT; a CrossPoint-based binary is GPLv3 (D-009, [docs/crosspoint-integration.md](docs/crosspoint-integration.md)).
+- **Device safety:** nothing is uploaded without the owner's explicit authorisation and a tested restore ([docs/backup-and-recovery.md](docs/backup-and-recovery.md)).
