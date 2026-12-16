@@ -13,6 +13,7 @@
 #include "pb/mcp/pairing.hpp"
 #include "pb/mcp/server.hpp"
 #include "pb/mcp/tokens.hpp"
+#include "pb/mcp/tunnel.hpp"
 
 namespace {
 
@@ -459,6 +460,84 @@ void test_http() {
   CHECK(mdns.hostname == "pocketbrain" && mdns.service == "_pocketbrain" && mdns.port == 8765);
 }
 
+// --- Secure MCP Tunnel message layer (fixtures from openai/tunnel-client docs) --
+
+void test_tunnel() {
+  namespace t = pb::mcp::tunnel;
+  CHECK(t::parse_response_timeout("15s") == 15'000U);
+  CHECK(t::parse_response_timeout("250ms") == 250U);
+  CHECK(t::parse_response_timeout("2m") == 120'000U);
+  CHECK(t::parse_response_timeout("0s") == 0U);
+  CHECK(t::parse_response_timeout("1500000us") == 1'500U);
+  CHECK(!t::parse_response_timeout("").has_value());
+  CHECK(!t::parse_response_timeout("5").has_value());
+  CHECK(!t::parse_response_timeout("-1s").has_value());
+  CHECK(!t::parse_response_timeout("1d").has_value());
+
+  const std::string poll = R"({"commands":[
+    {"request_id":"req_1","shard_token":"shard_A","command_type":"jsonrpc","channel":"main",
+     "created_at":"2026-12-15T12:00:00Z","response_timeout":"30s",
+     "headers":{"MCP-Protocol-Version":["2025-11-25"]},
+     "jsonrpc":{"jsonrpc":"2.0","id":"rpc_1","method":"tools/list"},"future_field":1},
+    {"request_id":"req_2","shard_token":"shard_B","created_at":"2026-12-15T12:00:01Z",
+     "jsonrpc":{"jsonrpc":"2.0","method":"notifications/initialized"}},
+    {"request_id":"req_3","shard_token":"shard_C","command_type":"session_termination",
+     "created_at":"2026-12-15T12:00:02Z","headers":{"Mcp-Session-Id":["abc"]}},
+    {"request_id":"req_4","shard_token":"shard_D","command_type":"teleport","created_at":"x"},
+    {"request_id":"req_5","command_type":"jsonrpc","created_at":"x","jsonrpc":{}}
+  ]})";
+  const t::PollResult parsed = t::parse_poll_response(poll);
+  CHECK(parsed.ok);
+  CHECK(parsed.commands.size() == 4);  // req_5 has no shard token
+  if (parsed.commands.size() != 4) {
+    return;
+  }
+  CHECK(parsed.commands[0].type == t::CommandType::JsonRpc);
+  CHECK(parsed.commands[0].response_timeout_ms == 30'000U);
+  CHECK(parsed.commands[1].type == t::CommandType::JsonRpc);  // default discriminator
+  CHECK(parsed.commands[1].channel == "main");
+  CHECK(parsed.commands[2].type == t::CommandType::SessionTermination);
+  CHECK(parsed.commands[3].type == t::CommandType::Unknown);
+  CHECK(!t::parse_poll_response("nope").ok);
+  CHECK(!t::parse_poll_response("{}").ok);
+
+  ServerFixture f;
+  const Principal tunnel{"tk_TUNNEL", "OpenAI tunnel", kScopeRead};
+  const t::Response list = t::handle_command(f.server, tunnel, parsed.commands[0]);
+  CHECK(list.send && list.shard_token == "shard_A");
+  auto body = parse(list.body_json);
+  CHECK(body["request_id"] == "req_1");
+  CHECK(body["channel"] == "main");
+  CHECK(body["resp_code"] == 200);
+  CHECK(body["resp_type"] == "jsonrpc_response");
+  CHECK(body["resp_json"]["id"] == "rpc_1");
+  CHECK(body["resp_json"]["result"]["tools"].size() == 1);
+  CHECK(body["resp_headers"]["Content-Type"][0] == "application/json");
+  CHECK(body["shard_token"].isNull());  // the token travels in a header only
+
+  auto ack = parse(t::handle_command(f.server, tunnel, parsed.commands[1]).body_json);
+  CHECK(ack["resp_type"] == "notify_ack" && ack["resp_code"] == 202);
+  CHECK(ack["resp_json"].isNull());
+
+  auto end = parse(t::handle_command(f.server, tunnel, parsed.commands[2]).body_json);
+  CHECK(end["resp_type"] == "session_termination_response" && end["resp_code"] == 204);
+
+  CHECK(!t::handle_command(f.server, tunnel, parsed.commands[3]).send);
+
+  // A stateless 2026-07-28 request without forwarded MCP headers still works.
+  t::Command modern_call;
+  modern_call.type = t::CommandType::JsonRpc;
+  modern_call.request_id = "req_6";
+  modern_call.shard_token = "shard_E";
+  modern_call.jsonrpc_json = modern("tools/call", R"("name":"pb_list_places","arguments":{})");
+  auto called = parse(t::handle_command(f.server, tunnel, modern_call).body_json);
+  CHECK(called["resp_json"]["result"]["isError"] == false);
+
+  const auto headers = t::control_plane_headers("sk-test-placeholder", "0.2.0");
+  CHECK(headers.size() == 4 && headers[0].second == "Bearer sk-test-placeholder");
+  CHECK(t::poll_path("tun_1", 25, 15000) == "/v1/tunnels/tun_1/poll?limit=25&timeout_ms=15000");
+}
+
 }  // namespace
 
 int main() {
@@ -469,6 +548,7 @@ int main() {
   test_server_legacy();
   test_server_modern();
   test_http();
+  test_tunnel();
   std::printf("%d checks, %d failures\n", g_checks, g_failures);
   return g_failures == 0 ? 0 : 1;
 }
