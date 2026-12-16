@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 005 — Release candidate 1, reproducible, and the hard stop · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.nav{font-size:14px;color:var(--muted)}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:12.5px;line-height:1.45}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 005 — Release candidate 1: same bytes everywhere, a source bundle, and a stop before the device</h1>
+<p class="lead">2026-12-16 · Pocket Brain now has a release candidate for the X4 Pro. Anyone can rebuild it and get exactly the same bytes. It ships with its complete GPLv3 source and a written procedure to install it and to undo it. It also has a checklist that shows plainly what is still missing. Nothing was written to the device: this loop ends at the owner's hard stop.</p>
+
+<h2>Same bytes from any machine</h2>
+<p>At the end of Loop 004, two builds of the same sources gave the same size but different hashes. Comparing them byte by byte found two causes:</p>
+<ul>
+<li>the compile time, stamped by CrossPoint and the Arduino core;</li>
+<li>the build folder and home folder paths, kept in assert messages and debug information.</li>
+</ul>
+<p>The build date is now fixed in <code>crosspoint.lock</code>, and both paths are mapped to neutral names. The proof, from the CI log on commit <code>0511e96</code>:</p>
+<pre>first:  9f57780ff6d7b35c163caea0e300c4b4e346555127312a49ccc4a0bb714c382e  -
+second: 9f57780ff6d7b35c163caea0e300c4b4e346555127312a49ccc4a0bb714c382e  -</pre>
+<p>A local build of the same commit on another machine gave the same <code>firmware.bin</code>. The ELF, the build info and the source bundle were identical to CI's too.</p>
+
+<h2>A benchmark that found a crash</h2>
+<p>The new <code>tools/pbbench</code> indexes synthetic notes with the real engine and measures heap. At the allowed maximum of 4 000 notes of 300 words, the index needed about 14 MB. The X4 Pro has 8 MB of PSRAM, and the firmware has no exceptions, so it would have aborted. The index now has a memory budget:</p>
+<pre>pbbench: 1000 notes, 150 words each, 1078 KB of text
+indexed 1000, skipped 0, truncated no; 4528 terms, 145703 postings
+rebuild: 49.6 ms; index heap kept 2149 KB, peak during rebuild 2227 KB
+pbbench: 1000 notes, 300 words each, 2105 KB of text
+indexed 916, skipped 84, truncated yes; 4445 terms, 249808 postings
+rebuild: 84.4 ms; index heap kept 3319 KB, peak during rebuild 3420 KB</pre>
+
+<h2>Static analysis</h2>
+<p><code>make tidy</code> runs clang-tidy 19 with bug-finding checks, in CI too. It led to three fixes:</p>
+<ul>
+<li>a token read without checking it is present;</li>
+<li>a socket used without checking it opened;</li>
+<li>a real bug found while reading the flagged code: after pairing, the device told agents to use <code>http://</code> although it only speaks HTTPS. The e2e test now checks for <code>https://</code>.</li>
+</ul>
+
+<h2>The release folder</h2>
+<pre>$ sha256sum -c SHA256SUMS      # local build of 0511e96, then the CI artifact: identical
+9f57780ff6d7b35c163caea0e300c4b4e346555127312a49ccc4a0bb714c382e  firmware.bin
+4e1c422dbdce0a087d39ee8775be1c4d1cf6a58de1465374d7f84563ff50142d  firmware.elf
+e9358775e0e7888d6a1ce5f60a3c4e7262a4a8210a6c1262d4ec7bb55e2421c5  build-info.json
+2ef3751d85bb2ef9280807392f9d55d607fbfea7638dcb0a08214803068a62b3  pocket-brain-x4pro-rc1-source.tar.gz</pre>
+<p>The source bundle holds:</p>
+<ul>
+<li>Pocket Brain at the release commit;</li>
+<li>CrossPoint and the FreeInk SDK at their pinned commits;</li>
+<li>every PlatformIO library exactly as compiled.</li>
+</ul>
+<p>Checking it showed that wolfSSL's <code>library.json</code> says "GPL-2.0-only", while its licence file and its 290 source headers say "version 2 or any later version". The files win, so GPLv3 for the combined image stands.</p>
+<p>The bundle also left out PlatformIO's link files, which held a local folder path.</p>
+
+<h2>The order of the first writes</h2>
+<p><a href="../docs/flash-procedure.md">docs/flash-procedure.md</a> puts the restore test first: the owner's own backup is written back and verified before Pocket Brain is written. That proves the backup and the way back. The rollback is that same write. Every command is written out with esptool 5.3.0 syntax and output checked in esptool's source. None was run.</p>
+
+<h2>Checks</h2>
+<ul>
+<li><code>make test</code>: 55 + 205 + 75 + 27 checks, 0 failures, log check clean — passed</li>
+<li><code>make e2e</code> over pinned HTTPS — passed</li>
+<li><code>make tidy</code>, <code>make lint</code>, <code>make format-check</code>, <code>make scan</code>, patch scope — passed</li>
+<li>Two builds in two directories, then CI against local: same SHA-256 — passed</li>
+<li>Source bundle unpacked alone: all four parts present, no local path left; its own <code>build.sh</code> rebuilt <code>firmware.bin</code> with the same SHA-256 <code>9f57780f…</code> — passed</li>
+<li>Anything on the X4 Pro — <strong>not run</strong>: hard stop</li>
+</ul>
+
+<h2>What is missing before a first upload</h2>
+<p>Everything left belongs to the owner. The full list, with the exact scope of each authorisation, is in <a href="../docs/release-candidate.md">docs/release-candidate.md</a>.</p>
+<ul>
+<li>a second backup read with the same SHA-256;</li>
+<li>two copies of the backup;</li>
+<li>the decisions to confirm;</li>
+<li>esptool on Windows;</li>
+<li>then two separate authorisations: first the restore test, then RC1.</li>
+</ul>
+<p class="nav">Mission: <code>loops/005-mission.md</code> · Report: <code>loops/005-report.json</code> · Tracker: <code>loops/TRACKER.md</code></p>
+</main>
+</body>
+</html>

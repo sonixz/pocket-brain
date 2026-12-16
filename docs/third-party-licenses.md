@@ -9,10 +9,11 @@
 
 | Component | License | Status |
 |---|---|---|
-| Pocket Brain original code (`lib/pb_core`, `lib/pb_mcp`, `lib/pb_memory`, `tools/`, `src/`, `test/`) | MIT | In repository |
+| Pocket Brain original code (`lib/pb_core`, `lib/pb_mcp`, `lib/pb_memory`, `lib/pb_tls`, `tools/`, `src/`, `test/`) | MIT | In repository |
+| mbedTLS 3.6.6 for host builds, fetched and checked by `tools/fetch-mbedtls.sh` (Loop 004); on the device, the copy inside ESP-IDF | Apache-2.0 OR GPL-2.0-or-later | Build-time only, not committed |
 | `firmware/patches/` and `firmware/overlay/` (Loop 003): changes and additions to CrossPoint, only used inside the combined firmware | GPL-3.0-or-later ([firmware/LICENSE](../firmware/LICENSE)) | In repository |
 | CrossPoint Reader and the FreeInk SDK, fetched at pinned commits by `firmware/build.sh` | MIT (both), plus their third-party parts (section 3) | Build-time only, not committed |
-| Combined X4 Pro firmware binary (Loop 003 build, not released) | **GPLv3** because it links wolfSSL 5.7.2 (file headers: GPL-2.0-or-later) | Not distributed yet; release rules in section 5 |
+| Combined X4 Pro firmware binary (RC1, Loop 005) | **GPLv3** because it links wolfSSL 5.7.2 (GPL-2.0-or-later) | Not published. `firmware/release.sh` packs it with its corresponding source (Pocket Brain, CrossPoint, FreeInk SDK, PlatformIO libraries as compiled); see [release-candidate.md](release-candidate.md) |
 | ArduinoJson 7.4.2 single header, vendored in `third_party/ArduinoJson/` for host builds (Loop 002) | MIT (license file kept next to it; checksum in [third_party/README.md](../third_party/README.md)) | In repository |
 | ArduinoJson 7.4.2 for the firmware | MIT, fetched by PlatformIO (`lib_deps`) | Build-time only |
 | PlatformIO platform (downloaded at build time, not committed) | Apache-2.0 (pioarduino platform-espressif32); the Arduino-ESP32 core it pulls is LGPL-2.1 | Build-time only |
@@ -40,7 +41,7 @@ The Loop 001 firmware skeleton links Arduino-ESP32 (LGPL-2.1). It is not distrib
 | bitbank2/JPEGDEC | commit `8628297` | Apache-2.0 | No | Images |
 | bitbank2/AnimatedGIF | commit `67cfaca` | Apache-2.0 | No | Images |
 | Links2004/arduinoWebSockets | 2.7.3 | LGPL-2.1 | Weak (library) | WebSockets |
-| wolfSSL/Arduino-wolfSSL | 5.7.2 | **GPL-3.0** (commercial license available) | **Strong** | TLS / crypto |
+| wolfSSL/Arduino-wolfSSL | 5.7.2 | **GPL-2.0-or-later** (commercial license available). Checked in Loop 005 on the copy that is compiled: its `LICENSING` says "GPLv2 (or at your option any later version)" and the source headers say "either version 2 … or (at your option) any later version". Its `library.json` says `GPL-2.0-only`, which contradicts both; the files win. Either way GPLv3 for the combined image is allowed | **Strong** | TLS / crypto |
 | h2zero/NimBLE-Arduino | 2.5.1 | Apache-2.0 | No | BLE |
 | espressif/arduino-esp32 | via platform 55.03.311 | LGPL-2.1 | Weak (library) | Framework |
 | pioarduino/platform-espressif32 | 55.03.311 | Apache-2.0 | No | Build platform |

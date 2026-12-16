@@ -7,8 +7,8 @@ Pocket Brain is built in loops (see [LOOP.md](LOOP.md)). Each loop is reviewed a
 | **001** | Foundation and audit | Public repo, docs, host-tested core, `pbcard`, non-destructive hardware audit, backup and recovery plan | None (inventory only) |
 | **002** | X4 Pro retarget and MCP slice on the host | Authenticated MCP over HTTP (tokens, device-confirmed pairing, 2026-07-28 + 2025-11-25), `pbsim`, e2e test in CI, X4 Pro firmware build, ESP32-S3 resources, TLS/secrets risks, tunnel study and prototype, CrossPoint/GPL plan | None (one authorised read-only security query; owner-made backup) |
 | **003** | CrossPoint integration and memory engine | Pinned CrossPoint + 3 patches + Pocket Brain screen, built in CI with a size gate; `pb_memory` BM25 search and 3 read tools; X4 Pro flash map from the backup | None |
-| **004** | Security | Device MCP server over HTTPS (certificate pinned in the pairing QR), pairing screen, tokens in NVS (hashes only), failed-auth rate limit, CrossPoint's unauthenticated routes guarded | None |
-| 005 | Release candidate | Artifacts with SHA-256 manifest, GPLv3 source bundle, flash and rollback procedure, static analysis, known limits, pre-flash checklist; then the owner's separate authorisation is asked | **Hard stop** before any write |
+| 004 | Security | Device MCP server over HTTPS (certificate pinned in the pairing QR), pairing screen, tokens in NVS (hashes only), failed-auth rate limit, CrossPoint's unauthenticated routes guarded | None |
+| **005** | Release candidate | Artifacts with SHA-256 manifest, GPLv3 source bundle, flash and rollback procedure, static analysis, known limits, pre-flash checklist; then the owner's separate authorisation is asked | **Hard stop** before any write |
 | 006+ | Remote and V2 | Tunnel through the official client, then native; embeddings as an extra ranking signal; PARA classification by the archivist | — |
 
 ## Principles that shape the order

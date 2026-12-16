@@ -2,7 +2,7 @@
 
 **A pocket Second Brain on an e-ink reader.** Pocket Brain is an open-source firmware project for the Xteink X4 Pro e-ink reader (ESP32-S3), built on top of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader). Your notes live as plain Markdown files on the microSD card, organised with the PARA method (Projects, Areas, Resources, Archives, plus an Inbox). The device stays local-first: no cloud and no AI model on board. Your coding agents reach it through the Model Context Protocol (MCP) over your local Wi-Fi, each with its own revocable token that you approve on the device.
 
-> **Status: pre-alpha (Loop 002).** The MCP service runs and is tested on a computer, in a device simulator. The firmware builds for the X4 Pro but has never been uploaded.
+> **Status: pre-alpha, release candidate 1 (Loop 005).** The MCP service runs and is tested on a computer, in a device simulator, over pinned HTTPS. The X4 Pro firmware builds reproducibly as RC1 ([docs/release-candidate.md](docs/release-candidate.md)). It has never been uploaded or run on a device.
 > **Nothing in this repository flashes, unlocks or modifies a device.** Read [docs/backup-and-recovery.md](docs/backup-and-recovery.md) before you ever try.
 
 ## What it will do
@@ -37,6 +37,8 @@ See [ROADMAP.md](ROADMAP.md).
 ```sh
 make test          # builds with sanitizers, runs the core, MCP and memory unit tests and pbcard checks
 make e2e           # starts pbsim and drives it over pinned HTTPS like a coding agent
+make tidy          # static analysis (clang-tidy 19)
+make bench         # index time and heap for 1 000 synthetic notes
 make lint          # strict compile, all warnings are errors
 make format-check  # clang-format check (make format to fix)
 make scan          # public-safety scan: secrets and hardware identifiers
@@ -81,11 +83,14 @@ curl -s -k --pinnedpubkey 'sha256//<PIN printed by pbsim>' \
 ## Build the firmware (no upload)
 
 ```sh
-firmware/build.sh      # CrossPoint + Pocket Brain for the X4 Pro (about 7 minutes the first time)
-pio run -e x4pro       # the small standalone skeleton
+firmware/build.sh        # CrossPoint + Pocket Brain for the X4 Pro (about 7 minutes the first time)
+firmware/release.sh rc1  # the same, plus ELF, build info, GPLv3 source bundle and SHA256SUMS in build/release/
+pio run -e x4pro         # the small standalone skeleton
 ```
 
-Do **not** run `pio run -t upload`, `esptool` or a serial monitor against your reader: the firmware has never run on a device, and a restore path must be tested first. See [docs/backup-and-recovery.md](docs/backup-and-recovery.md).
+The build is reproducible: the same sources give the same `firmware.bin` bytes on any machine.
+
+Do **not** run `pio run -t upload`, `esptool` or a serial monitor against your reader. The firmware has never run on a device, and a restore path must be tested first. See [docs/flash-procedure.md](docs/flash-procedure.md) and [docs/backup-and-recovery.md](docs/backup-and-recovery.md).
 
 ## Gateway
 
@@ -97,6 +102,6 @@ Pocket Brain never opens a public inbound port. Remote access, when you want it,
 
 ## License
 
-Original Pocket Brain code is released under the [MIT License](LICENSE). It vendors ArduinoJson (MIT) for host builds. The `firmware/` folder holds three small patches to CrossPoint Reader and two new firmware files: these are GPL-3.0-or-later ([firmware/LICENSE](firmware/LICENSE)). CrossPoint itself is fetched at build time and is not stored here. The firmware binary links wolfSSL and is therefore distributed under the GPLv3 as a whole. See [docs/crosspoint-integration.md](docs/crosspoint-integration.md) and [docs/third-party-licenses.md](docs/third-party-licenses.md).
+Original Pocket Brain code is released under the [MIT License](LICENSE). It vendors ArduinoJson (MIT) for host builds. The `firmware/` folder holds three small patches to CrossPoint Reader and new firmware files: these are GPL-3.0-or-later ([firmware/LICENSE](firmware/LICENSE)). CrossPoint itself is fetched at build time and is not stored here. The firmware binary links wolfSSL and is therefore distributed under the GPLv3 as a whole. See [docs/crosspoint-integration.md](docs/crosspoint-integration.md) and [docs/third-party-licenses.md](docs/third-party-licenses.md).
 
 Pocket Brain is an independent project. It is not affiliated with Xteink, Espressif or the CrossPoint Reader project.

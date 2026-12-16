@@ -8,7 +8,7 @@ The owner's directive of 2026-12-15: run the software loops one after another, w
 | 002 | X4 Pro retarget, MCP slice on the host | Done | [002-report.json](002-report.json) |
 | 003 | CrossPoint integration, flash map, memory engine | Done (software, CI green on a469026); device checks `not_run` | [003-report.json](003-report.json) |
 | 004 | Security: HTTPS with pinned certificate, pairing screen, tokens in NVS, rate limit, CrossPoint routes | Done (software); device checks `not_run` | [004-report.json](004-report.json) |
-| 005 | Release candidate: artifacts, hashes, source bundle, flash and rollback procedure, pre-flash checklist | Next | — |
+| 005 | Release candidate: artifacts, hashes, source bundle, flash and rollback procedure, pre-flash checklist | Done; **hard stop reached** | [005-report.json](005-report.json) |
 | — | First upload | **Hard stop**: owner's separate authorisation, second backup read, tested restore | — |
 
 ## Done in Loop 003
@@ -24,15 +24,29 @@ The owner's directive of 2026-12-15: run the software loops one after another, w
 - Firmware: agent server over `esp_https_server`, mDNS, pairing QR, approve/deny, agent list and revoke, NVS persistence. Compiled, never run.
 - `tools/check-log-secrets.sh` in `make test`.
 
+## Done in Loop 005
+
+- Reproducible firmware: same bytes from two directories and on CI (D-023).
+- `firmware/release.sh` and the CI artifact: firmware.bin, ELF, build-info, GPLv3 source bundle, SHA256SUMS.
+- Index memory budget found with `tools/pbbench` and enforced (D-024).
+- `make tidy` (clang-tidy 19) in CI; one real bug fixed (pairing answer pointed at http).
+- [docs/flash-procedure.md](../docs/flash-procedure.md) (restore test first, D-025) and [docs/release-candidate.md](../docs/release-candidate.md) (checklist).
+
 ## Blocking the first upload (not software)
 
 1. Second backup read with a matching SHA-256 (owner, private).
-2. A tested restore path.
-3. The owner's explicit authorisation for the exact write.
+2. Two copies of the backup outside the repository (owner).
+3. Authorisation 1: restore test (the backup written back, verified), then the device checked by the owner.
+4. Owner confirmation of D-015 to D-025.
+5. esptool 5.3.0 on Windows and the X4 Pro's COM port (owner).
+6. Authorisation 2: RC1 written at 0x10000.
+
+Details: [docs/release-candidate.md](../docs/release-candidate.md) §3–4.
 
 ## Carried over
 
-- Owner confirmation of D-002, D-009, D-011 to D-018.
+- Owner confirmation of D-002, D-009, D-011 to D-025.
 - Dependabot PRs #1 and #2.
 - Tunnel test credentials (later loops).
-- Reproducible firmware build: CI and local images differ by 128 bytes (Loop 005).
+- First-run measures on the device: TLS heap, key generation time, index time, screens.
+- Next feature loops (after the first install): semantic index, OpenAI tunnel.

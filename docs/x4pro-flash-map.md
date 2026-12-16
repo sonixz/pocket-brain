@@ -93,7 +93,9 @@ GPIO0 is a strapping pin and is also the Left button. Holding Left at power-on c
 | TLS session heap | mbedTLS allocates from internal RAM only (`CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC`), 16 KB records; about 40–50 KB per handshake; at most 2 open sockets | Config established; size is a hypothesis to measure on first run |
 | Index limits | 4 000 notes, 60 000 distinct words, 32 KB of text per note, 256 KB largest readable note | Established (code) |
 | Where the index lives | Heap; with `CONFIG_SPIRAM_USE_MALLOC`, large blocks go to the 8 MB PSRAM | Hypothesis until measured on the unit |
-| Index size for 1 000 typical notes | Not measured on the device yet | Unknown (Loop 005 estimate on the host) |
+| Index for 1 000 synthetic notes (host, `make bench`) | 150 words each: 145 703 postings, about 2.1 MB of heap, rebuilt in about 50 ms. 300 words each: the budget stops at 916 notes, about 3.3 MB | Established on the host (64-bit); the 32-bit device needs less per entry (hypothesis) |
+| Index budget | 250 000 postings, about 2 MB (D-024); notes beyond it are left out and the screen shows `+` | Established (unit test) |
+| Index time on the device | Not measured | Unknown until the first run |
 
 ## 6. Related pages
 

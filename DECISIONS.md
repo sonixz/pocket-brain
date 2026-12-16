@@ -107,3 +107,24 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
 ## D-022 · Failed-authentication back-off on `/mcp` and `/pair` — proposed (2026-12-15)
 - **Decision:** per client address, 5 free failures, then 1 s doubling up to 5 minutes, answered with `429` and `Retry-After`; at most 32 tracked addresses.
 - **Why:** guessing a 256-bit token is hopeless anyway; this keeps a noisy client from burning the device's CPU on TLS handshakes.
+
+## D-023 · Reproducible firmware: fixed build date and path maps — proposed (2026-12-16)
+- **Context:** two builds of the same sources gave different bytes. The causes were `__DATE__`/`__TIME__` in CrossPoint and the Arduino core, and the build paths carried in assert messages and debug info.
+- **Decision:**
+  - `SOURCE_DATE_EPOCH` is fixed in `firmware/crosspoint.lock`, and moved forward with each release candidate;
+  - `-ffile-prefix-map` maps the work directory to `/crosspoint` and the PlatformIO home to `/platformio`;
+  - CI builds twice in two directories and fails if the bytes differ.
+- **Why:** anyone, including the owner, can check that the image written to the device comes from the published sources.
+- **Alternatives:** the commit time as the build date (rejected: every documentation commit would change the image's hash); no check (rejected).
+
+## D-024 · Index memory budget: 250 000 postings — proposed (2026-12-16)
+- **Context:** `tools/pbbench` measured about 14 MB of heap for 4 000 notes of 300 words, more than the X4 Pro's 8 MB PSRAM. The firmware builds without exceptions, so a failed allocation would abort it.
+- **Decision:** the index refuses notes beyond 250 000 postings (about 2 MB, up to 4 MB while vectors grow) and marks itself truncated.
+- **Alternatives:** a compact posting format, or an index stored on the microSD. Both are possible later; neither was needed for RC1.
+
+## D-025 · First device write is the restore test; RC1 only after it — proposed (2026-12-16)
+- **Decision:**
+  - The first write ever proposed is the owner's own backup written back over the whole flash, then verified.
+  - The RC1 app-only write comes only after that works, with a second, separate authorisation.
+  - The rollback is the same write as the restore test.
+- **Why:** the restore path cannot be proven without a write. Writing identical bytes is the least risky write, and it proves the backup, the tool and the connection.

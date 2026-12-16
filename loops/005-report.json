@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-005",
+  "summary": "Loop 005 turns the Loop 004 firmware into release candidate RC1 and stops at the owner's hard stop. The firmware is now reproducible. Comparing two builds byte by byte showed that __DATE__/__TIME__ and two build paths (work directory, PlatformIO home) entered the image. The build date is now fixed in crosspoint.lock and both paths are mapped. Two directories, a second machine (GitHub CI) and a rebuild from the unpacked source bundle all give firmware.bin SHA-256 9f57780ff6d7b35c163caea0e300c4b4e346555127312a49ccc4a0bb714c382e (5 620 608 bytes). firmware/release.sh makes the RC folder: firmware.bin, firmware.elf, build-info.json, a deterministic GPLv3 source bundle, SHA256SUMS. All four files are identical locally and in the CI artifact for commit 0511e96. The new tools/pbbench found that the index could need about 14 MB at its note limit, more than the 8 MB PSRAM, and the firmware would abort. A 250 000-posting budget now bounds it, with a unit test. make tidy (clang-tidy 19) runs in CI. Fixed: a guard on the approved token, a socket check, and a real bug found while reading: the pairing answer pointed agents at http://. docs/flash-procedure.md orders the writes: restore test with the owner's backup first, RC1 app-only at 0x10000 second, rollback = the restore write. Commands are checked against esptool 5.3.0's source and never executed. docs/release-candidate.md gives the owner one page: contents, hashes, known limits, the pre-flash checklist and the exact scope of the two authorisations. No device action of any kind happened.",
+  "delivered": [
+    "Reproducible firmware: fixed SOURCE_DATE_EPOCH in firmware/crosspoint.lock, -ffile-prefix-map for work dir and PlatformIO home; CI builds twice and compares",
+    "firmware/release.sh: firmware.bin, firmware.elf, build-info.json, deterministic GPLv3 source bundle (Pocket Brain, CrossPoint, FreeInk SDK, PlatformIO libraries as compiled, SOURCE.md with rebuild steps), SHA256SUMS; CI uploads it as a 30-day workflow artifact, never a GitHub Release",
+    "tools/pbbench and make bench (also in CI): index time and heap for 1 000 synthetic notes",
+    "pb_memory: kMaxPostings 250 000 budget with a unit test (75 checks in test_memory)",
+    "make tidy (clang-tidy 19.1, .clang-tidy with each disabled check explained) in make and CI; fixes in http.cpp and pbsim",
+    "pb_mcp: mcp_url is https when TLS is on; e2e checks it",
+    "docs/flash-procedure.md (restore test first, app-only install, rollback, first-run checks) and docs/release-candidate.md (contents, hashes, known limits, pre-flash checklist, authorisation scope)",
+    "D-023 reproducible build, D-024 index budget, D-025 restore test first; licence page: wolfSSL 5.7.2 checked as GPL-2.0-or-later in the compiled copy, mbedTLS row",
+    "Docs: STATUS, ROADMAP, TRACKER, README, flash map memory budget, backup-and-recovery link, devlog loop-005"
+  ],
+  "changedFiles": [
+    ".clang-tidy",
+    ".github/workflows/ci.yml",
+    "DECISIONS.md",
+    "Makefile",
+    "README.md",
+    "ROADMAP.md",
+    "STATUS.md",
+    "devlog/index.html",
+    "devlog/loop-005.html",
+    "docs/backup-and-recovery.md",
+    "docs/flash-procedure.md",
+    "docs/release-candidate.md",
+    "docs/third-party-licenses.md",
+    "docs/x4pro-flash-map.md",
+    "firmware/build.sh",
+    "firmware/crosspoint.lock",
+    "firmware/release.sh",
+    "lib/pb_mcp/src/http.cpp",
+    "lib/pb_memory/include/pb/memory/index.hpp",
+    "lib/pb_memory/src/index.cpp",
+    "loops/005-mission.md",
+    "loops/005-report.json",
+    "loops/TRACKER.md",
+    "test/e2e/pbsim_e2e.sh",
+    "test/host/test_mcp.cpp",
+    "test/host/test_memory.cpp",
+    "tools/pbbench/pbbench.cpp",
+    "tools/pbsim/pbsim.cpp"
+  ],
+  "decisions": [
+    "D-023 fixed build date in crosspoint.lock plus path maps; CI checks two builds: proposed",
+    "D-024 index budget 250 000 postings: proposed",
+    "D-025 first device write is the restore test, RC1 only after, two separate authorisations: proposed",
+    "Release channel: local folder and CI workflow artifact only, no GitHub Release: proposed (from the mission)"
+  ],
+  "tests": [
+    {
+      "command": "make test",
+      "result": "passed",
+      "notes": "55 + 205 + 75 + 27 checks, 0 failures (ASan/UBSan); check-log-secrets clean on 25 files"
+    },
+    {
+      "command": "make e2e",
+      "result": "passed",
+      "notes": "E2E PASS over pinned HTTPS, now also checks the approved answer's mcp_url is https"
+    },
+    {
+      "command": "make tidy",
+      "result": "passed",
+      "notes": "clang-tidy 19.1.0.1, no finding after fixes; disabled checks listed with reasons in .clang-tidy"
+    },
+    {
+      "command": "make lint && make format-check && make scan && firmware/scripts/check-patches.sh",
+      "result": "passed",
+      "notes": "scan: 128 files clean"
+    },
+    {
+      "command": "make bench",
+      "result": "passed",
+      "notes": "1000 notes x 150 words: 145 703 postings, 2.1 MB heap, rebuild about 50 ms; 1000 x 300 words: budget stops at 916 notes, 3.3 MB; 4000 x 300 before the budget: about 14 MB (the finding)"
+    },
+    {
+      "command": "firmware/build.sh in two fresh directories, compare SHA-256",
+      "result": "passed",
+      "notes": "identical 7264141d… before the last code changes; after them CI first and second builds both 9f57780f…"
+    },
+    {
+      "command": "firmware/release.sh rc1 from a clean clone of 0511e96, then compare with the CI artifact",
+      "result": "passed",
+      "notes": "sha256sum -c OK; all four files identical to the CI artifact of run 49712619993"
+    },
+    {
+      "command": "Unpack the source bundle in an empty folder and rebuild with its own firmware/build.sh",
+      "result": "passed",
+      "notes": "firmware.bin 9f57780ff6d7b35c163caea0e300c4b4e346555127312a49ccc4a0bb714c382e, same as the release; no local path in the bundle"
+    },
+    {
+      "command": "CI on 0511e96",
+      "result": "passed",
+      "notes": "run 49712619993: four jobs green, including tidy, bench, release, reproducibility"
+    },
+    {
+      "command": "CI on the documentation commit",
+      "result": "not_run",
+      "notes": "read after push"
+    },
+    {
+      "command": "Restore test, RC1 install, first-run checks on the X4 Pro",
+      "result": "not_run",
+      "notes": "hard stop: needs the owner's items and two separate authorisations"
+    }
+  ],
+  "blockers": [
+    "Owner: second full backup read with the same SHA-256, two copies of the backup, decisions D-015 to D-025, esptool 5.3.0 on Windows with the COM port",
+    "Authorisation 1 (restore test) and then authorisation 2 (RC1 install) are needed; nothing is written before them"
+  ],
+  "remainingWork": [
+    "After authorisation: restore test, RC1 install, first-run measures (TLS heap, key generation time, index time, screens), update known limits",
+    "Static analysis of the firmware-only files (needs ESP-IDF headers)",
+    "Later loops: semantic index, OpenAI tunnel, compact postings if the budget is too tight",
+    "Dependabot PRs #1 and #2"
+  ],
+  "recommendedNextSteps": [
+    "Owner reads docs/release-candidate.md and does checklist items 4, 5, 10 and 11",
+    "Owner gives or refuses authorisation 1 (restore test), as worded in docs/release-candidate.md section 4"
+  ],
+  "reportedAt": "2026-12-15T23:45:00-05:00",
+  "submittedBy": "Claude Code (Opus 5.5), session Pocket Brain — Loop 001 — AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  }
+}

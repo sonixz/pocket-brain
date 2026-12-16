@@ -75,6 +75,8 @@ Keep `backup-1.bin`, its SHA-256 and the `flash_id` output together, in two plac
 
 ### Step 4 · Restore test (write, needs authorisation)
 
+Exact commands: [flash-procedure.md](flash-procedure.md) §4 (Loop 005, D-025).
+
 Before the first Pocket Brain image, write the **backup itself** back once and confirm the device boots and behaves as before. This proves both the backup and the write path.
 
 ## What stays out of scope
