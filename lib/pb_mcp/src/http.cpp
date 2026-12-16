@@ -209,11 +209,16 @@ HttpResponse HttpService::handle_pair_poll(std::string_view request_id) {
       doc["status"] = "pending";
       return json_response(200, doc);
     case PairingStatus::Approved: {
+      if (!poll.token) {
+        return simple_error(500, "internal_error", "approved request without a token");
+      }
       doc["status"] = "approved";
       doc["token"] = poll.token->token;
       doc["token_id"] = poll.token->record.id;
       doc["scopes"] = scopes_to_string(poll.token->record.scopes);
-      doc["mcp_url"] = "http://" + config_.host + ":" + std::to_string(config_.port) + "/mcp";
+      // Plain HTTP only for a server without TLS (unit tests); devices serve HTTPS.
+      doc["mcp_url"] = std::string(config_.tls_pin.empty() ? "http" : "https") + "://" +
+                       config_.host + ":" + std::to_string(config_.port) + "/mcp";
       doc["message"] = "Store this token now: it is shown only once.";
       return json_response(200, doc);
     }

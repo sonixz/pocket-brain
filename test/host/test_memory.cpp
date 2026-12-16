@@ -127,6 +127,23 @@ void test_index() {
   CHECK(!big.upsert("Inbox/one-more.md", "", "", "word"));
   CHECK(big.stats().truncated);
   CHECK(big.stats().notes == kMaxIndexedNotes);
+
+  // Memory budget: notes of 500 distinct words fill kMaxPostings before the
+  // note limit; the index refuses more notes instead of growing.
+  LexicalIndex wide;
+  std::size_t accepted = 0;
+  for (std::size_t n = 0; n < kMaxPostings / 500 + 10; ++n) {
+    std::string body;
+    for (std::size_t w = 0; w < 500; ++w) {
+      body += "w" + std::to_string(w) + " ";
+    }
+    if (wide.upsert("Inbox/w" + std::to_string(n) + ".md", "", "", body)) {
+      ++accepted;
+    }
+  }
+  CHECK(accepted == kMaxPostings / 500);
+  CHECK(wide.stats().postings <= kMaxPostings);
+  CHECK(wide.stats().truncated);
 }
 
 MapStore sample_store() {

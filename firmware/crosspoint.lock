@@ -6,3 +6,7 @@ FREEINK_SDK_COMMIT=f588436f25c226d4d9e9de53ab042d1871a885ac
 # App images must fit the smaller of CrossPoint's OTA slot (0x640000) and the
 # stock X4 Pro slot (0x7E0000).
 MAX_APP_BYTES=6553600
+# Build date stamped into the image (__DATE__/__TIME__), fixed so the same
+# sources give the same bytes whatever the clock or the Pocket Brain commit.
+# 2026-12-16 00:00:00 UTC. Move it forward with each release candidate.
+PB_SOURCE_DATE_EPOCH=1797379200

@@ -29,9 +29,9 @@ HEADERS  := $(wildcard lib/pb_core/include/pb/*.hpp lib/pb_mcp/include/pb/mcp/*.
 SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(HEADERS) test/host/test_main.cpp \
             test/host/test_mcp.cpp test/host/test_memory.cpp test/host/test_tls.cpp \
             tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
-            tools/pbsim/tls_stream.hpp src/main.cpp
+            tools/pbsim/tls_stream.hpp tools/pbbench/pbbench.cpp src/main.cpp
 
-.PHONY: all test e2e sim lint format format-check scan clean
+.PHONY: all test e2e sim bench tidy lint format format-check scan clean
 
 all: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/pbcard $(BUILD)/pbsim
 
@@ -64,6 +64,15 @@ $(BUILD)/pbsim: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) tools/pbsim/pbsim.c
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(TLS_INC) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) \
 	  tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp $(MBEDTLS_LIBS) -o $@
 
+# Index benchmark on synthetic notes (no sanitizers: it measures time).
+$(BUILD)/pbbench: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) tools/pbbench/pbbench.cpp $(HEADERS)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXSTD) $(WARN) -O2 $(INCLUDES) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) tools/pbbench/pbbench.cpp -o $@
+
+bench: $(BUILD)/pbbench
+	./$(BUILD)/pbbench 1000 150
+	./$(BUILD)/pbbench 1000 300
+
 $(BUILD)/pbcard: $(CORE_SRC) tools/pbcard/pbcard.cpp $(HEADERS)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(CORE_SRC) tools/pbcard/pbcard.cpp -o $@
@@ -81,7 +90,14 @@ test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tl
 lint: $(MBEDTLS_LIBS)
 	$(CXX) $(CXXSTD) $(WARN) -fsyntax-only $(INCLUDES) $(TLS_INC) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) \
 	  test/host/test_main.cpp test/host/test_mcp.cpp test/host/test_memory.cpp test/host/test_tls.cpp \
-	  tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp
+	  tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp tools/pbbench/pbbench.cpp
+
+# Static analysis (clang-tidy 19, config in .clang-tidy) of Pocket Brain's own code.
+CLANG_TIDY ?= clang-tidy
+TIDY_SRC := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
+            tools/pbcard/pbcard.cpp tools/pbbench/pbbench.cpp
+tidy: $(MBEDTLS_LIBS)
+	$(CLANG_TIDY) --quiet $(TIDY_SRC) -- $(CXXSTD) $(INCLUDES) $(TLS_INC)
 
 # End-to-end: real HTTP requests (curl) against the running simulator.
 e2e: $(BUILD)/pbsim

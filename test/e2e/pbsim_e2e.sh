@@ -64,6 +64,9 @@ pair_agent() { # $1 client name, $2 scopes JSON, $3 device answer
   local answer=""
   for _ in $(seq 50); do answer=$(curl -s "$BASE$poll"); echo "$answer" | grep -q '"pending"' || break; sleep 0.1; done
   echo "$answer" > "$WORK/pair-answer"
+  if echo "$answer" | grep -q '"approved"'; then
+    echo "$answer" | grep -q '"mcp_url":"https://' || fail "approved answer does not point at https"
+  fi
   sed -n 's/.*"token":"\(pbt_[A-Za-z0-9_-]*\)".*/\1/p' "$WORK/pair-answer"
   echo "$poll" > "$WORK/poll-path"
 }

@@ -18,6 +18,11 @@ namespace pb::memory {
 
 inline constexpr std::size_t kMaxIndexedNotes = 4000;
 inline constexpr std::size_t kMaxTerms = 60000;
+// Postings are (note, frequency) pairs, 8 bytes each. 250 000 is about 2 MB,
+// up to 4 MB while vectors grow: it keeps the index well inside the X4 Pro's
+// 8 MB PSRAM next to CrossPoint (Loop 005 pbbench: about 270 postings for a
+// 300-word note). Allocation failure would abort the firmware (-fno-exceptions).
+inline constexpr std::size_t kMaxPostings = 250000;
 inline constexpr std::size_t kMaxIndexedBytesPerNote = 32 * 1024;
 inline constexpr std::size_t kMaxTokenBytes = 32;
 inline constexpr std::size_t kMaxQueryTerms = 16;
@@ -68,6 +73,7 @@ class LexicalIndex {
   std::unordered_map<std::string, std::uint32_t> doc_by_path_;
   std::unordered_map<std::string, std::vector<Posting>> postings_;
   std::size_t active_docs_ = 0;
+  std::size_t total_postings_ = 0;  // including those of replaced notes
   std::uint64_t total_length_ = 0;
   bool truncated_ = false;
 };

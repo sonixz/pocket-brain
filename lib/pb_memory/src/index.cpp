@@ -76,6 +76,10 @@ bool LexicalIndex::upsert(std::string_view path, std::string_view title, std::st
   if (body.size() > kMaxIndexedBytesPerNote) {
     truncated_ = true;
   }
+  if (total_postings_ + counts.size() > kMaxPostings) {
+    truncated_ = true;  // memory budget reached: the note is not indexed
+    return false;
+  }
 
   const auto doc = static_cast<std::uint32_t>(docs_.size());
   docs_.push_back(Doc{std::string(path), std::string(title), length, true});
@@ -93,6 +97,7 @@ bool LexicalIndex::upsert(std::string_view path, std::string_view title, std::st
     }
     found->second.push_back(
         Posting{doc, static_cast<std::uint16_t>(std::min<std::uint32_t>(tf, 0xFFFF))});
+    ++total_postings_;
   }
   return true;
 }
@@ -115,6 +120,7 @@ void LexicalIndex::clear() {
   doc_by_path_.clear();
   postings_.clear();
   active_docs_ = 0;
+  total_postings_ = 0;
   total_length_ = 0;
   truncated_ = false;
 }

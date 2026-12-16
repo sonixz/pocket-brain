@@ -38,6 +38,17 @@ for lib in pb_core pb_mcp pb_memory pb_tls; do
   if [ -f "$ROOT/lib/$lib/library.json" ]; then cp "$ROOT/lib/$lib/library.json" "$WORK/lib/$lib/"; fi
 done
 
+# Reproducible: __DATE__/__TIME__ (used by CrossPoint and the Arduino core)
+# come from crosspoint.lock, not the clock. GCC reads this.
+SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$PB_SOURCE_DATE_EPOCH}
+export SOURCE_DATE_EPOCH
+echo "build: SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH"
+# Same bytes from any work directory and any home: assert messages and debug
+# info would otherwise carry both paths.
+PIO_CORE=${PLATFORMIO_CORE_DIR:-$HOME/.platformio}
+WORK_ABS=$(cd "$WORK" && pwd -P)
+export PLATFORMIO_BUILD_FLAGS="${PLATFORMIO_BUILD_FLAGS:-} -ffile-prefix-map=$WORK_ABS=/crosspoint -ffile-prefix-map=$PIO_CORE=/platformio"
+
 (cd "$WORK" && pio run -e "$ENV")
 
 BIN="$WORK/.pio/build/$ENV/firmware.bin"

@@ -21,15 +21,19 @@ jobs:
           path: build/third_party
           key: mbedtls-3.6.6-${{ runner.os }}-${{ hashFiles('tools/fetch-mbedtls.sh') }}
       - name: Install clang-format 19.1.7
-        run: pip install --user clang-format==19.1.7
+        run: pip install --user clang-format==19.1.7 clang-tidy==19.1.0.1
       - name: mbedTLS 3.6.6 (checked by SHA-256, built for pb_tls and pbsim)
         run: bash tools/fetch-mbedtls.sh build/third_party
       - name: Format check
         run: make format-check
       - name: Lint (strict compile, warnings are errors)
         run: make lint
+      - name: Static analysis (clang-tidy 19, bug-finding checks)
+        run: make tidy
       - name: Unit tests and pbcard checks (ASan/UBSan)
         run: make test
+      - name: Index benchmark (1 000 synthetic notes)
+        run: make bench
       - name: End-to-end MCP over pinned HTTPS against the simulator (curl, pb-pair)
         run: make e2e
       - name: Public-safety scan (secrets and hardware identifiers)
@@ -70,21 +74,31 @@ jobs:
             ~/.platformio
             ~/.cache/pip
             build/crosspoint/.pio
+            build/crosspoint-b/.pio
           key: crosspoint-${{ runner.os }}-${{ hashFiles('firmware/crosspoint.lock') }}
           restore-keys: crosspoint-${{ runner.os }}-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install PlatformIO
-        run: pip install platformio
+        run: pip install platformio==6.2.0
       - name: Patch scope
         run: bash firmware/scripts/check-patches.sh
-      - name: Build (pinned CrossPoint, patches, overlay, size gate)
-        run: bash firmware/build.sh build/crosspoint
-      - name: Firmware size and hash
+      - name: Release candidate (build, size gate, source bundle, SHA256SUMS)
+        run: bash firmware/release.sh rc1 build/crosspoint
+      - name: Reproducible (second build in another directory, same bytes)
         run: |
-          ls -l build/crosspoint/.pio/build/x4pro/firmware.bin
-          sha256sum build/crosspoint/.pio/build/x4pro/firmware.bin
+          bash firmware/build.sh build/crosspoint-b
+          a=$(sha256sum < build/crosspoint/.pio/build/x4pro/firmware.bin)
+          b=$(sha256sum < build/crosspoint-b/.pio/build/x4pro/firmware.bin)
+          echo "first:  $a"; echo "second: $b"
+          [ "$a" = "$b" ]
+      - name: Release folder as a workflow artifact (never a GitHub Release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-brain-x4pro-rc1-${{ github.sha }}
+          path: build/release/pocket-brain-x4pro-rc1/
+          retention-days: 30
 
   gitleaks:
     name: secret scan (gitleaks)

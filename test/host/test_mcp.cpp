@@ -429,7 +429,8 @@ void test_http() {
   CHECK(approved.status == 200 && approved_doc["status"] == "approved");
   CHECK(approved.header("Cache-Control") == "no-store");
   const std::string token = approved_doc["token"].as<std::string>();
-  CHECK(approved_doc["mcp_url"] == "http://pocketbrain.local:8765/mcp");
+  CHECK(approved_doc["mcp_url"] ==
+        "http://pocketbrain.local:8765/mcp");  // this test server has no TLS
   CHECK(http.handle(poll).status == 404);
 
   auto pong = http.handle(post_mcp(ping, token));

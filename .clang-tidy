@@ -1,0 +1,30 @@
+# Static analysis for Pocket Brain's own code (make tidy). Bug-finding checks
+# only: style is clang-format's job. Turned off, with the reason:
+# - performance-enum-size: enums are tiny and few; int keeps them readable.
+# - bugprone-implicit-widening-of-multiplication-result: flags constants such
+#   as 64 * 1024, which cannot overflow.
+# - cert-err33-c: flags fprintf/snprintf return values on diagnostics.
+# - bugprone-assignment-in-if-condition: the mbedTLS call chains in pb_tls
+#   use the `if ((ret = f()) != 0)` idiom on purpose.
+# - concurrency-mt-unsafe: strerror in single-threaded host tool error paths.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-assignment-in-if-condition,
+  cert-err34-c,
+  clang-analyzer-*,
+  -clang-analyzer-cplusplus.NewDeleteLeaks,
+  misc-redundant-expression,
+  performance-*,
+  -performance-avoid-endl,
+  -performance-enum-size
+WarningsAsErrors: '*'
+HeaderFilterRegex: '(lib|tools)/.*'
+# ArduinoJson (vendored, MIT): the analyzer reads its placement new in
+# VariantData::toArray/toObject as a leak, a false positive that the header
+# filter cannot hide (analyzer paths end in the header). Leaks in our code are
+# caught at run time instead: make test runs under ASan with LeakSanitizer.
+ExcludeHeaderFilterRegex: 'third_party/.*'
