@@ -64,17 +64,17 @@ e9358775e0e7888d6a1ce5f60a3c4e7262a4a8210a6c1262d4ec7bb55e2421c5  build-info.jso
 | 1 | Device inventory: ESP32-S3, 16 MB flash, 8 MB PSRAM, Secure Boot and flash encryption off | **Done** (Loop 001, authorised read) | — |
 | 2 | First full 16 MB backup | **Done** (owner, CrossPoint web tool) | Owner |
 | 3 | Backup layout read offline: partitions, bootloader, NVS, littlefs | **Done** ([x4pro-flash-map.md](x4pro-flash-map.md)) | Agent |
-| 4 | Second full read with the same SHA-256 as the first | **Missing** | Owner |
-| 5 | Two copies of the backup outside the repository | **Missing** (to confirm) | Owner |
+| 4 | Second full read with the same SHA-256 as the first | **Done** (Loop 006): `x4-second` = `x4-third`; the first read's differences explained | Owner |
+| 5 | A copy of `x4-third.bin` on another disk | **Missing**: all copies are on one disk | Owner |
 | 6 | Restore test: the backup written back, verified, device works as before | **Missing**, needs authorisation 1 | Owner + agent |
 | 7 | RC1 built, reproducible, hashes recorded, source bundle | **Done** (this loop) | Agent |
 | 8 | Flash and rollback procedure written with exact commands | **Done** ([flash-procedure.md](flash-procedure.md)), never executed | Agent |
 | 9 | Host tests, e2e over pinned HTTPS, static analysis, scans, CI green | **Done** | Agent |
-| 10 | Owner confirms decisions D-015 to D-022 (install method, TLS, NVS, back-off) | **Missing** | Owner |
-| 11 | esptool 5.3.0 installed on Windows; COM port of the X4 Pro known | **Missing** | Owner |
+| 10 | Owner confirms decisions D-015 to D-026 | **Missing** | Owner |
+| 11 | esptool 5.3.0 installed on Windows; COM port of the X4 Pro known | Port **known** (COM7); esptool **missing** | Owner |
 | 12 | Device charged above 50 %, on USB | At the time of writing | Owner |
 
-**The checklist is not complete.** Items 4, 5, 6, 10 and 11 belong to the owner. Until they are done, no write to the device is proposed.
+**The checklist is not complete.** Items 5, 6, 10 and 11 belong to the owner. Loop 006 added a read-only gate 0 before item 6, and turned this list into GO/NO-GO gates in [pre-flash-readiness.md](pre-flash-readiness.md) §6. Until they are done, no write to the device is proposed.
 
 ## 4. What an authorisation would cover
 

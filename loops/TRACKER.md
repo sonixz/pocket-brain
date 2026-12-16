@@ -9,7 +9,8 @@ The owner's directive of 2026-12-15: run the software loops one after another, w
 | 003 | CrossPoint integration, flash map, memory engine | Done (software, CI green on a469026); device checks `not_run` | [003-report.json](003-report.json) |
 | 004 | Security: HTTPS with pinned certificate, pairing screen, tokens in NVS, rate limit, CrossPoint routes | Done (software); device checks `not_run` | [004-report.json](004-report.json) |
 | 005 | Release candidate: artifacts, hashes, source bundle, flash and rollback procedure, pre-flash checklist | Done; **hard stop reached** | [005-report.json](005-report.json) |
-| — | First upload | **Hard stop**: owner's separate authorisation, second backup read, tested restore | — |
+| 006 | Pre-flash readiness: backups explained, inventory, offline RC1 check, GO/NO-GO | Done; **hard stop kept** | [006-report.json](006-report.json) |
+| — | First upload | **Hard stop**: gate 0 (read-only), gate 1 (restore), gate 2 (RC1), each with its own authorisation | — |
 
 ## Done in Loop 003
 
@@ -32,20 +33,28 @@ The owner's directive of 2026-12-15: run the software loops one after another, w
 - `make tidy` (clang-tidy 19) in CI; one real bug fixed (pairing answer pointed at http).
 - [docs/flash-procedure.md](../docs/flash-procedure.md) (restore test first, D-025) and [docs/release-candidate.md](../docs/release-candidate.md) (checklist).
 
+## Done in Loop 006
+
+- The three backups compared offline: second = third; the first differs only in `nvs` (two items) and `littlefs` (two files), because the stock reader ran in between.
+- `tools/flashimg/flashimg.py` (inspect, diff, check-app; 8 tests in `make test`) and `tools/windows-preflash-check.ps1` (read-only).
+- RC1 from CI run 49720762629 verified; offline check PASS with one warning (ESP-IDF 6.1 bootloader, 5.5 app).
+- [docs/pre-flash-readiness.md](../docs/pre-flash-readiness.md): GO/NO-GO, gate 0 added to the procedure (D-026).
+
 ## Blocking the first upload (not software)
 
-1. Second backup read with a matching SHA-256 (owner, private).
-2. Two copies of the backup outside the repository (owner).
-3. Authorisation 1: restore test (the backup written back, verified), then the device checked by the owner.
-4. Owner confirmation of D-015 to D-025.
-5. esptool 5.3.0 on Windows and the X4 Pro's COM port (owner).
-6. Authorisation 2: RC1 written at 0x10000.
+1. ~~Second backup read with a matching SHA-256~~: done (`x4-second` = `x4-third`).
+2. A copy of `x4-third.bin` on another disk (owner); `C:\Backup` closed to other local accounts (recommended).
+3. esptool 5.3.0 on Windows (owner). The port is known: COM7.
+4. Owner confirmation of D-015 to D-026.
+5. Authorisation 0: read-only `flash-id` and `verify-flash` of `x4-third.bin`.
+6. Authorisation 1: restore test, then the device checked by the owner.
+7. Authorisation 2: RC1 written at 0x10000.
 
-Details: [docs/release-candidate.md](../docs/release-candidate.md) §3–4.
+Details: [docs/pre-flash-readiness.md](../docs/pre-flash-readiness.md) §6.
 
 ## Carried over
 
-- Owner confirmation of D-002, D-009, D-011 to D-025.
+- Owner confirmation of D-002, D-009, D-011 to D-026.
 - Dependabot PRs #1 and #2.
 - Tunnel test credentials (later loops).
 - First-run measures on the device: TLS heap, key generation time, index time, screens.

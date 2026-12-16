@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-006",
+  "summary": "Loop 006 is diagnosis and preparation only. Nothing was written to the device, no COM port was opened and no esptool command ran against it. The owner's three 16 MiB backups were read offline. x4-second and x4-third are equal byte for byte, and the hashes the owner reported match the files; they are not written in the repository. x4-original differs from them in 7 blocks of 4 KiB, all inside nvs and littlefs. In nvs (0xB000), the stock app rewrote two items, fw/boot_last and nvs.net80211/sta.pwr_reset. In littlefs, two of its four files got new content: the Wi-Fi known-networks list (rewritten copy-on-write into the two blocks that were erased) and a reading digest. The bootloader, partition table (MD5 valid), otadata (seq 1, VALID, app0), app0, app1 (erased) and coredump (erased) are identical in all three reads. Hypothesis: the stock reader ran between the first and the second read. Read-only inventory: WSL Python 3.12.3 with esptool 5.3.0 only inside PlatformIO; Windows PowerShell 5.1 and Python 3.13.14; esptool not installed on Windows; the X4 Pro is plugged in as COM7 (303A:1001), shared by usbipd but not attached. The RC1 artifact of CI run 49720762629 (commit e3c7bfb) was downloaded into the git-ignored build/release; all four SHA256SUMS lines pass and firmware.bin is 9f57780f…, 5 620 608 B. New tools/flashimg/flashimg.py check-app finds RC1 compatible with the stock bootloader and partition table: same chip, DIO, 16 MB, 80 MHz, boot slot app0 at 0x10000, 68 % of the slot, same eFuse block and MMU page. One warning: ESP-IDF 6.1 bootloader with a 5.5 app, a hypothesis until gate 2. Findings: esptool has never reached this device from Windows; the procedure used the absent py launcher; the download-button text contradicted the flash map; C:\\Backup, which holds Wi-Fi and Bluetooth secrets, is readable by other local accounts. docs/pre-flash-readiness.md gives the GO/NO-GO: gates 0 (read-only verify), 1 (restore) and 2 (RC1) are all NO-GO until the owner's items are done. D-026 is proposed: restore from x4-third, and gate 0 comes first.",
+  "delivered": [
+    "Offline explanation of the 7 differing blocks between the first and second backups, per partition, NVS key names and littlefs file names only",
+    "tools/flashimg/flashimg.py (inspect, diff, check-app; never prints NVS values or file contents) with 8 tests on synthetic images in make test",
+    "tools/windows-preflash-check.ps1: read-only Windows inventory (Python, esptool, COM port, usbipd, backup and RC1 hashes, backup folder access)",
+    "RC1 from CI run 49720762629 placed in build/release/pocket-brain-x4pro-rc1 (git-ignored) and verified",
+    "docs/pre-flash-readiness.md: verdict, inventory, RC1 check, risks at 0x10000, review of D-015 to D-025, GO/NO-GO checklist, one-line diagnostic",
+    "docs/flash-procedure.md: gate 0 (flash-id + verify-flash), restore from x4-third.bin, python instead of the absent py launcher, download mode via the Left button (GPIO0) as a hypothesis, usbipd Attached warning",
+    "D-026 proposed; D-016 size corrected; release-candidate checklist, STATUS, ROADMAP, TRACKER, README, devlog loop-006"
+  ],
+  "changedFiles": [
+    "DECISIONS.md",
+    "Makefile",
+    "README.md",
+    "ROADMAP.md",
+    "STATUS.md",
+    "devlog/index.html",
+    "devlog/loop-006.html",
+    "docs/flash-procedure.md",
+    "docs/pre-flash-readiness.md",
+    "docs/release-candidate.md",
+    "loops/006-mission.md",
+    "loops/006-report.json",
+    "loops/TRACKER.md",
+    "test/tools/test_flashimg.py",
+    "tools/flashimg/flashimg.py",
+    "tools/windows-preflash-check.ps1"
+  ],
+  "decisions": [
+    "D-026 restore and rollback write x4-third.bin; a read-only gate 0 (flash-id, verify-flash) comes before any write, under its own authorisation: proposed",
+    "D-015 to D-025 reviewed: all still hold; D-016 strengthened by check-app; all remain proposed until the owner confirms"
+  ],
+  "tests": [
+    {
+      "command": "make test",
+      "result": "passed",
+      "notes": "core, MCP, memory and TLS checks with 0 failures; check-log-secrets clean; 8 flashimg tests OK; pbcard checks"
+    },
+    {
+      "command": "make lint && make format-check && make scan",
+      "result": "passed",
+      "notes": "scan: 134 files clean"
+    },
+    {
+      "command": "flashimg.py diff x4-original x4-second, and x4-second x4-third",
+      "result": "passed",
+      "notes": "7 blocks (nvs 0xB000, littlefs 0xFD2000, 0xFD3000, 0xFD5000, 0xFD6000, 0xFDB000, 0xFDC000); second vs third identical"
+    },
+    {
+      "command": "flashimg.py check-app x4-third.bin firmware.bin",
+      "result": "passed",
+      "notes": "0 fail, 1 warning: ESP-IDF major (bootloader v6.1, app v5.5.5)"
+    },
+    {
+      "command": "sha256sum -c SHA256SUMS on the CI artifact of run 49720762629",
+      "result": "passed",
+      "notes": "4 files OK, firmware.bin 9f57780f…"
+    },
+    {
+      "command": "powershell -File tools/windows-preflash-check.ps1 -BackupDir C:\\Backup (as handed to the owner)",
+      "result": "passed",
+      "notes": "run from WSL through powershell.exe; COM7 seen, esptool NOT installed, backup folder open to other accounts, RC1 hashes OK"
+    },
+    {
+      "command": "Repository grep for the backup hashes and personal paths",
+      "result": "passed",
+      "notes": "none found"
+    },
+    {
+      "command": "CI on the Loop 006 commit",
+      "result": "not_run",
+      "notes": "read after push"
+    },
+    {
+      "command": "Gate 0 (read-only esptool), restore test, RC1 install on the X4 Pro",
+      "result": "not_run",
+      "notes": "out of scope; each needs the owner's separate authorisation"
+    }
+  ],
+  "blockers": [
+    "Owner: install esptool 5.3.0 on Windows, copy x4-third.bin to another disk, confirm D-015 to D-026; restricting C:\\Backup is recommended",
+    "Authorisation 0 (read-only gate), then 1 (restore test), then 2 (RC1 install) are each needed; nothing is written before them"
+  ],
+  "remainingWork": [
+    "After authorisations: gate 0, restore test, RC1 install, first-run measures (TLS heap, key generation time, index time, screens)",
+    "Whether the ESP-IDF 6.1 stock bootloader starts the ESP-IDF 5.5 app: hypothesis until gate 2",
+    "Static analysis of the firmware-only files",
+    "Later loops: semantic index, OpenAI tunnel",
+    "Dependabot PRs #1 and #2"
+  ],
+  "recommendedNextSteps": [
+    "Owner runs tools\\windows-preflash-check.ps1 after installing esptool, copies x4-third.bin off this disk",
+    "Owner gives or refuses authorisation 0: flash-id and verify-flash 0x0 x4-third.bin on COM7, no write"
+  ],
+  "reportedAt": "2026-12-16T09:00:00-05:00",
+  "submittedBy": "Claude Code (Opus 5.5), session Pocket Brain — Loop 001 — AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  }
+}

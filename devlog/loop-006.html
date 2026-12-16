@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 006 — Pre-flash readiness for the X4 Pro · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.nav{font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 006 — Pre-flash readiness for the X4 Pro</h1>
+<p class="lead">2026-12-16 · The owner now knows exactly what stands between RC1 and the device. Three backups are explained, RC1 passes an offline check against the stock bootloader, and the remaining steps are gates 0 to 2, none of them done yet.</p>
+
+<h2>Why</h2>
+<blockquote>Lance Loop 006 — Pre-Flash Readiness pour Pocket Brain Xteink X4 Pro, diagnostic et préparation uniquement. […] Vérifier partition map et expliquer différences sans supposer. […] Prépare checklist GO/NO-GO […] aucune écriture sur flash/device, aucun flash/erase/restore/eFuse, ni commande destructive, sans autorisation explicite distincte du propriétaire. Ne lance pas de test de restauration.</blockquote>
+
+<h2>What changed</h2>
+<ul>
+  <li><strong>The three backups are explained.</strong> The second and third reads are equal byte for byte. The first read differs in 7 blocks: one NVS page, where the stock reader recorded its last boot and a Wi-Fi power flag, and six littlefs blocks, where it rewrote its Wi-Fi network list and a reading digest. The bootloader, partition table, otadata and both app slots are identical in all three.</li>
+  <li><strong><code>tools/flashimg/flashimg.py</code></strong> reads dumps offline (<code>inspect</code>, <code>diff</code>, <code>check-app</code>). It never prints NVS values or file contents. It has 8 tests on synthetic images, run by <code>make test</code>.</li>
+  <li><strong><code>tools/windows-preflash-check.ps1</code></strong> is a one-line, read-only check for Windows. It covers Python, esptool, the COM port from the PnP database, usbipd, backup sizes and hashes (private), folder access and RC1 hashes. It opens no port.</li>
+  <li><strong>Gate 0 is added (D-026).</strong> Before any write: <code>flash-id</code> and <code>verify-flash</code> of <code>x4-third.bin</code>, under their own authorisation. The restore uses <code>x4-third.bin</code>, which two reads confirm.</li>
+  <li><strong>Procedure fixes.</strong> <code>py</code> is replaced by <code>python</code>, since the <code>py</code> launcher is not installed on this PC. The download-mode button is now GPIO0, the Left button, as in the flash map; it is still a hypothesis. A warning about usbipd "Attached" is added.</li>
+  <li><a href="../docs/pre-flash-readiness.md">docs/pre-flash-readiness.md</a> holds the verdict, the inventory, the RC1 check, the risks at 0x10000, the review of D-015 to D-025 and the GO/NO-GO checklist.</li>
+</ul>
+
+<h2>Real use: the commands handed to the owner, run as written</h2>
+<p>The Windows check, run from WSL through <code>powershell.exe</code> (backup hashes redacted here):</p>
+<pre>== Tools
+PowerShell: 5.1.26100.9818
+python: Python 3.13.14 (…\WindowsApps\python.exe)
+esptool (python module): NOT installed
+
+== Device (PnP database only; no port is opened)
+OK  USB Serial Device (COM7)  VID:PID 303A:1001
+usbipd: Shared  (Attached = WSL owns the port; detach before using it from Windows)
+
+== Backups
+x4-original.bin          16777216 bytes (16 MiB)  &lt;redacted&gt;
+x4-second.bin            16777216 bytes (16 MiB)  &lt;redacted&gt;
+x4-third.bin             16777216 bytes (16 MiB)  &lt;redacted&gt;
+WARNING: C:\Backup is readable by other local accounts (BUILTIN\Users, NT AUTHORITY\Authenticated Users). …
+
+== Release candidate
+firmware.bin                                  OK
+firmware.elf                                  OK
+build-info.json                               OK
+pocket-brain-x4pro-rc1-source.tar.gz          OK
+All release files match SHA256SUMS.</pre>
+<p>The offline compatibility check of RC1 against the latest backup:</p>
+<pre>PASS  boot slot            app0 @0x10000, write offset 0x10000
+PASS  chip                 app ESP32-S3 / bootloader ESP32-S3
+PASS  flash mode           app DIO / bootloader DIO
+PASS  flash size           app 16MB / bootloader 16MB
+PASS  fits slot            5620608 of 8257536 bytes (68%)
+PASS  no overlap           write stays inside the slot
+PASS  efuse block revision app 0..199 / stock 0..199
+WARN  ESP-IDF major        bootloader v6.1-dirty / app v5.5.5: not proven by this tool
+result: PASS (0 fail, 1 warning)</pre>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Command</th><th>Result</th><th>Notes</th></tr>
+  <tr><td><code>make test</code></td><td>passed</td><td>Core, MCP, memory and TLS checks, log-secrets, 8 flashimg tests, pbcard</td></tr>
+  <tr><td><code>make lint</code>, <code>make format-check</code>, <code>make scan</code></td><td>passed</td><td>scan: 134 files clean</td></tr>
+  <tr><td><code>flashimg.py diff</code> on the backups</td><td>passed</td><td>original vs second: 7 blocks; second vs third: identical</td></tr>
+  <tr><td><code>flashimg.py check-app</code></td><td>passed</td><td>1 warning (ESP-IDF 6.1 bootloader, 5.5 app)</td></tr>
+  <tr><td><code>sha256sum -c SHA256SUMS</code> on the CI artifact of run 49720762629</td><td>passed</td><td>4 files OK</td></tr>
+  <tr><td>Any command against the device</td><td>not_run</td><td>Out of scope: gate 0 needs the owner's authorisation</td></tr>
+</table>
+
+<h2>What is left</h2>
+<ul>
+  <li>Owner: install esptool 5.3.0 on Windows; copy <code>x4-third.bin</code> to another disk; restrict <code>C:\Backup</code>; confirm D-015 to D-026.</li>
+  <li>Authorisation 0 (read-only gate), then 1 (restore test), then 2 (RC1 at 0x10000), each separately.</li>
+  <li>Whether the ESP-IDF 6.1 stock bootloader starts the ESP-IDF 5.5 app is still a hypothesis until gate 2.</li>
+  <li>Carried over: first-run measures, static analysis of firmware-only files, semantic index, OpenAI tunnel, Dependabot PRs.</li>
+</ul>
+
+<p class="nav">Mission: <code>loops/006-mission.md</code> · Report: <code>loops/006-report.json</code></p>
+</main>
+</body>
+</html>

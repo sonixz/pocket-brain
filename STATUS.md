@@ -1,6 +1,6 @@
 # Status · Pocket Brain
 
-> Verified on 2026-12-16, end of Loop 005.
+> Verified on 2026-12-16, end of Loop 006.
 
 | Area | State | Evidence |
 |---|---|---|
@@ -15,5 +15,6 @@
 | Firmware (standalone skeleton) | `x4pro` env builds: 29.8 KB RAM / 423 KB flash; kept for quick checks | `pio run -e x4pro`, CI firmware job |
 | Flash map | Stock layout, NVS format, active slot and install plan read offline from the owner's backup | [docs/x4pro-flash-map.md](docs/x4pro-flash-map.md) |
 | CI | Host job (format, lint, test, e2e, scan), firmware job, gitleaks | GitHub Actions |
-| Backup | One full 16 MB read made by the owner with the CrossPoint web debug tool. **Second read and restore test not done.** | [docs/backup-and-recovery.md](docs/backup-and-recovery.md) |
+| Backup | Three full 16 MB reads by the owner (Web Serial); the second and third are equal, the first differs only in `nvs`/`littlefs` (explained). **Off-disk copy and restore test not done.** | [docs/pre-flash-readiness.md](docs/pre-flash-readiness.md) |
+| Pre-flash readiness | RC1 passes the offline check against the stock bootloader and partition table (1 warning: ESP-IDF 6.1 bootloader, 5.5 app). Device seen on COM7; esptool not installed on Windows. **Gate 0, 1 and 2: NO-GO until the owner's items are done.** | [docs/pre-flash-readiness.md](docs/pre-flash-readiness.md), `tools/flashimg` |
 | CrossPoint | Integrated in-repo as patch series + overlay (D-015); binary GPLv3, libraries MIT (D-009); nothing installed | [docs/crosspoint-integration.md](docs/crosspoint-integration.md), [firmware/README.md](firmware/README.md) |

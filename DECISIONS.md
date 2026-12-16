@@ -76,7 +76,7 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
 - **Who decided:** the agent, under the owner's autonomy directive; owner to confirm.
 
 ## D-016 · First install: app-only image at 0x10000, vendor bootloader and partition table kept — proposed (2026-12-15)
-- **Evidence:** CrossPoint's README documents this exact X4 Pro install. The owner's otadata selects app0 at 0x10000. The image (5.4 MB) fits both the stock slot (7.875 MB) and CrossPoint's slot (6.25 MB). The stock NVS is format v2, which ESP-IDF 5.5 opens. Details: [docs/x4pro-flash-map.md](docs/x4pro-flash-map.md).
+- **Evidence:** CrossPoint's README documents this exact X4 Pro install. The owner's otadata selects app0 at 0x10000. The image (5.6 MB, 5 620 608 B for RC1) fits both the stock slot (7.875 MB) and CrossPoint's slot (6.25 MB). The stock NVS is format v2, which ESP-IDF 5.5 opens. Details: [docs/x4pro-flash-map.md](docs/x4pro-flash-map.md).
 - **Decision:** never write the bootloader, the partition table or otadata. The rollback is a full write of the owner's 16 MB backup.
 - **Not done:** any write. The procedure and the pre-flash checklist come in Loop 005; the write itself needs the owner's separate authorisation.
 
@@ -128,3 +128,13 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - The RC1 app-only write comes only after that works, with a second, separate authorisation.
   - The rollback is the same write as the restore test.
 - **Why:** the restore path cannot be proven without a write. Writing identical bytes is the least risky write, and it proves the backup, the tool and the connection.
+
+## D-026 · Restore from `x4-third.bin`; a read-only gate 0 comes before any write — proposed (2026-12-16)
+- **Context:** the owner made three full reads. The second and the third are equal byte for byte. The first differs in 7 blocks, all in `nvs` and `littlefs`, because the stock reader ran in between ([docs/pre-flash-readiness.md](docs/pre-flash-readiness.md) §1). esptool has never reached this device from Windows; the backups were made with Web Serial.
+- **Decision:**
+  - The restore test and the rollback write `x4-third.bin`, confirmed by two reads and the device's latest known state. `x4-original.bin` is kept as history.
+  - Before the restore test, gate 0: `flash-id` and `verify-flash` of `x4-third.bin`, from Windows with esptool 5.3.0, under its own authorisation. No write.
+  - If `verify-flash` fails, the owner reads a fresh backup, and gate 0 is repeated; nothing is written over a mismatch.
+- **Why:** gate 0 proves the tool, the port and the backup without writing a byte. Restoring the latest state avoids bringing back older Wi-Fi and reading data.
+- **Alternatives:** restore `x4-original.bin` (older state, single read); skip gate 0 (the first contact of esptool with the device would be a write).
+- **Who decided:** the agent, in Loop 006; owner to confirm.

@@ -39,6 +39,7 @@ make test          # builds with sanitizers, runs the core, MCP and memory unit 
 make e2e           # starts pbsim and drives it over pinned HTTPS like a coding agent
 make tidy          # static analysis (clang-tidy 19)
 make bench         # index time and heap for 1 000 synthetic notes
+python3 -I tools/flashimg/flashimg.py check-app <backup.bin> <firmware.bin>   # offline, read-only
 make lint          # strict compile, all warnings are errors
 make format-check  # clang-format check (make format to fix)
 make scan          # public-safety scan: secrets and hardware identifiers
@@ -90,7 +91,7 @@ pio run -e x4pro         # the small standalone skeleton
 
 The build is reproducible: the same sources give the same `firmware.bin` bytes on any machine.
 
-Do **not** run `pio run -t upload`, `esptool` or a serial monitor against your reader. The firmware has never run on a device, and a restore path must be tested first. See [docs/flash-procedure.md](docs/flash-procedure.md) and [docs/backup-and-recovery.md](docs/backup-and-recovery.md).
+Do **not** run `pio run -t upload`, `esptool` or a serial monitor against your reader. The firmware has never run on a device, and a restore path must be tested first. See [docs/pre-flash-readiness.md](docs/pre-flash-readiness.md) (GO/NO-GO), [docs/flash-procedure.md](docs/flash-procedure.md) and [docs/backup-and-recovery.md](docs/backup-and-recovery.md).
 
 ## Gateway
 

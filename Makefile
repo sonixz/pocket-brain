@@ -83,6 +83,7 @@ test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tl
 	./$(BUILD)/test_memory
 	./$(BUILD)/test_tls
 	bash tools/check-log-secrets.sh
+	python3 -I test/tools/test_flashimg.py
 	./$(BUILD)/pbcard check test/fixtures/card-good
 	! ./$(BUILD)/pbcard check test/fixtures/card-bad > /dev/null
 
