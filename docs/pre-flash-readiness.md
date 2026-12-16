@@ -138,14 +138,14 @@ All of them are still **proposed**: only the owner confirms decisions.
 | 1 | ESP32-S3, 16 MB flash, 8 MB PSRAM; Secure Boot and flash encryption off | **Done** (Loop 001) | — |
 | 2 | Two full reads with the same SHA-256 | **Done**: `x4-second` = `x4-third` | Owner |
 | 3 | Differences with the first read explained | **Done** (§1): only `nvs` and `littlefs` | Agent |
-| 4 | A copy of `x4-third.bin` on another disk or a USB key | **Open**: the three files are on the same disk | Owner |
+| 4 | A copy of the restore image on another disk or a USB key | **Done** (owner, 2026-12-16): the four backups are copied elsewhere | Owner |
 | 5 | `C:\Backup` closed to other local accounts | **Open** (recommended, not blocking) | Owner |
 | 6 | esptool 5.3.0 available | **Done in WSL** (PlatformIO, reaches the attached device); not installed on Windows | — |
 | 7 | Device port known | **Done**: in Loop 007 the device is attached to WSL as `/dev/ttyACM0` (303A:1001); on Windows it was COM7 | — |
 | 8 | RC1 present, hashes OK, CI green, offline compatibility PASS | **Done** (§3) | Agent |
 | 9 | Flash and rollback procedure, with gate 0 | **Done** ([flash-procedure.md](flash-procedure.md)) | Agent |
-| 10 | Decisions D-015 to D-026 confirmed | **Open** | Owner |
-| 11 | Gate 0, the read-only check: `flash-id` and `verify-flash` of `x4-third.bin` | **Open**: authorised in Loop 007 but stopped, because esptool reads eFuse registers (§8) | Owner + agent |
+| 10 | Decisions D-015 to D-026 confirmed | **Open** (D-027 accepted) | Owner |
+| 11 | Gate 0, the read-only check: `flash-id`, then `verify-flash` of the restore image | **Done** (§9): `flash-id` passed; `x4-fourth.bin` matches the device in all six system regions (D-027) | Owner + agent |
 | 12 | Device charged above 50 %, on USB, no other program on COM7 | At the time of the step | Owner |
 
 **GO for gate 0** once items 6 and 12 are done, and the owner authorises it.
@@ -310,3 +310,27 @@ One `verify-flash` (digest only, `--after no-reset-stub`), against six region fi
 2. an off-disk copy;
 3. decisions D-015 to D-026 confirmed;
 4. a separate authorisation.
+
+### Update: fresh backup `x4-fourth.bin` checked (2026-12-16, 11:23, owner's go)
+
+The owner read a fresh full backup, `x4-fourth.bin` (16 MiB), with the CrossPoint web tool, then re-attached the device to WSL.
+
+**Offline** (`flashimg inspect` and `flashimg diff` against `x4-third.bin`):
+- the partition table is valid and the device boots app0;
+- the six system regions are identical;
+- the files differ in 5 blocks only: 1 in `nvs`, where the item `fw/off_min` was rewritten (names only, values not read), and 4 in `littlefs`.
+
+**On the device** (digest only, `--after no-reset-stub`):
+
+| Check | Result |
+|---|---|
+| `verify-flash 0x0 x4-fourth.bin` (16 MiB) | Digest mismatch |
+| Six system regions (same region files; checked identical to `x4-fourth.bin`) | All six matched |
+
+**Why the full image differs (hypothesis, strong).**
+- The owner changed the sleep setting on the reader around the time of the backup: « je suis allé mettre la veille à 999 au lieu de 20 ».
+- That setting lives in `nvs` (most likely `fw/off_min`). The reader also rewrites `littlefs` while it runs.
+- Settings are data, not firmware: no app or bootloader byte changed.
+- A full-image match is only possible if the reader does not run between the backup and the check. This will rarely hold.
+
+**Gate 0 verdict: passed** under D-027. `x4-fourth.bin` is the restore image: its system regions match the device. The owner says the four backups are now also copied off this disk. If `x4-fourth.bin` is restored, the reader's settings and data come back as they were at backup time.

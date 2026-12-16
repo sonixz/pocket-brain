@@ -137,4 +137,18 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - If `verify-flash` fails, the owner reads a fresh backup, and gate 0 is repeated; nothing is written over a mismatch.
 - **Why:** gate 0 proves the tool, the port and the backup without writing a byte. Restoring the latest state avoids bringing back older Wi-Fi and reading data.
 - **Alternatives:** restore `x4-original.bin` (older state, single read); skip gate 0 (the first contact of esptool with the device would be a write).
-- **Who decided:** the agent, in Loop 006; owner to confirm.
+- **Who decided:** the agent, in Loop 006; owner to confirm. The restore image is now `x4-fourth.bin` (D-027).
+
+## D-027 · Restore from `x4-fourth.bin`; gate 0 checks the system regions — accepted (2026-12-16)
+- **Context:**
+  - The device's full flash never matches a backup once the stock reader has run: it rewrites `nvs` (settings such as the sleep delay) and `littlefs` ([docs/pre-flash-readiness.md](docs/pre-flash-readiness.md) §9).
+  - The fresh backup `x4-fourth.bin` matches the device in all six system regions: bootloader, partition table, otadata, app0, app1 and coredump.
+- **Decision:**
+  - The restore test and the rollback write `x4-fourth.bin`. It replaces `x4-third.bin` in D-026.
+  - Gate 0 passes when the per-region `verify-flash` (digest only) matches the six system regions. Differences in `nvs` and `littlefs` are user data: a restore brings back the settings and data of the backup time.
+  - The tool is esptool 5.3.0 in WSL, with the device attached by usbipd, as used in gate 0.
+- **Why:** a full-image match would require the reader never to run between the backup and the check. The system regions are what a failed RC1 would need restored.
+- **Alternatives:**
+  - Read a backup and verify it without the reader ever running (impractical).
+  - Keep `x4-third.bin`: its system regions are the same, but its data is older.
+- **Who decided:** proposed by the agent in Loop 007a. Accepted by the owner in chat: « Oui, c'est bon. »

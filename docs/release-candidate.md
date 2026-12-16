@@ -65,7 +65,7 @@ e9358775e0e7888d6a1ce5f60a3c4e7262a4a8210a6c1262d4ec7bb55e2421c5  build-info.jso
 | 2 | First full 16 MB backup | **Done** (owner, CrossPoint web tool) | Owner |
 | 3 | Backup layout read offline: partitions, bootloader, NVS, littlefs | **Done** ([x4pro-flash-map.md](x4pro-flash-map.md)) | Agent |
 | 4 | Second full read with the same SHA-256 as the first | **Done** (Loop 006): `x4-second` = `x4-third`; the first read's differences explained | Owner |
-| 5 | A copy of `x4-third.bin` on another disk | **Missing**: all copies are on one disk | Owner |
+| 5 | A copy of the restore image on another disk | **Done** (owner, 2026-12-16): `x4-fourth.bin`, D-027 | Owner |
 | 6 | Restore test: the backup written back, verified, device works as before | **Missing**, needs authorisation 1 | Owner + agent |
 | 7 | RC1 built, reproducible, hashes recorded, source bundle | **Done** (this loop) | Agent |
 | 8 | Flash and rollback procedure written with exact commands | **Done** ([flash-procedure.md](flash-procedure.md)), never executed | Agent |

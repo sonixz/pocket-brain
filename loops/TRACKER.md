@@ -11,7 +11,7 @@ The owner's directive of 2026-12-15: run the software loops one after another, w
 | 005 | Release candidate: artifacts, hashes, source bundle, flash and rollback procedure, pre-flash checklist | Done; **hard stop reached** | [005-report.json](005-report.json) |
 | 006 | Pre-flash readiness: backups explained, inventory, offline RC1 check, GO/NO-GO | Done; **hard stop kept** | [006-report.json](006-report.json) |
 | 007 | Hardware preflight, read-only | Done; stopped before the first device command (eFuse reads excluded by the mandate); NO-GO | [007-report.json](007-report.json) |
-| 007a | Preflight resume: eFuse reads allowed, esptool code reviewed | Done; flash-id passed; full digest mismatch, confined by a per-region check to nvs and littlefs; system intact; gate 1 NO-GO until a fresh backup | [007a-report.json](007a-report.json) |
+| 007a | Preflight resume: eFuse reads allowed, esptool code reviewed | Done; flash-id passed; full digest mismatch, confined by a per-region check to nvs and littlefs; system intact; fresh backup `x4-fourth.bin` verified (system regions), gate 0 passed (D-027) | [007a-report.json](007a-report.json) |
 | — | First upload | **Hard stop**: gate 0 (read-only), gate 1 (restore), gate 2 (RC1), each with its own authorisation | — |
 
 ## Done in Loop 003
@@ -45,10 +45,10 @@ The owner's directive of 2026-12-15: run the software loops one after another, w
 ## Blocking the first upload (not software)
 
 1. ~~Second backup read with a matching SHA-256~~: done (`x4-second` = `x4-third`).
-2. A copy of `x4-third.bin` on another disk (owner); `C:\Backup` closed to other local accounts (recommended).
+2. ~~A copy of the restore image on another disk~~: done (owner); `C:\Backup` closed to other local accounts (recommended).
 3. esptool 5.3.0 on Windows (owner). The port is known: COM7.
-4. Owner confirmation of D-015 to D-026.
-5. Authorisation 0: read-only `flash-id` and `verify-flash` of `x4-third.bin`. Given in Loop 007 for read-only operations, but stopped: the owner must say whether esptool's read-only eFuse register reads are allowed.
+4. Owner confirmation of D-015 to D-026 (D-027 accepted).
+5. ~~Authorisation 0, read-only gate 0~~: done in Loop 007a; `x4-fourth.bin` matches the device's six system regions (D-027).
 6. Authorisation 1: restore test, then the device checked by the owner.
 7. Authorisation 2: RC1 written at 0x10000.
 
