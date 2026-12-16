@@ -102,9 +102,9 @@
       "notes": "make sim, pair, approve, token fetched once (47 chars), search 'e-ink reader' returns Projects/reader.md with excerpt"
     },
     {
-      "command": "CI run on the pushed commit (host, firmware, crosspoint, gitleaks)",
-      "result": "not_run",
-      "notes": "to be read after push"
+      "command": "CI run 49695831123 on a469026 (host, firmware, crosspoint, gitleaks)",
+      "result": "passed",
+      "notes": "all 4 jobs success; CI firmware.bin 5 423 008 B (local 5 422 880 B): the build is not yet byte-reproducible across machines"
     },
     {
       "command": "Pocket Brain screen on the X4 Pro (two presses from File Transfer, readable text)",
@@ -119,6 +119,7 @@
   "remainingWork": [
     "Loop 004: HTTPS on the device and in pbsim with a self-signed P-256 certificate pinned in the pairing QR; pairing screen; tokens in NVS (hash only); failed-auth rate limit; CrossPoint unauthenticated routes guarded",
     "Loop 005: release candidate artifacts, SHA-256 manifest, GPLv3 source bundle, flash and rollback procedure, known limits, pre-flash checklist",
+    "Loop 005: make the firmware build reproducible (CI and local differ by 128 bytes), or publish the CI-built artifact as the reference",
     "Measure index size and time for 1 000 synthetic notes on the host",
     "Owner: second backup read and restore test; confirm D-002, D-009, D-011 to D-018; Dependabot PRs #1 and #2"
   ],

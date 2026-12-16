@@ -74,13 +74,14 @@ E2E PASS</pre>
 <li><code>make lint</code>, <code>make format-check</code>, <code>make scan</code> (100 files clean) — passed</li>
 <li><code>firmware/build.sh</code>: pinned commit verified, patches applied, build SUCCESS, size gate passed — passed (local)</li>
 <li><code>pio run -e x4pro</code> (standalone skeleton) — passed</li>
+<li>CI run 49695831123: host, firmware, crosspoint and gitleaks jobs all green — passed</li>
 <li>Pocket Brain screen on the real X4 Pro — <strong>not run</strong> (no device action is allowed)</li>
 </ul>
 
 <h2>What is left</h2>
 <ul>
 <li>Loop 004: HTTPS on the device with the certificate pinned in the pairing QR; pairing screen; tokens in NVS; rate limit; CrossPoint's open web routes.</li>
-<li>Loop 005: release candidate, flash and rollback procedure, pre-flash checklist.</li>
+<li>Loop 005: release candidate, flash and rollback procedure, pre-flash checklist; reproducible build (CI image is 5 423 008 B, local 5 422 880 B).</li>
 <li>Owner: second backup read, tested restore, confirmation of D-002, D-009 and D-011 to D-018.</li>
 </ul>
 <p class="nav">Mission: <code>loops/003-mission.md</code> · Report: <code>loops/003-report.json</code> · Tracker: <code>loops/TRACKER.md</code></p>

@@ -6,7 +6,7 @@ The owner's directive of 2026-12-15: run the software loops one after another, w
 |---|---|---|---|
 | 001 | Foundation and audit | Done | [001-report.json](001-report.json) |
 | 002 | X4 Pro retarget, MCP slice on the host | Done | [002-report.json](002-report.json) |
-| 003 | CrossPoint integration, flash map, memory engine | Done (software); device checks `not_run` | [003-report.json](003-report.json) |
+| 003 | CrossPoint integration, flash map, memory engine | Done (software, CI green on a469026); device checks `not_run` | [003-report.json](003-report.json) |
 | 004 | Security: HTTPS with pinned certificate, pairing screen, tokens in NVS, rate limit, CrossPoint routes | Next | — |
 | 005 | Release candidate: artifacts, hashes, source bundle, flash and rollback procedure, pre-flash checklist | Planned | — |
 | — | First upload | **Hard stop**: owner's separate authorisation, second backup read, tested restore | — |
@@ -28,3 +28,4 @@ The owner's directive of 2026-12-15: run the software loops one after another, w
 - Owner confirmation of D-002, D-009, D-011 to D-018.
 - Dependabot PRs #1 and #2.
 - Tunnel test credentials (later loops).
+- Reproducible firmware build: CI and local images differ by 128 bytes (Loop 005).
