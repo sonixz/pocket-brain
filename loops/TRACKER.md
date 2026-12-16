@@ -52,6 +52,7 @@ The owner's directive of 2026-12-15: run the software loops one after another, w
 6. ~~Authorisation 1, restore test~~: done 2026-12-16; full image verified, stock reader restarted (owner).
 7. ~~Authorisation 2, RC1 written at 0x10000~~: done 2026-12-16; verified; CrossPoint boots (owner).
 8. ~~RC2 written at 0x10000 (« go RC2 »)~~: done 2026-12-16; 4 of 4 digests matched; touch pairing works, both agents kept (owner). See §12.
+9. ~~RC2.1 written at 0x10000 (« go RC2.1 »)~~: done 2026-12-16; TLS works again (RC2 had run out of internal RAM); MCP 0.3.1 and searches checked. See §13.
 
 Details: [docs/pre-flash-readiness.md](../docs/pre-flash-readiness.md) §6.
 
