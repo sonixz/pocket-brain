@@ -254,3 +254,33 @@ The X4 Pro was unplugged or went to sleep, and its USB-Serial/JTAG link disappea
 - `C:\Backup` readable by other local accounts.
 
 **Verdict, unchanged:** preflight NO-GO. The only remaining blocker for gate 0 is a connected and attached device; the authorisation and the command review are done.
+
+### Update: device reconnected by the owner, gate 0 run (2026-12-16, 10:12)
+
+The owner plugged the X4 Pro back in. It came back attached to WSL as `/dev/ttyACM0`, with the port free. Both commands of §8 ran as written, MAC redacted:
+
+| Command | Result | Redacted evidence |
+|---|---|---|
+| `flash-id` | **Passed** | ESP32-S3 (QFN56) rev v0.2; Wi-Fi, BT 5 LE, dual core, embedded PSRAM 8 MB; crystal 40 MHz; USB-Serial/JTAG. Flash manufacturer 0x0b, device 0x4018, **16 MB**, quad, 3.3 V. Left in the stub. |
+| `verify-flash 0x0 x4-third.bin` (16 MiB, digest only) | **Failed: digest mismatch** | `Verification failed (digest mismatch).` No raw data was read: `--diff` was not used. Then `Hard resetting via RTS pin`. |
+
+**What the mismatch means.** The flash on the device today is not byte-for-byte `x4-third.bin`. One 16 MB digest cannot say where it differs.
+- **Hypothesis:** the stock reader ran since 08:45 and rewrote `nvs` and `littlefs`, as it did between the first and second backups.
+- **Not established:** that the bootloader, partition table and apps are still intact.
+
+Per D-026, nothing is ever written over a mismatch.
+
+**After the hard reset, the device disappeared from USB again**, on both Windows and WSL.
+- **Hypothesis:** the stock firmware does not keep the USB-Serial/JTAG link up once it runs or sleeps. The port only exists for a while after plugging in or waking.
+- So the per-region check below did not run. It is the same `verify-flash` command, digest only, on the non-secret regions: bootloader, partition table, otadata, app0, app1 and coredump.
+
+**Next gate 0 run (proposed, same authorisation scope):**
+1. The owner plugs in or wakes the X4 Pro until `/dev/ttyACM0` appears.
+2. Run one `verify-flash` with the six region files cut from `x4-third.bin` at their offsets, with `--after no-reset-stub` so the link stays up.
+3. Then the owner power-cycles the device.
+
+If all six regions match, the mismatch is confined to `nvs` and `littlefs`. In that case, D-026 asks for a fresh full backup, read by the owner, before any restore test.
+
+**Preflight verdict: NO-GO.**
+- **Established:** connection, chip, 16 MB flash and esptool access work.
+- **Not established:** the device's current content matches the stable backup.

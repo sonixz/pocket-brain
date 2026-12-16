@@ -21,7 +21,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px
 <main>
 <p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
 <h1>Loop 007a — Preflight resume (read-only)</h1>
-<p class="lead">2026-12-16 · The owner allowed the read-only eFuse reads, and the esptool code review shows the two commands are safe. The device had disconnected, so nothing ran on it.</p>
+<p class="lead">2026-12-16 · The owner allowed the read-only eFuse reads, and the esptool code review shows the two commands are safe. The owner reconnected the device: flash-id passed, and verify-flash against the stable backup found a digest mismatch.</p>
 
 <h2>Why</h2>
 <blockquote>« J'autorise uniquement la lecture des registres eFuse nécessaire aux commandes flash-id et verify-flash dans WSL. Aucune programmation eFuse, aucun flash, aucun effacement ni changement privilégié. Vérifier les commandes avant exécution. »</blockquote>
@@ -44,12 +44,29 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px
   <li><strong>Prerequisite not met:</strong> <code>/dev/ttyACM0</code> had disappeared, usbipd listed no 303a:1001 device, and Windows had none either. The X4 Pro was unplugged or asleep. Reconnecting it is a manual and USB/IP action, so the loop stopped.</li>
 </ul>
 
+<h2>Real use: gate 0 on the device (MAC redacted)</h2>
+<pre>Connected to ESP32-S3 on /dev/ttyACM0:
+Chip type:          ESP32-S3 (QFN56) (revision v0.2)
+Features:           Wi-Fi, BT 5 (LE), Dual Core + LP Core, 240MHz, Embedded PSRAM 8MB (AP_3v3)
+USB mode:           USB-Serial/JTAG
+MAC: &lt;redacted&gt;
+Manufacturer: 0b
+Device: 4018
+Detected flash size: 16MB
+Flash type set in eFuse: quad (4 data lines)
+Flash voltage set by eFuse: 3.3V
+---
+Verifying 0x1000000 (16777216) bytes at 0x00000000 in flash against '&lt;backup&gt;/x4-third.bin'...
+Verification failed (digest mismatch).
+Hard resetting via RTS pin...</pre>
+<p>After the hard reset, the device left USB again. Hypothesis: the stock firmware drops the USB-Serial/JTAG link when it runs or sleeps. The per-region check could not run.</p>
+
 <h2>Checks</h2>
 <table>
   <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
   <tr><td>esptool code review (implicit operations)</td><td>passed</td><td>no flash, flash-status or eFuse write</td></tr>
   <tr><td>Device present and attached</td><td>failed</td><td>absent from WSL, usbipd and Windows</td></tr>
-  <tr><td><code>flash-id</code>, <code>verify-flash</code> on the device</td><td>not_run</td><td>device absent</td></tr>
+  <tr><td><code>flash-id</code></td><td>passed</td><td>after the owner reconnected the device</td></tr><tr><td><code>verify-flash 0x0 x4-third.bin</code></td><td>failed</td><td>digest mismatch (digest only)</td></tr><tr><td>Per-region digest check</td><td>not_run</td><td>device left USB after the reset</td></tr>
   <tr><td>Independent backup copy; folder permissions</td><td>failed</td><td>still missing; permissions still open; not changed</td></tr>
 </table>
 

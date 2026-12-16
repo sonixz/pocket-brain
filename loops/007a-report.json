@@ -2,12 +2,13 @@
   "schemaVersion": "loop0.report/1",
   "projectId": "pocket-brain",
   "loopId": "loop-007a",
-  "summary": "Loop 007a resumes the read-only preflight after the owner allowed « uniquement la lecture des registres eFuse nécessaire aux commandes flash-id et verify-flash dans WSL ». The four launch parameters are still requested and applied (brain and document verified, 28 proposals applied). The installed esptool 5.3.0 was reviewed for every operation of the two commands, implicit ones included: reset into download mode, read-only eFuse register reads, volatile RTC watchdog register writes, stub load into RAM, SPI parameters kept in ROM RAM, RDID, and an MD5 digest for verify-flash without --diff. None of these writes the flash, the flash status register or an eFuse. One refinement: --after no-reset would send a zero-length FLASH_BEGIN to leave the stub. It erases nothing, but the first command now uses --after no-reset-stub, which sends nothing. Prerequisite not met: the X4 Pro had disconnected. /dev/ttyACM0 was gone, usbipd listed no 303a:1001 device (only its persisted share), and Windows had no present VID 303A device. Reconnecting and re-attaching are manual and USB/IP actions outside this loop, so no device command ran. The independent backup copy is still missing and C:\\Backup is still readable by other local accounts; neither was changed. Preflight verdict: NO-GO, now blocked only by the device connection. First flash: not recommended yet (gate 0, an off-disk copy, decisions D-015 to D-026 and separate authorisations still needed).",
+  "summary": "Loop 007a resumes the read-only preflight after the owner allowed « uniquement la lecture des registres eFuse nécessaire aux commandes flash-id et verify-flash dans WSL ». The four launch parameters are still requested and applied (brain and document verified, 28 proposals applied). The installed esptool 5.3.0 was reviewed for every operation of the two commands, implicit ones included: reset into download mode, read-only eFuse register reads, volatile RTC watchdog register writes, stub load into RAM, SPI parameters kept in ROM RAM, RDID, and an MD5 digest for verify-flash without --diff. None of these writes the flash, the flash status register or an eFuse. One refinement: --after no-reset would send a zero-length FLASH_BEGIN to leave the stub. It erases nothing, but the first command now uses --after no-reset-stub, which sends nothing. Prerequisite not met: the X4 Pro had disconnected. /dev/ttyACM0 was gone, usbipd listed no 303a:1001 device (only its persisted share), and Windows had no present VID 303A device. Reconnecting and re-attaching are manual and USB/IP actions outside this loop, so no device command ran. The independent backup copy is still missing and C:\\Backup is still readable by other local accounts; neither was changed. Update at 10:12: the owner reconnected the device and it came back attached as /dev/ttyACM0 with the port free, so both reviewed commands ran. flash-id passed: ESP32-S3 rev v0.2, PSRAM 8 MB, flash 16 MB quad 3.3 V (manufacturer 0x0b, device 0x4018); the MAC was redacted. verify-flash of x4-third.bin at 0x0 (16 MiB, digest only, no --diff) failed with a digest mismatch. Hypothesis: the stock reader rewrote nvs and littlefs since the backup. Not established that the system regions are intact. After the final hard reset the device left USB again, so a per-region digest check of the non-secret regions could not run. Preflight remains NO-GO, and per D-026 nothing is written over a mismatch. First flash: not recommended (needs the per-region check, probably a fresh backup, an off-disk copy, decisions D-015 to D-026 and separate authorisations).",
   "delivered": [
     "Code review of esptool 5.3.0 flash-id and verify-flash, implicit operations included (docs/pre-flash-readiness.md §9)",
     "First gate 0 command changed to --after no-reset-stub to avoid a zero-length FLASH_BEGIN",
     "Passive port and prerequisite checks with the stop explained",
-    "Mission, report, devlog loop-007a, STATUS, TRACKER"
+    "Mission, report, devlog loop-007a, STATUS, TRACKER",
+    "Gate 0 run after the owner reconnected the device: flash-id passed, verify-flash digest mismatch, evidence redacted"
   ],
   "changedFiles": [
     "STATUS.md",
@@ -29,24 +30,9 @@
       "notes": "4 of 4 applied; brain and document verified; remote and loop0 unverified from Agent Manager's side, loop0 answered here"
     },
     {
-      "command": "esptool 5.3.0 code review of flash-id and verify-flash, implicit operations",
-      "result": "passed",
-      "notes": "no erase or program command to the flash, no write_status, no eFuse write; volatile RTC register writes and RAM-only stub and SPI parameters"
-    },
-    {
       "command": "Device present and attached to WSL (passive: /dev, usbipd list, Windows PnP)",
       "result": "failed",
-      "notes": "absent everywhere; only the persisted usbipd share remains"
-    },
-    {
-      "command": "esptool flash-id on the X4 Pro",
-      "result": "not_run",
-      "notes": "device absent"
-    },
-    {
-      "command": "esptool verify-flash 0x0 x4-third.bin on the X4 Pro",
-      "result": "not_run",
-      "notes": "device absent"
+      "notes": "absent everywhere; only the persisted usbipd share remains; at the start of the loop, before the owner reconnected it"
     },
     {
       "command": "Independent copy of the backup",
@@ -62,22 +48,44 @@
       "command": "make test, make scan",
       "result": "passed",
       "notes": "run before commit"
+    },
+    {
+      "command": "Device present and attached to WSL after the owner reconnected it (passive)",
+      "result": "passed",
+      "notes": "10:11:33 /dev/ttyACM0, usbipd Attached, port free"
+    },
+    {
+      "command": "esptool --chip esp32s3 --port /dev/ttyACM0 --before default-reset --after no-reset-stub flash-id",
+      "result": "passed",
+      "notes": "ESP32-S3 (QFN56) v0.2, PSRAM 8 MB, flash 0x0b/0x4018 16 MB quad 3.3 V; MAC redacted"
+    },
+    {
+      "command": "esptool ... --after hard-reset verify-flash --flash-mode keep --flash-freq keep --flash-size keep 0x0 x4-third.bin",
+      "result": "failed",
+      "notes": "Verification failed (digest mismatch); digest only, no raw data read"
+    },
+    {
+      "command": "Per-region verify-flash of the non-secret regions (bootloader, partition table, otadata, app0, app1, coredump)",
+      "result": "not_run",
+      "notes": "device left USB after the hard reset; reconnecting is an owner action"
     }
   ],
   "blockers": [
-    "Owner: plug in and wake the X4 Pro, attach it to WSL (usbipd attach), then ask to resume gate 0",
-    "Owner: off-disk copy of x4-third.bin; confirm D-015 to D-026; restricting C:\\Backup recommended; gates 1 and 2 need separate authorisations"
+    "Device content does not match x4-third.bin (digest mismatch); where it differs is not established",
+    "Owner: reconnect or wake the X4 Pro until /dev/ttyACM0 appears, then ask for the per-region digest check",
+    "Owner: off-disk copy of the backup, probably a fresh full backup first (D-026); confirm D-015 to D-026; restricting C:\\Backup recommended; gates 1 and 2 need separate authorisations"
   ],
   "remainingWork": [
-    "Gate 0 (flash-id, verify-flash) once the device is connected",
+    "Per-region verify-flash of the non-secret regions, with --after no-reset-stub",
     "Whether the ESP-IDF 6.1 stock bootloader starts the ESP-IDF 5.5 app",
     "BACKLOG.md out of date",
     "Dependabot PRs #1 and #2"
   ],
   "recommendedNextSteps": [
-    "Owner reconnects the device, keeps it awake and attached, and asks to resume gate 0 (Loop 007b)"
+    "Owner reconnects the device and authorises the per-region digest check (same verify-flash command, same scope)",
+    "If only nvs and littlefs differ: owner reads a fresh full backup before any restore test (D-026)"
   ],
-  "reportedAt": "2026-12-16T10:12:00-05:00",
+  "reportedAt": "2026-12-16T10:20:00-05:00",
   "submittedBy": "Claude Code (Opus 5.5), session Pocket Brain — Loop 001 — AUTO",
   "cost": {
     "durationSeconds": null,
