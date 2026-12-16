@@ -402,3 +402,25 @@ The owner accepted D-016, woke and attached the device, and said « Go étape 2 
 
 **Minor defect:** the capture file name drops accented letters instead of folding them: « Décisions » becomes `d-cisions-…`. Fix in RC2 (fold é to e).
 
+
+## 12. RC2 installed: touch pairing on the X4 Pro (2026-12-16, afternoon, authorisation « go RC2 »)
+
+RC2 (PR #3) fixes the X4 Pro defect found on the first run. The CI built it: 4 of 4 jobs green. The owner attached the device and answered « Oui, go RC2 ». The commands were those of gate 2 ([flash-procedure.md](flash-procedure.md) §5).
+
+| Command | Result |
+|---|---|
+| Hashes of the RC2 folder (`sha256sum -c SHA256SUMS`) and offline `check-app` against `x4-fourth.bin` | 4 of 4 OK; PASS, 1 known warning (ESP-IDF 6.1 bootloader, 5.5 app) |
+| `flash-id` (`--after no-reset-stub`) | Passed: ESP32-S3 v0.2, 16 MB flash, 8 MB PSRAM |
+| `write-flash` of `firmware.bin` (5 624 992 B, SHA-256 `a74b96ea…`) at 0x10000 | Written in 40.0 s; `Hash of data verified.` |
+| `verify-flash` of the bootloader, partition table, otadata and `firmware.bin`, then hard reset | 4 of 4 `digest matched` |
+
+**Established (owner's report):**
+- CrossPoint boots on RC2, and the Pocket Brain screen shows the touch hint at the bottom.
+- A tap opens a menu with « Pair an agent » and « Agents ».
+- **Both agents paired under RC1 are still listed**, with their scopes (read, and read and write). So the NVS tokens survived the app update, as D-016 expected.
+- From the agent list, a tap gives Cancel or Revoke.
+- No power double-click is needed any more.
+
+**Open:**
+- The owner finds the layout « pas parfaite » (details to collect).
+- The first MCP call from the computer after the reboot was refused: the connection failed on the previous IP. The address may have changed, or the server may not have been running yet. To be checked against the address on the screen.
