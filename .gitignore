@@ -43,6 +43,9 @@ secrets.*
 credentials*
 *token*
 !**/*token*.md
+# Source code of the token store (no token values inside), allowed by exact path.
+!lib/pb_mcp/src/tokens.cpp
+!lib/pb_mcp/include/pb/mcp/tokens.hpp
 wifi*.json
 wifi*.h
 config.local.*
@@ -82,6 +85,9 @@ monitor-*.txt
 inventory-*.txt
 inventory-*.json
 private-notes/
+
+# --- Simulator runtime state (tokens state, captured notes) ---
+pbsim-*
 
 # --- Hardware identifiers (MAC, serials, instance ids) ---
 device-ids*
