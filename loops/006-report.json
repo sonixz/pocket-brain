@@ -72,8 +72,8 @@
     },
     {
       "command": "CI on the Loop 006 commit",
-      "result": "not_run",
-      "notes": "read after push"
+      "result": "passed",
+      "notes": "run 49814208188 on 6e0ff73: four jobs green (host, CrossPoint firmware, skeleton firmware, gitleaks)"
     },
     {
       "command": "Gate 0 (read-only esptool), restore test, RC1 install on the X4 Pro",
