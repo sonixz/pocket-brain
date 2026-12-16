@@ -59,14 +59,14 @@ Flash voltage set by eFuse: 3.3V
 Verifying 0x1000000 (16777216) bytes at 0x00000000 in flash against '&lt;backup&gt;/x4-third.bin'...
 Verification failed (digest mismatch).
 Hard resetting via RTS pin...</pre>
-<p>After the hard reset, the device left USB again. Hypothesis: the stock firmware drops the USB-Serial/JTAG link when it runs or sleeps. The per-region check could not run.</p>
+<p>After the hard reset, the device left USB again. Hypothesis: the stock firmware drops the USB-Serial/JTAG link when it runs or sleeps. The owner reconnected it and said go. A per-region <code>verify-flash</code> then matched the bootloader, partition table, otadata, app0, app1 and coredump. Only the data of the stock reader (nvs, littlefs) changed, and the system is intact.</p>
 
 <h2>Checks</h2>
 <table>
   <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
   <tr><td>esptool code review (implicit operations)</td><td>passed</td><td>no flash, flash-status or eFuse write</td></tr>
   <tr><td>Device present and attached</td><td>failed</td><td>absent from WSL, usbipd and Windows</td></tr>
-  <tr><td><code>flash-id</code></td><td>passed</td><td>after the owner reconnected the device</td></tr><tr><td><code>verify-flash 0x0 x4-third.bin</code></td><td>failed</td><td>digest mismatch (digest only)</td></tr><tr><td>Per-region digest check</td><td>not_run</td><td>device left USB after the reset</td></tr>
+  <tr><td><code>flash-id</code></td><td>passed</td><td>after the owner reconnected the device</td></tr><tr><td><code>verify-flash 0x0 x4-third.bin</code></td><td>failed</td><td>digest mismatch (digest only)</td></tr><tr><td>Per-region digest check (6 system regions)</td><td>passed</td><td>all digests matched; mismatch confined to nvs and littlefs</td></tr>
   <tr><td>Independent backup copy; folder permissions</td><td>failed</td><td>still missing; permissions still open; not changed</td></tr>
 </table>
 

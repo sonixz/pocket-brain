@@ -284,3 +284,29 @@ If all six regions match, the mismatch is confined to `nvs` and `littlefs`. In t
 **Preflight verdict: NO-GO.**
 - **Established:** connection, chip, 16 MB flash and esptool access work.
 - **Not established:** the device's current content matches the stable backup.
+
+### Update: per-region digest check (2026-12-16, 10:16, owner's go)
+
+One `verify-flash` (digest only, `--after no-reset-stub`), against six region files cut from `x4-third.bin`:
+
+| Region | Offset | Size | Result |
+|---|---|---|---|
+| Bootloader | 0x0 | 0x8000 | Digest matched |
+| Partition table | 0x8000 | 0x1000 | Digest matched |
+| otadata | 0xE000 | 0x2000 | Digest matched |
+| app0 (stock reader) | 0x10000 | 0x7E0000 | Digest matched |
+| app1 (erased) | 0x7F0000 | 0x7E0000 | Digest matched |
+| coredump (erased) | 0xFE4000 | 0x1C000 | Digest matched |
+
+**Established:**
+- These six regions cover the whole flash except `nvs` (0x9000–0xE000) and `littlefs` (0xFD0000–0xFE4000), so the full-image mismatch lies **only in the stock reader's data**.
+- The system is intact: the bootloader, partition table, otadata and app are exactly those of the backups.
+- `nvs` and `littlefs` were not compared, and were never read raw.
+
+**Consequence (D-026):** `x4-third.bin` is no longer the device's current state. Before any restore test, the owner makes a fresh full backup. Then a `verify-flash` of that new file (digest only) confirms it matches the device, and it becomes the restore image.
+
+**Preflight verdict: GO for the device's system state and for the read-only tooling.** It is **NO-GO for gate 1**, which needs:
+1. a fresh backup verified against the device;
+2. an off-disk copy;
+3. decisions D-015 to D-026 confirmed;
+4. a separate authorisation.
