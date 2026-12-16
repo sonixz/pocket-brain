@@ -204,7 +204,7 @@ What would make it GO: the owner says whether esptool's **read-only** eFuse regi
 
 ```bash
 PY=~/.platformio/penv/bin/python   # esptool 5.3.0, already installed
-$PY -m esptool --chip esp32s3 --port /dev/ttyACM0 --before default-reset --after no-reset flash-id
+$PY -m esptool --chip esp32s3 --port /dev/ttyACM0 --before default-reset --after no-reset-stub flash-id
 $PY -m esptool --chip esp32s3 --port /dev/ttyACM0 --before default-reset --after hard-reset \
     verify-flash --flash-mode keep --flash-freq keep --flash-size keep 0x0 /mnt/c/Backup/x4-third.bin
 ```
@@ -223,3 +223,34 @@ $PY -m esptool --chip esp32s3 --port /dev/ttyACM0 --before default-reset --after
 4. a separate authorisation for gate 1, the restore test, then another for gate 2, RC1.
 
 Whether the stock ESP-IDF 6.1 bootloader starts the ESP-IDF 5.5 app remains a hypothesis until gate 2.
+
+## 9. Loop 007a: eFuse reads allowed, device absent (2026-12-16)
+
+The owner allowed « uniquement la lecture des registres eFuse nécessaire aux commandes flash-id et verify-flash dans WSL ». Before running anything, the installed esptool 5.3.0 was reviewed for everything these two commands do, including what they do implicitly.
+
+| Step | What esptool does | Writes? |
+|---|---|---|
+| Reset into download mode (`--before default-reset`) | DTR/RTS sequence on the USB-Serial/JTAG link | No flash or eFuse write |
+| Connect and print chip info | Reads eFuse registers: chip revision, features, MAC (`__init__.py` 566–572) | Read-only (now authorised) |
+| `_post_connect` → `disable_watchdogs` | Writes RTC watchdog registers so the chip is not reset mid-command | Volatile registers, cleared by the next power-on reset; not flash, not eFuse |
+| Stub upload (`run_stub`) | Loads the flasher stub into **RAM** | RAM only |
+| `attach_flash` → `flash_spi_attach`, `flash_set_parameters` | Tells the ROM about the SPI flash; parameters kept in ROM RAM | RAM only; no flash or status-register write |
+| `flash-id` | SPI `RDID` (0x9F) command, plus the "flash type" eFuse field read | Read-only |
+| `verify-flash` without `--diff` | The stub computes an MD5 of the flash region and returns only the digest; `--flash-* keep` leaves the image untouched | Read-only; no raw flash data returned |
+| `--after hard-reset` | Clears the RTC "force download boot" bit, then an RTS reset | Volatile register |
+| `--after no-reset-stub` (first command) | Leaves the stub running and sends nothing. Plain `--after no-reset` would send a zero-length `FLASH_BEGIN` to leave the stub (`soft_reset`): it erases nothing, but it is avoided. | None |
+
+No call in these paths sends an erase or program command to the flash, writes the flash status register (`write_status`, only reached by `write-flash-status`), or programs an eFuse (`espefuse` is a separate tool and is never invoked). **The two commands are safe as written in §8.**
+
+**Prerequisite not met: the device is no longer connected.**
+- At the start of Loop 007a, `/dev/ttyACM0` was gone.
+- `usbipd list` shows no `303a:1001` device; only its persisted share entry remains.
+- Windows lists no present VID 303A device.
+
+The X4 Pro was unplugged or went to sleep, and its USB-Serial/JTAG link disappeared with it. Plugging it in, waking it and attaching it again to WSL are manual and USB/IP actions, outside this loop's authorisation. **No device command ran.**
+
+**Still open, unchanged:**
+- no independent copy of the backup on another disk;
+- `C:\Backup` readable by other local accounts.
+
+**Verdict, unchanged:** preflight NO-GO. The only remaining blocker for gate 0 is a connected and attached device; the authorisation and the command review are done.
