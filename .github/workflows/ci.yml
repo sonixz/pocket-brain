@@ -52,6 +52,34 @@ jobs:
           PLATFORMIO_BUILD_FLAGS: -DPB_WIFI_SSID=\"placeholder\" -DPB_WIFI_PASSWORD=\"placeholder\"
         run: pio run -e x4pro
 
+  crosspoint:
+    name: CrossPoint + Pocket Brain firmware (X4 Pro; built, never uploaded)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+            build/crosspoint/.pio
+          key: crosspoint-${{ runner.os }}-${{ hashFiles('firmware/crosspoint.lock') }}
+          restore-keys: crosspoint-${{ runner.os }}-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Patch scope
+        run: bash firmware/scripts/check-patches.sh
+      - name: Build (pinned CrossPoint, patches, overlay, size gate)
+        run: bash firmware/build.sh build/crosspoint
+      - name: Firmware size and hash
+        run: |
+          ls -l build/crosspoint/.pio/build/x4pro/firmware.bin
+          sha256sum build/crosspoint/.pio/build/x4pro/firmware.bin
+
   gitleaks:
     name: secret scan (gitleaks)
     runs-on: ubuntu-24.04

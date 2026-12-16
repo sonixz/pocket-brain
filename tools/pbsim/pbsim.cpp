@@ -34,9 +34,11 @@
 #include <string>
 #include <vector>
 
+#include "folder_note_store.hpp"
 #include "pb/mcp/http.hpp"
 #include "pb/mcp/notebook_tools.hpp"
-#include "pb/note_path.hpp"
+#include "pb/memory/engine.hpp"
+#include "pb/memory/memory_tools.hpp"
 
 namespace fs = std::filesystem;
 using namespace pb::mcp;
@@ -68,44 +70,6 @@ class SteadyClock : public Clock {
                                           std::chrono::steady_clock::now().time_since_epoch())
                                           .count());
   }
-};
-
-// Writes captures as files in <card>/Inbox.
-class FolderSink : public NoteSink {
- public:
-  FolderSink(fs::path card, RandomSource& random) : card_(std::move(card)), random_(random) {}
-
-  CaptureResult capture(std::string_view, std::string_view markdown) override {
-    std::uint8_t suffix[3];
-    random_.fill(suffix, sizeof suffix);
-    char stamp[32];
-    const std::time_t now = std::time(nullptr);
-    std::tm utc{};
-    gmtime_r(&now, &utc);
-    std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &utc);
-    const std::string relative =
-        std::string("Inbox/capture-") + stamp + "-" + to_hex(suffix, sizeof suffix) + ".md";
-    if (!pb::validate_note_path(relative).ok()) {
-      return CaptureResult{false, {}, "generated name is not a valid note path"};
-    }
-    std::error_code ec;
-    fs::create_directories(card_ / "Inbox", ec);
-    const fs::path target = card_ / relative;
-    const int fd = ::open(target.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
-    if (fd < 0) {
-      return CaptureResult{false, {}, std::strerror(errno)};
-    }
-    const ssize_t written = ::write(fd, markdown.data(), markdown.size());
-    ::close(fd);
-    if (written != static_cast<ssize_t>(markdown.size())) {
-      return CaptureResult{false, {}, "short write"};
-    }
-    return CaptureResult{true, relative, {}};
-  }
-
- private:
-  fs::path card_;
-  RandomSource& random_;
 };
 
 const char* reason(int status) {
@@ -377,9 +341,12 @@ int main(int argc, char** argv) {
     }
   }
   PairingManager pairing(tokens, random, clock);
-  FolderSink sink(options.card, random);
+  pb::memory::FolderNoteStore store(options.card);
+  pb::memory::MemoryEngine memory(store, random);
+  const pb::memory::RebuildReport indexed = memory.rebuild();
   McpServer server{ServerInfo{}};
-  register_notebook_tools(server, sink);
+  register_notebook_tools(server, memory);
+  pb::memory::register_memory_tools(server, memory);
   DeviceConfig config;
   config.host = options.advertise;
   config.port = options.port;
@@ -400,8 +367,9 @@ int main(int argc, char** argv) {
   }
   std::printf("pbsim: Pocket Brain simulator listening on http://%s:%u (MCP at /mcp)\n",
               options.host.c_str(), options.port);
-  std::printf("pbsim: card folder %s, %zu paired agent(s). Type `help` for device commands.\n",
-              options.card.c_str(), tokens.list().size());
+  std::printf("pbsim: card folder %s, %zu note(s) indexed, %zu skipped, %zu paired agent(s).\n",
+              options.card.c_str(), indexed.indexed, indexed.skipped, tokens.list().size());
+  std::puts("pbsim: type `help` for device commands.");
 
   bool running = true;
   bool stdin_open = true;

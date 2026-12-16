@@ -1,6 +1,6 @@
 # Third-party license audit
 
-> Loop 001, updated in Loop 002 · Checked: 2026-12-15 · Last reviewed: 2026-12-15
+> Loop 001, updated in Loops 002 and 003 · Checked: 2026-12-15 · Last reviewed: 2026-12-15
 > CrossPoint reuse and its GPLv3 consequence: [crosspoint-integration.md](crosspoint-integration.md) (D-008, D-009).
 > Scope: CrossPoint Reader (studied as a possible base) and the libraries pinned in its `platformio.ini` (develop branch, version 2.1.0).
 > Method: the license label on each repository page (derived by GitHub from the LICENSE file), plus CrossPoint's `LICENSE` and `licenses/README.md`. This is an engineering audit, **not legal advice**.
@@ -9,7 +9,10 @@
 
 | Component | License | Status |
 |---|---|---|
-| Pocket Brain original code (`lib/pb_core`, `lib/pb_mcp`, `tools/`, `src/`, `test/`) | MIT | In repository |
+| Pocket Brain original code (`lib/pb_core`, `lib/pb_mcp`, `lib/pb_memory`, `tools/`, `src/`, `test/`) | MIT | In repository |
+| `firmware/patches/` and `firmware/overlay/` (Loop 003): changes and additions to CrossPoint, only used inside the combined firmware | GPL-3.0-or-later ([firmware/LICENSE](../firmware/LICENSE)) | In repository |
+| CrossPoint Reader and the FreeInk SDK, fetched at pinned commits by `firmware/build.sh` | MIT (both), plus their third-party parts (section 3) | Build-time only, not committed |
+| Combined X4 Pro firmware binary (Loop 003 build, not released) | **GPLv3** because it links wolfSSL 5.7.2 (file headers: GPL-2.0-or-later) | Not distributed yet; release rules in section 5 |
 | ArduinoJson 7.4.2 single header, vendored in `third_party/ArduinoJson/` for host builds (Loop 002) | MIT (license file kept next to it; checksum in [third_party/README.md](../third_party/README.md)) | In repository |
 | ArduinoJson 7.4.2 for the firmware | MIT, fetched by PlatformIO (`lib_deps`) | Build-time only |
 | PlatformIO platform (downloaded at build time, not committed) | Apache-2.0 (pioarduino platform-espressif32); the Arduino-ESP32 core it pulls is LGPL-2.1 | Build-time only |

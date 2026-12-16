@@ -67,3 +67,25 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
 ## D-014 · Secure MCP Tunnel: official client on the computer first, native C++ client later — proposed (2026-12-15)
 - **Evidence:** the wire protocol is public and documented for any language; OpenAI does not say whether embedded third-party clients are supported. A message-layer prototype is built and unit-tested; nothing was sent to OpenAI ([docs/secure-mcp-tunnel-study.md](docs/secure-mcp-tunnel-study.md)).
 - **Decision:** validate the chain with `openai/tunnel-client` on the computer forwarding to the device's LAN endpoint; port to the device after the owner provides a test tunnel and a restricted key.
+
+## D-015 · Firmware = pinned CrossPoint commit + patch series + overlay, in this repository — proposed (2026-12-15)
+- **Context:** Loop 002 planned a separate GitHub fork (D-008). Loop 003 found that every Pocket Brain change to CrossPoint fits in three small patches: the menu row, its dispatch and the strings.
+- **Decision:** keep a `firmware/` folder here with `crosspoint.lock`, `patches/`, `overlay/` and `build.sh`. CI builds it. The `firmware/` folder is GPL-3.0-or-later; the libraries stay MIT.
+- **Why:** one repository and one deploy key; each CrossPoint change can be reviewed as a patch; moving to a newer CrossPoint is a deliberate, tested step.
+- **Alternatives:** a GitHub fork (more repositories, harder to see what changed); upstream contribution (later, if CrossPoint wants it).
+- **Who decided:** the agent, under the owner's autonomy directive; owner to confirm.
+
+## D-016 · First install: app-only image at 0x10000, vendor bootloader and partition table kept — proposed (2026-12-15)
+- **Evidence:** CrossPoint's README documents this exact X4 Pro install. The owner's otadata selects app0 at 0x10000. The image (5.4 MB) fits both the stock slot (7.875 MB) and CrossPoint's slot (6.25 MB). The stock NVS is format v2, which ESP-IDF 5.5 opens. Details: [docs/x4pro-flash-map.md](docs/x4pro-flash-map.md).
+- **Decision:** never write the bootloader, the partition table or otadata. The rollback is a full write of the owner's 16 MB backup.
+- **Not done:** any write. The procedure and the pre-flash checklist come in Loop 005; the write itself needs the owner's separate authorisation.
+
+## D-017 · Memory engine V1: bounded BM25 lexical search on the device — proposed (2026-12-15)
+- **Decision:** `pb_memory` indexes title, tags (weight 3) and body of every PARA note. It has hard limits: 4 000 notes, 60 000 words, 32 KB of text per note. It serves `pb_memory_search`, `pb_read_note` and `pb_list_notes` (read) and `pb_capture_note` (write, indexed at once).
+- **Why:** works offline with no model and fits in PSRAM. The owner allowed semantic search to come later without blocking the first firmware.
+- **Alternatives:** embeddings computed on a computer or through an API (later, as an extra ranking signal); no search (agents would have to read every note).
+
+## D-018 · The agent server and pairing screen ship together with TLS (Loop 004) — proposed (2026-12-15)
+- **Context:** the owner wrote "TLS local (NE PAS exposer de jetons en clair)". A pairing code shown with no server behind it would mislead the owner.
+- **Decision:** the Loop 003 device screen shows the memory index only. The MCP listener, pairing QR, approve/deny and token list are added in Loop 004 over HTTPS, with the certificate pinned in the QR code.
+- **Supersedes:** D-013's "plain HTTP on the LAN for V1" for the device. The simulator stays on 127.0.0.1.

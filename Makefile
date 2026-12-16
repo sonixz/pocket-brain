@@ -7,19 +7,23 @@ WARN     := -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion \
             -Wnon-virtual-dtor -Wold-style-cast -Wcast-align -Wnull-dereference \
             -Wdouble-promotion -Wformat=2 -Werror
 CXXFLAGS ?= -O2 -g
-INCLUDES := -Ilib/pb_core/include -Ilib/pb_mcp/include -isystem third_party/ArduinoJson
+INCLUDES := -Ilib/pb_core/include -Ilib/pb_mcp/include -Ilib/pb_memory/include -Ilib/pb_memory/host \
+            -isystem third_party/ArduinoJson
 BUILD    := build/host
 CLANG_FORMAT ?= clang-format
 
 CORE_SRC := $(wildcard lib/pb_core/src/*.cpp)
 MCP_SRC  := $(wildcard lib/pb_mcp/src/*.cpp)
-HEADERS  := $(wildcard lib/pb_core/include/pb/*.hpp lib/pb_mcp/include/pb/mcp/*.hpp)
-SOURCES  := $(CORE_SRC) $(MCP_SRC) $(HEADERS) test/host/test_main.cpp test/host/test_mcp.cpp \
+MEM_SRC  := $(wildcard lib/pb_memory/src/*.cpp) lib/pb_memory/host/folder_note_store.cpp
+HEADERS  := $(wildcard lib/pb_core/include/pb/*.hpp lib/pb_mcp/include/pb/mcp/*.hpp \
+            lib/pb_memory/include/pb/memory/*.hpp lib/pb_memory/host/*.hpp)
+SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(HEADERS) test/host/test_main.cpp test/host/test_mcp.cpp \
+            test/host/test_memory.cpp \
             tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp src/main.cpp
 
 .PHONY: all test e2e sim lint format format-check scan clean
 
-all: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/pbcard $(BUILD)/pbsim
+all: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/pbcard $(BUILD)/pbsim
 
 $(BUILD)/test_core: $(CORE_SRC) test/host/test_main.cpp $(HEADERS)
 	@mkdir -p $(BUILD)
@@ -31,24 +35,31 @@ $(BUILD)/test_mcp: $(CORE_SRC) $(MCP_SRC) test/host/test_mcp.cpp $(HEADERS)
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) \
 	  $(CORE_SRC) $(MCP_SRC) test/host/test_mcp.cpp -o $@
 
-$(BUILD)/pbsim: $(CORE_SRC) $(MCP_SRC) tools/pbsim/pbsim.cpp $(HEADERS)
+$(BUILD)/test_memory: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) test/host/test_memory.cpp $(HEADERS)
 	@mkdir -p $(BUILD)
-	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(CORE_SRC) $(MCP_SRC) tools/pbsim/pbsim.cpp -o $@
+	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) \
+	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) test/host/test_memory.cpp -o $@
+
+$(BUILD)/pbsim: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) tools/pbsim/pbsim.cpp $(HEADERS)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) tools/pbsim/pbsim.cpp -o $@
 
 $(BUILD)/pbcard: $(CORE_SRC) tools/pbcard/pbcard.cpp $(HEADERS)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(CORE_SRC) tools/pbcard/pbcard.cpp -o $@
 
-test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/pbcard
+test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/pbcard
 	./$(BUILD)/test_core
 	./$(BUILD)/test_mcp
+	./$(BUILD)/test_memory
 	./$(BUILD)/pbcard check test/fixtures/card-good
 	! ./$(BUILD)/pbcard check test/fixtures/card-bad > /dev/null
 
 # Lint = strict compile of every translation unit with all warnings as errors.
 lint:
-	$(CXX) $(CXXSTD) $(WARN) -fsyntax-only $(INCLUDES) $(CORE_SRC) $(MCP_SRC) test/host/test_main.cpp \
-	  test/host/test_mcp.cpp tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp
+	$(CXX) $(CXXSTD) $(WARN) -fsyntax-only $(INCLUDES) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) \
+	  test/host/test_main.cpp test/host/test_mcp.cpp test/host/test_memory.cpp \
+	  tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp
 
 # End-to-end: real HTTP requests (curl) against the running simulator.
 e2e: $(BUILD)/pbsim

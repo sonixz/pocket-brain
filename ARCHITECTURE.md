@@ -1,6 +1,6 @@
 # Architecture · Pocket Brain
 
-> Last reviewed: 2026-12-15 (Loop 002). Built: `lib/pb_core` (Loop 001), `lib/pb_mcp`, `tools/pbsim`, the X4 Pro firmware skeleton (Loop 002). Everything marked *proposed* is a plan (see [DECISIONS.md](DECISIONS.md)).
+> Last reviewed: 2026-12-15 (Loop 003). Built: `lib/pb_core` (Loop 001); `lib/pb_mcp`, `tools/pbsim`, the X4 Pro firmware skeleton (Loop 002); `lib/pb_memory` and the CrossPoint-based firmware build in `firmware/` (Loop 003). Everything marked *proposed* is a plan (see [DECISIONS.md](DECISIONS.md)).
 
 ## Vision in one paragraph
 
@@ -15,8 +15,9 @@ title: System context (scope: V1 target system, dashed = proposed, not built) ·
 flowchart LR
   owner([Owner])
   subgraph device[Trust boundary: Xteink X4 Pro]
-    fw[CrossPoint fork with Pocket Brain activity]
+    fw[CrossPoint with Pocket Brain screen]
     mcp[pb_mcp: tokens, pairing, MCP server]
+    mem[pb_memory: BM25 index and note tools]
     sd[(microSD: PARA Markdown notes)]
   end
   subgraph lan[Trust boundary: home network]
@@ -27,14 +28,15 @@ flowchart LR
 
   owner -- buttons: pair, approve, revoke --> fw
   fw --> mcp
-  mcp --- sd
+  mcp --> mem
+  mem --- sd
   agent -- mDNS lookup _pocketbrain._tcp --> fw
-  agent -- MCP over HTTP, bearer token --> mcp
+  agent -- MCP over HTTPS, pinned certificate, bearer token --> mcp
   tc -. forwards to the LAN endpoint .-> mcp
   openai -. Secure MCP Tunnel, outbound only .-> tc
 ```
 
-The diagram shows who can talk to the notebook. Agents on the home network reach the device directly, with a token that the owner granted on the device itself. Remote AI clients never reach the device directly: they go through a tunnel client that only makes outbound connections. It matters because the device has no flash encryption (D-007), so the network boundary and the per-agent tokens are the main protections. It leaves out the reader features of CrossPoint, the V2 index and USB access. Today the device side runs in `pbsim` on the computer; the firmware has never been uploaded.
+The diagram shows who can talk to the notebook. Agents on the home network reach the device directly, with a token that the owner granted on the device itself. Remote AI clients never reach the device directly: they go through a tunnel client that only makes outbound connections. It matters because the device has no flash encryption (D-007), so the network boundary and the per-agent tokens are the main protections. It leaves out the reader features of CrossPoint, the V2 index and USB access. Today the agent side runs in `pbsim` on the computer. The CrossPoint-based firmware builds with the memory engine and its screen; its agent server comes with TLS in Loop 004 (D-018). The firmware has never been uploaded.
 
 ## Components
 
@@ -47,10 +49,13 @@ The diagram shows who can talk to the notebook. Agents on the home network reach
 | `lib/pb_mcp` server | JSON-RPC: MCP 2026-07-28 and 2025-11-25; `tools/list` filtered by scope; `tools/call` | **Built (002)** |
 | `lib/pb_mcp` http | Routes `/mcp`, `/pair`, `/pair/<id>`, `/.well-known/pocket-brain`; 401/403/405/413/415; mDNS description | **Built (002)** |
 | `lib/pb_mcp` notebook tools | `pb_list_places` (read), `pb_capture_note` (write, through `NoteSink`) | **Built (002)** |
+| `lib/pb_memory` index | Bounded BM25 over title, tags (weight 3) and body; 4 000 notes, 60 000 words, 32 KB per note | **Built (003)** |
+| `lib/pb_memory` engine and tools | `NoteStore` interface; path guard on every path; `pb_memory_search`, `pb_read_note`, `pb_list_notes`; captures to `Inbox/<slug>-<hex>.md`, searchable at once | **Built (003)** |
 | `lib/pb_mcp` tunnel | Secure MCP Tunnel message layer (poll decode, command dispatch, response build) | **Prototype (002)**, never connected |
 | `tools/pbsim` | The device on the computer: HTTP/1.1 on 127.0.0.1, terminal as screen and buttons, notes in a folder | **Built (002)** |
 | `src/main.cpp` | X4 Pro firmware skeleton: links pb_core + pb_mcp; with build-time Wi-Fi credentials it serves through Arduino `WebServer` and mDNS | **Builds; never uploaded** |
-| CrossPoint fork | UI activity, routes on CrossPoint's web server, microSD `NoteSink` | Proposed (003) |
+| `firmware/` | Pinned CrossPoint + 3 patches + overlay (`PocketBrainActivity`, `HalNoteStore` on the microSD) + the MIT libraries → x4pro image, size gate | **Builds in CI (003); never uploaded** |
+| Device agent server | HTTPS with the certificate pinned in the pairing QR; pairing screen; tokens in NVS | Proposed (004, D-018) |
 | V2 index | Compact embeddings index on microSD; PARA classification by remote API / archivist | Proposed (later) |
 
 ## Main flow: pairing, then an authenticated call

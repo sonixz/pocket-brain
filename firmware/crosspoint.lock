@@ -1,0 +1,8 @@
+# Pinned upstream for the Pocket Brain firmware. Changing a line here is a
+# deliberate rebase: rebuild, re-run every check and update the patches.
+CROSSPOINT_URL=https://github.com/crosspoint-reader/crosspoint-reader.git
+CROSSPOINT_COMMIT=ebccd997ba873d83fd23da11cb7820085d55e247
+FREEINK_SDK_COMMIT=f588436f25c226d4d9e9de53ab042d1871a885ac
+# App images must fit the smaller of CrossPoint's OTA slot (0x640000) and the
+# stock X4 Pro slot (0x7E0000).
+MAX_APP_BYTES=6553600

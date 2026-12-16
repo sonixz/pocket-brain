@@ -8,6 +8,11 @@ WORK=$(mktemp -d)
 PORT=${PBSIM_PORT:-18765}
 BASE="http://127.0.0.1:$PORT"
 mkfifo "$WORK/device"
+# A small synthetic card, like the one an owner would have (no real notes).
+mkdir -p "$WORK/card/Projects" "$WORK/card/Areas" "$WORK/card/Resources"
+printf -- '---\ntitle: "Pocket Brain"\ntags: [esp32, mcp]\n---\nA notebook on the X4 Pro e-ink reader with an MCP server for coding agents.\n' > "$WORK/card/Projects/pocket-brain.md"
+printf '# Garden\nWater the tomatoes every morning.\n' > "$WORK/card/Areas/garden.md"
+printf 'ESP32-S3 has 8 MB of PSRAM on the X4 Pro.\n' > "$WORK/card/Resources/esp32.md"
 "$PBSIM" --port "$PORT" --card "$WORK/card" --state "$WORK/tokens.json" < "$WORK/device" > "$WORK/pbsim.log" 2>&1 &
 PID=$!
 exec 3> "$WORK/device"
@@ -75,8 +80,28 @@ WRITE_TOKEN=$(pair_agent "E2E writer" '["read","write"]' "approve")
 curl -s "${MCP_HEADERS[@]}" -H "Authorization: Bearer $WRITE_TOKEN" -H 'MCP-Protocol-Version: 2026-07-28' -H 'Mcp-Method: tools/call' -H 'Mcp-Name: pb_capture_note' \
   -d "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"pb_capture_note\",\"arguments\":{\"text\":\"Idea from the e2e test\",\"title\":\"E2E\"},$META}}" "$BASE/mcp" | tee "$WORK/r"; echo
 grep -q '"isError":false' "$WORK/r" || fail "capture failed"
-ls "$WORK/card/Inbox"/capture-*.md > /dev/null || fail "no capture file"
-cat "$WORK/card/Inbox"/capture-*.md
+ls "$WORK/card/Inbox"/e2e-*.md > /dev/null || fail "no capture file"
+cat "$WORK/card/Inbox"/e2e-*.md
+
+call_tool() { # $1 token, $2 tool name, $3 arguments JSON
+  curl -s "${MCP_HEADERS[@]}" -H "Authorization: Bearer $1" -H 'MCP-Protocol-Version: 2026-07-28' -H 'Mcp-Method: tools/call' -H "Mcp-Name: $2" \
+    -d "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"$2\",\"arguments\":$3,$META}}" "$BASE/mcp"
+}
+
+step "6b. memory: the read token searches, reads and lists the card"
+call_tool "$READ_TOKEN" pb_memory_search '{"query":"what do I know about the X4 Pro"}' | tee "$WORK/r"; echo
+grep -q '"path":"Projects/pocket-brain.md"' "$WORK/r" || fail "search did not find the project note"
+grep -q 'Resources/esp32.md' "$WORK/r" || fail "search did not find the PSRAM note"
+call_tool "$READ_TOKEN" pb_read_note '{"path":"Areas/garden.md"}' | tee "$WORK/r"; echo
+grep -q 'tomatoes' "$WORK/r" || fail "read_note failed"
+call_tool "$READ_TOKEN" pb_read_note '{"path":"../../etc/passwd"}' | tee "$WORK/r"; echo
+grep -q '"isError":true' "$WORK/r" || fail "path traversal not refused"
+call_tool "$READ_TOKEN" pb_list_notes '{}' | tee "$WORK/r"; echo
+grep -q 'Inbox/' "$WORK/r" || fail "list does not show the captured note"
+
+step "6c. memory: the note captured by the writer is found by search"
+call_tool "$READ_TOKEN" pb_memory_search '{"query":"idea e2e"}' | tee "$WORK/r"; echo
+grep -q '"path":"Inbox/e2e-' "$WORK/r" || fail "captured note not searchable"
 
 step "7. the owner revokes the read token -> 401"
 echo "tokens" >&3; sleep 0.3

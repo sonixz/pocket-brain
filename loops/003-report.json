@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-003",
+  "summary": "Loop 003 gives coding agents a first on-device memory and builds the X4 Pro firmware from CrossPoint. lib/pb_memory (MIT) is a bounded BM25 lexical index over the PARA notes: titles and tags weigh 3, limits are 4 000 notes, 60 000 words and 32 KB per note. It serves pb_memory_search, pb_read_note and pb_list_notes, and captures are searchable at once. pbsim and the e2e test use it. firmware/ (GPLv3) pins CrossPoint ebccd997 and FreeInk SDK f588436, applies three small patches (network menu row, dispatch, en/fr strings; scope checked by a script) and adds a Pocket Brain screen plus a HalStorage note store; build.sh builds x4pro with a 0x640000 size gate and CI runs it. Measured: firmware.bin 5 422 880 B vs 5 405 952 B for unmodified CrossPoint (+32 B static RAM). docs/x4pro-flash-map.md records the stock layout read offline from the owner's backup: the unit boots app0, its NVS is format v2, and CrossPoint never touches the stock littlefs (subtype 0x83). The install plan is app-only at 0x10000. Deviation from the mission: the pairing QR, approve/deny and token list on the device move to Loop 004 with TLS (D-018), because a pairing code with no server behind it would mislead the owner and tokens must not travel in clear. No device action of any kind happened.",
+  "delivered": [
+    "lib/pb_memory: NoteStore interface, LexicalIndex (BM25, tokenizer with en/fr stop words, hard limits), MemoryEngine (rebuild, search with one-line excerpts, read and list behind pb::validate_note_path, capture to Inbox/<slug>-<hex>.md indexed at once), MCP tools pb_memory_search / pb_read_note / pb_list_notes; host FolderNoteStore",
+    "pbsim indexes its card folder at start and serves the memory tools; e2e extended with search, read, list, path traversal refusal and capture-then-search",
+    "firmware/: crosspoint.lock, fetch-crosspoint.sh (refuses other commits), 3 patches + check-patches.sh, overlay PocketBrainActivity (index status, Confirm re-indexes) and HalNoteStore (microSD via HalStorage, write to .tmp then rename), build.sh with size gate and SHA-256, GPLv3 LICENSE, README",
+    "CI job crosspoint: patch scope check and full firmware build with cache",
+    "docs/x4pro-flash-map.md: chip, stock partition table, NVS format, active OTA slot, install plan, board pins from the FreeInk SDK, memory budget; no identifiers or private checksums",
+    "Decisions D-015 to D-018; README, ARCHITECTURE, STATUS, ROADMAP, BACKLOG, crosspoint-integration, third-party-licenses updated; loops/TRACKER.md; devlog loop-003"
+  ],
+  "changedFiles": [
+    ".github/workflows/ci.yml",
+    "ARCHITECTURE.md",
+    "BACKLOG.md",
+    "DECISIONS.md",
+    "Makefile",
+    "README.md",
+    "ROADMAP.md",
+    "STATUS.md",
+    "devlog/index.html",
+    "devlog/loop-003.html",
+    "docs/crosspoint-integration.md",
+    "docs/third-party-licenses.md",
+    "docs/x4pro-flash-map.md",
+    "firmware/LICENSE",
+    "firmware/README.md",
+    "firmware/build.sh",
+    "firmware/crosspoint.lock",
+    "firmware/overlay/src/activities/network/PocketBrainActivity.cpp",
+    "firmware/overlay/src/activities/network/PocketBrainActivity.h",
+    "firmware/overlay/src/pocketbrain/HalNoteStore.cpp",
+    "firmware/overlay/src/pocketbrain/HalNoteStore.h",
+    "firmware/patches/0001-network-menu-pocket-brain-row.patch",
+    "firmware/patches/0002-open-pocket-brain-screen.patch",
+    "firmware/patches/0003-i18n-pocket-brain-strings.patch",
+    "firmware/scripts/check-patches.sh",
+    "firmware/scripts/fetch-crosspoint.sh",
+    "lib/pb_memory/host/folder_note_store.cpp",
+    "lib/pb_memory/host/folder_note_store.hpp",
+    "lib/pb_memory/include/pb/memory/engine.hpp",
+    "lib/pb_memory/include/pb/memory/index.hpp",
+    "lib/pb_memory/include/pb/memory/memory_tools.hpp",
+    "lib/pb_memory/include/pb/memory/note_store.hpp",
+    "lib/pb_memory/src/engine.cpp",
+    "lib/pb_memory/src/index.cpp",
+    "lib/pb_memory/src/memory_tools.cpp",
+    "loops/003-mission.md",
+    "loops/003-report.json",
+    "loops/TRACKER.md",
+    "test/e2e/pbsim_e2e.sh",
+    "test/host/test_memory.cpp",
+    "tools/pbsim/pbsim.cpp"
+  ],
+  "decisions": [
+    "D-015 firmware = pinned CrossPoint commit + patch series + overlay in this repository (supersedes the separate fork repository plan): proposed, owner to confirm",
+    "D-016 first install is app-only at 0x10000, vendor bootloader, partition table and otadata kept; rollback = full backup write: proposed",
+    "D-017 memory engine V1 = bounded BM25 lexical search on the device; embeddings later: proposed",
+    "D-018 the device agent server and pairing screen ship with TLS in Loop 004; supersedes D-013's plain HTTP for the device: proposed"
+  ],
+  "tests": [
+    {
+      "command": "make test",
+      "result": "passed",
+      "notes": "test_core 55, test_mcp 186, test_memory 72 checks, 0 failures, all under -fsanitize=address,undefined; pbcard fixtures as before"
+    },
+    {
+      "command": "make e2e",
+      "result": "passed",
+      "notes": "E2E PASS: search finds Projects/pocket-brain.md and Resources/esp32.md for 'what do I know about the X4 Pro'; read_note returns the garden note; ../../etc/passwd refused with isError; list shows the captured Inbox note; search 'idea e2e' finds Inbox/e2e-c8d045.md"
+    },
+    {
+      "command": "make lint && make format-check && make scan",
+      "result": "passed",
+      "notes": "strict -Werror syntax check of all sources; clang-format 19 clean; scan: 100 files clean"
+    },
+    {
+      "command": "firmware/build.sh <scratch work dir>",
+      "result": "passed",
+      "notes": "pinned commits verified, 3 patches applied, overlay added, pio run -e x4pro SUCCESS in 4 min 3 s; RAM 113 708 B, flash 5 417 614 B; firmware.bin 5 422 880 B < 6 553 600 B; first attempt failed on a YAML comment in the i18n patch, fixed"
+    },
+    {
+      "command": "pio run -e x4pro (unmodified CrossPoint baseline)",
+      "result": "passed",
+      "notes": "RAM 113 676 B, flash 5 400 682 B, firmware.bin 5 405 952 B, 7 min 14 s cold"
+    },
+    {
+      "command": "pio run -e x4pro (standalone skeleton in this repository)",
+      "result": "passed",
+      "notes": "RAM 29 784 B, flash 422 976 B, unchanged"
+    },
+    {
+      "command": "firmware/scripts/check-patches.sh",
+      "result": "passed",
+      "notes": "every patched file is on the allowed list (5 files)"
+    },
+    {
+      "command": "README simulator walkthrough with pb_memory_search, run as written",
+      "result": "passed",
+      "notes": "make sim, pair, approve, token fetched once (47 chars), search 'e-ink reader' returns Projects/reader.md with excerpt"
+    },
+    {
+      "command": "CI run on the pushed commit (host, firmware, crosspoint, gitleaks)",
+      "result": "not_run",
+      "notes": "to be read after push"
+    },
+    {
+      "command": "Pocket Brain screen on the X4 Pro (two presses from File Transfer, readable text)",
+      "result": "not_run",
+      "notes": "no device action allowed; needs the first install, which needs the owner's separate authorisation"
+    }
+  ],
+  "blockers": [
+    "First upload blocked by the owner's hard stop: a second backup read with matching SHA-256, a tested restore, and a separate explicit authorisation are all missing",
+    "Device experience criteria (screen, buttons, index time on the real card) cannot be checked before that install"
+  ],
+  "remainingWork": [
+    "Loop 004: HTTPS on the device and in pbsim with a self-signed P-256 certificate pinned in the pairing QR; pairing screen; tokens in NVS (hash only); failed-auth rate limit; CrossPoint unauthenticated routes guarded",
+    "Loop 005: release candidate artifacts, SHA-256 manifest, GPLv3 source bundle, flash and rollback procedure, known limits, pre-flash checklist",
+    "Measure index size and time for 1 000 synthetic notes on the host",
+    "Owner: second backup read and restore test; confirm D-002, D-009, D-011 to D-018; Dependabot PRs #1 and #2"
+  ],
+  "recommendedNextSteps": [
+    "Start Loop 004 (security) on the host and in CI under the autonomy directive",
+    "Owner makes the second backup read and compares SHA-256 privately",
+    "Owner reviews D-015 to D-018"
+  ],
+  "reportedAt": "2026-12-15T20:46:00-05:00",
+  "submittedBy": "Claude Code (Opus 5.5), session Pocket Brain — Loop 001 — AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  }
+}

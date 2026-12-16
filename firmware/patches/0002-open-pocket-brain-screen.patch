@@ -1,0 +1,46 @@
+diff --git a/src/activities/network/CrossPointWebServerActivity.cpp b/src/activities/network/CrossPointWebServerActivity.cpp
+index 2478767..2549c8a 100644
+--- a/src/activities/network/CrossPointWebServerActivity.cpp
++++ b/src/activities/network/CrossPointWebServerActivity.cpp
+@@ -15,6 +15,7 @@
+ #include "SilentRestart.h"
+ #include "WifiSelectionActivity.h"
+ #include "activities/network/CalibreConnectActivity.h"
++#include "activities/network/PocketBrainActivity.h"
+ #include "components/UITheme.h"
+ #include "fontIds.h"
+ #include "util/PluginEvents.h"
+@@ -154,6 +155,8 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode)
+     modeName = "Create Hotspot";
+   } else if (mode == NetworkMode::OPDS_BROWSER) {
+     modeName = "OPDS Browser";
++  } else if (mode == NetworkMode::POCKET_BRAIN) {
++    modeName = "Pocket Brain";
+ #if FREEINK_CAP_USB_MSC
+   } else if (mode == NetworkMode::USB_DRIVE) {
+     modeName = "USB Drive";
+@@ -179,6 +182,24 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode)
+   }
+ #endif
+ 
++  // Pocket Brain: its own screen, then back to this menu (no Wi-Fi needed yet).
++  if (mode == NetworkMode::POCKET_BRAIN) {
++    startActivityForResult(std::make_unique<PocketBrainActivity>(renderer, mappedInput),
++                           [this](const ActivityResult&) {
++                             state = WebServerActivityState::MODE_SELECTION;
++                             startActivityForResult(std::make_unique<NetworkModeSelectionActivity>(renderer, mappedInput),
++                                                    [this](const ActivityResult& result) {
++                                                      if (result.isCancelled) {
++                                                        onGoHome();
++                                                      } else {
++                                                        onNetworkModeSelected(
++                                                            std::get<NetworkModeResult>(result.data).mode);
++                                                      }
++                                                    });
++                           });
++    return;
++  }
++
+   networkMode = mode;
+   isApMode = (mode == NetworkMode::CREATE_HOTSPOT);
+ 

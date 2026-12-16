@@ -1,6 +1,6 @@
 # CrossPoint integration plan and license consequences
 
-> Loop 002 · Source read: CrossPoint Reader `develop` at commit `ebccd997` (2026-12-15), read-only clone outside the repository · Last reviewed: 2026-12-15
+> Loop 002, updated in Loop 003 · Source read: CrossPoint Reader `develop` at commit `ebccd997` (2026-12-15), read-only clone outside the repository · Last reviewed: 2026-12-15
 > This is an engineering reading of licenses, **not legal advice**. Nothing was installed on the device.
 
 ## 1. The owner's direction
@@ -20,43 +20,59 @@
 | Plugins on the SD card | Data, JavaScript and `device.json` only; no native code | Established. An MCP server therefore **needs a firmware fork**, not a plugin |
 | Web server authentication | **None** | Established, a risk ([security-tls-secrets.md](security-tls-secrets.md)) |
 
-## 3. Integration design (proposed)
+## 3. Integration design (built in Loop 003)
 
 ```mermaid
 ---
-title: Pocket Brain inside a CrossPoint fork (scope: proposed Loop 003 firmware) · Last reviewed: 2026-12-15
+title: Pocket Brain inside CrossPoint (scope: Loop 003 firmware build) · Last reviewed: 2026-12-15
 ---
 flowchart LR
-  subgraph fork[CrossPoint fork, GPLv3 binary]
-    ui[CrossPoint UI and reader]
-    act[Pocket Brain activity: server screen, pairing QR, approve or deny]
-    web[Arduino WebServer, existing]
-    mdns[ESPmDNS, existing]
-    subgraph pblibs[Pocket Brain libraries, MIT source]
+  subgraph repo[This repository]
+    lock[firmware/crosspoint.lock]
+    patches[firmware/patches: 3 small patches]
+    overlay[firmware/overlay: PocketBrainActivity, HalNoteStore]
+    subgraph pblibs[lib/: MIT source]
       core[pb_core]
       mcp[pb_mcp]
+      mem[pb_memory]
     end
   end
+  upstream[(CrossPoint at the pinned commit)]
+  subgraph tree[Build tree, GPLv3 binary]
+    cp[CrossPoint UI, reader, Wi-Fi, OTA]
+    act[Pocket Brain screen]
+    libs[pb_core, pb_mcp, pb_memory]
+  end
   sd[(microSD: PARA notes)]
-  agent([Coding agent on the LAN])
-  ui --> act
-  act --> mcp
-  web -- /mcp and /pair routes --> mcp
-  mcp --> core
-  core --> sd
-  mdns -. _pocketbrain._tcp .-> agent
-  agent -- MCP over HTTP with bearer token --> web
+  lock --> upstream
+  upstream --> tree
+  patches --> cp
+  overlay --> act
+  pblibs --> libs
+  cp -- File Transfer menu row --> act
+  act --> libs
+  libs --> sd
 ```
 
-The diagram shows the smallest change to CrossPoint that gives the owner an MCP server: one new activity (a screen) and a few routes on the web server it already runs. The Pocket Brain code stays in its own libraries, copied in as a git submodule or a PlatformIO library, so it keeps its MIT license and its host tests. It leaves out the reader features, which stay untouched, and the tunnel client, which comes later.
+*How `firmware/build.sh` assembles the firmware. It fetches CrossPoint at the pinned commit, applies three small patches, adds the overlay files and copies the MIT libraries, then compiles the x4pro image. Nothing goes to the device: the build stops at `firmware.bin`.*
 
-Steps for Loop 003 (proposed, nothing done yet):
-1. Fork `crosspoint-reader/crosspoint-reader` on GitHub as a separate repository; keep `develop` tracked upstream.
-2. Add `pb_core` and `pb_mcp` as a library dependency, pinned by commit.
-3. Add a "Pocket Brain" activity: starts the service, shows the pairing QR code and the approve/deny prompt, lists and revokes tokens.
-4. Route `/mcp`, `/pair`, `/.well-known/pocket-brain` from CrossPoint's web server to `HttpService`; add the `_pocketbrain._tcp` mDNS service.
-5. Protect CrossPoint's own unauthenticated routes while the MCP server is on (token check or off).
-6. Build in CI and measure flash and heap. **No upload** without a new explicit authorisation and a tested restore.
+**Form chosen (D-015):** a pinned upstream commit plus a patch series and an overlay, inside this repository. This replaces the Loop 002 plan of a separate GitHub fork repository. One repository, one deploy key, and every change to CrossPoint can be read as a small patch. The CI job `crosspoint` runs the same script.
+
+| Step | State after Loop 003 |
+|---|---|
+| Pin CrossPoint and the FreeInk SDK by commit; refuse any other commit | Done: `crosspoint.lock`, `scripts/fetch-crosspoint.sh` |
+| Patch only the network menu, its dispatch and i18n; check it | Done: 3 patches, 43 added and 3 changed lines; `scripts/check-patches.sh` |
+| Pocket Brain screen: index the card, show notes, words and memory; Confirm re-indexes | Done (compiled; **not run on a device**) |
+| Notes on the microSD through `HalNoteStore` (CrossPoint `HalStorage`), path guard on every path | Done (compiled; the same engine is tested on the host) |
+| MCP server, pairing QR, approve/deny, token list | **Moved to Loop 004** with TLS: showing a pairing code with no server behind it would mislead the owner |
+| Route `/mcp` and `/pair`, mDNS `_pocketbrain._tcp`, protect CrossPoint's unauthenticated routes | Loop 004 |
+| Build in CI, size gate below 0x640000 | Done: CI job `crosspoint`, gate in `build.sh` |
+| Upload | **Never** without a tested restore and the owner's separate authorisation |
+
+Measured cost (Loop 003, x4pro):
+- static RAM +32 bytes;
+- flash +16 932 bytes;
+- `firmware.bin` 5 422 880 bytes, against 5 405 952 for unmodified CrossPoint.
 
 ## 4. License consequences
 
@@ -69,11 +85,12 @@ Steps for Loop 003 (proposed, nothing done yet):
 | Linking MIT code into a GPLv3 binary is allowed; the MIT files stay MIT as source | Established (MIT is GPL-compatible) |
 
 Consequences (proposed, owner to confirm in D-009):
-1. **The fork's firmware binary is distributed under GPLv3.** Every binary release must come with the complete corresponding source, including submodules and the exact library versions (a GitHub source archive leaves submodules out).
-2. **The Pocket Brain repository stays MIT.** Only the fork repository carries the GPLv3 obligations for the combined work.
+1. **The firmware binary is distributed under GPLv3** ([firmware/LICENSE](../firmware/LICENSE)). Every binary release must come with the complete corresponding source, including submodules and the exact library versions (a GitHub source archive leaves submodules out).
+2. **Pocket Brain's libraries stay MIT.** The `firmware/` folder (patches and overlay) is GPL-3.0-or-later, because it only exists as part of the combined work. The rest of the repository stays MIT.
 3. **Removing wolfSSL later** (replacing it with mbedTLS, Apache-2.0, which ships with ESP-IDF) would make a permissive binary possible again. That is a large change in CrossPoint (OTA, OPDS, LCP) and is not planned.
 4. LGPL-2.1 parts (Arduino-ESP32, arduinoWebSockets) remain: GPLv3 distribution with full source satisfies them.
-5. The Loop 001 release checklist in [third-party-licenses.md](third-party-licenses.md) applies to the fork.
+5. The Loop 001 release checklist in [third-party-licenses.md](third-party-licenses.md) applies to every firmware release.
+6. wolfSSL 5.7.2 file headers say "GPL version 2 … or (at your option) any later version" (read in Loop 003), so distributing the whole binary under GPLv3 is allowed.
 
 ## 5. Device safety
 
@@ -82,4 +99,4 @@ Installing CrossPoint or the fork on the X4 Pro is a **flash write**. It needs:
 - a documented and tested restore path,
 - a new explicit authorisation from the owner for that exact action.
 
-None of this is done in Loop 002.
+None of this is done in Loop 002 or Loop 003. The full facts and the install plan are in [x4pro-flash-map.md](x4pro-flash-map.md).

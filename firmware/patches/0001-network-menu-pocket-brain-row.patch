@@ -1,0 +1,42 @@
+diff --git a/src/activities/network/NetworkModeSelectionActivity.cpp b/src/activities/network/NetworkModeSelectionActivity.cpp
+index fbb075d..3dc5a2f 100644
+--- a/src/activities/network/NetworkModeSelectionActivity.cpp
++++ b/src/activities/network/NetworkModeSelectionActivity.cpp
+@@ -21,6 +21,7 @@ struct ModeRow {
+ 
+ constexpr ModeRow MODE_ROWS[] = {
+     {NetworkMode::JOIN_NETWORK, StrId::STR_JOIN_NETWORK, StrId::STR_JOIN_DESC, UIIcon::Wifi},
++    {NetworkMode::POCKET_BRAIN, StrId::STR_POCKET_BRAIN, StrId::STR_POCKET_BRAIN_DESC, UIIcon::Text},
+     {NetworkMode::CONNECT_CALIBRE, StrId::STR_CALIBRE_WIRELESS, StrId::STR_CALIBRE_DESC, UIIcon::Library},
+     {NetworkMode::CREATE_HOTSPOT, StrId::STR_CREATE_HOTSPOT, StrId::STR_HOTSPOT_DESC, UIIcon::Hotspot},
+     {NetworkMode::OPDS_BROWSER, StrId::STR_OPDS_BROWSER, StrId::STR_OPDS_DESC, UIIcon::Book},
+diff --git a/src/activities/network/NetworkModeSelectionActivity.h b/src/activities/network/NetworkModeSelectionActivity.h
+index f23de81..3e579ca 100644
+--- a/src/activities/network/NetworkModeSelectionActivity.h
++++ b/src/activities/network/NetworkModeSelectionActivity.h
+@@ -4,11 +4,12 @@
+ 
+ #include "activities/UiListActivity.h"
+ 
+-enum class NetworkMode { JOIN_NETWORK, CONNECT_CALIBRE, CREATE_HOTSPOT, USB_DRIVE, OPDS_BROWSER };
++enum class NetworkMode { JOIN_NETWORK, CONNECT_CALIBRE, CREATE_HOTSPOT, USB_DRIVE, OPDS_BROWSER, POCKET_BRAIN };
+ 
+ /**
+  * NetworkModeSelectionActivity presents the user with a choice:
+  * - "Join a Network" - Connect to an existing WiFi network (STA mode)
++ * - "Pocket Brain" - Notebook memory for coding agents (Pocket Brain addition)
+  * - "Calibre Wireless" - Use Calibre wireless device transfers
+  * - "Create Hotspot" - Create an Access Point that others can connect to (AP mode)
+  * - "OPDS Browser" - Browse OPDS catalogs, or add a server when none is configured.
+@@ -25,9 +26,9 @@ class NetworkModeSelectionActivity final : public UiListActivity {
+   explicit NetworkModeSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
+ 
+ #if FREEINK_CAP_USB_MSC
+-  static constexpr int MAX_ITEM_COUNT = 5;
++  static constexpr int MAX_ITEM_COUNT = 6;
+ #else
+-  static constexpr int MAX_ITEM_COUNT = 4;
++  static constexpr int MAX_ITEM_COUNT = 5;
+ #endif
+ 
+   void onModeSelected(NetworkMode mode);

@@ -1,14 +1,15 @@
 # Roadmap
 
-Pocket Brain is built in loops (see [LOOP.md](LOOP.md)). Each loop is reviewed and accepted by the owner before the next starts. This roadmap is a plan, not a promise. Dates are not set.
+Pocket Brain is built in loops (see [LOOP.md](LOOP.md)). Each loop is reviewed and accepted by the owner. Since 2026-12-15 the owner lets software loops follow each other without a stop in between, up to a release candidate; device writes still need a separate authorisation. Progress: [loops/TRACKER.md](loops/TRACKER.md). This roadmap is a plan, not a promise. Dates are not set.
 
 | Loop | Theme | Main outcome | Hardware actions |
 |---|---|---|---|
 | **001** | Foundation and audit | Public repo, docs, host-tested core, `pbcard`, non-destructive hardware audit, backup and recovery plan | None (inventory only) |
 | **002** | X4 Pro retarget and MCP slice on the host | Authenticated MCP over HTTP (tokens, device-confirmed pairing, 2026-07-28 + 2025-11-25), `pbsim`, e2e test in CI, X4 Pro firmware build, ESP32-S3 resources, TLS/secrets risks, tunnel study and prototype, CrossPoint/GPL plan | None (one authorised read-only security query; owner-made backup) |
-| 003 | CrossPoint fork | Pocket Brain activity and routes inside a CrossPoint fork; notes on microSD; measured flash and heap | First write **only** after a second backup read, a documented restore and a new authorisation |
-| 004 | Hardening and remote | TLS with pinned certificate, rate limits, more tools; tunnel through the official client, then native | — |
-| 005+ | V2 | Compact semantic index on microSD, embeddings and PARA classification via remote API or archivist | — |
+| **003** | CrossPoint integration and memory engine | Pinned CrossPoint + 3 patches + Pocket Brain screen, built in CI with a size gate; `pb_memory` BM25 search and 3 read tools; X4 Pro flash map from the backup | None |
+| 004 | Security | Device MCP server over HTTPS (certificate pinned in the pairing QR), pairing screen, tokens in NVS (hashes only), failed-auth rate limit, CrossPoint's unauthenticated routes guarded | None |
+| 005 | Release candidate | Artifacts with SHA-256 manifest, GPLv3 source bundle, flash and rollback procedure, static analysis, known limits, pre-flash checklist; then the owner's separate authorisation is asked | **Hard stop** before any write |
+| 006+ | Remote and V2 | Tunnel through the official client, then native; embeddings as an extra ranking signal; PARA classification by the archivist | — |
 
 ## Principles that shape the order
 

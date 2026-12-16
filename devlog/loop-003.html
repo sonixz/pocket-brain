@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 003 — CrossPoint integration, X4 Pro flash map and the first memory engine · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.nav{font-size:14px;color:var(--muted)}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:12.5px;line-height:1.45}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 003 — CrossPoint integration, X4 Pro flash map and the first memory engine</h1>
+<p class="lead">2026-12-15 · A coding agent can now ask the notebook "what do I know about X" and get the best notes back, with an excerpt, in one call. The X4 Pro firmware now builds from CrossPoint with a Pocket Brain screen. It has never been put on the device.</p>
+
+<h2>Why</h2>
+<p>The owner asked for a run of software loops that ends in a firmware ready for a first upload. The product's first priority is a memory that coding agents can query on the device. This loop builds that memory, puts it inside CrossPoint without losing any CrossPoint feature, and reads the real flash layout of the owner's unit so the first install can be planned safely.</p>
+
+<h2>What changed</h2>
+<ul>
+<li><strong>Memory engine</strong> (<code>lib/pb_memory</code>, MIT). A bounded BM25 search over the notes: titles and tags count three times more than the body. Three new read tools: <code>pb_memory_search</code>, <code>pb_read_note</code>, <code>pb_list_notes</code>. A note captured by an agent can be searched at once. Every path goes through the Loop 001 path guard first.</li>
+<li><strong>Firmware</strong> (<code>firmware/</code>, GPLv3). A pinned CrossPoint commit, three small patches (one menu row, its dispatch, English and French strings), a Pocket Brain screen, and a note store on the microSD. <code>build.sh</code> refuses any other CrossPoint commit, checks what the patches touch, and fails when the image is too big for its slot. CI builds it.</li>
+<li><strong>Flash map</strong> (<code>docs/x4pro-flash-map.md</code>), read offline from the owner's backup file:
+<ul>
+<li>the unit boots app0;</li>
+<li>its NVS uses the same format ESP-IDF 5.5 writes;</li>
+<li>CrossPoint never touches the stock littlefs partition.</li>
+</ul>
+The install plan is one write of the app image at 0x10000. The bootloader and the partition table are not written.</li>
+<li><strong>Agent server on the device: not yet.</strong> The owner asked that no token travel in clear. The device server and its pairing screen therefore come with TLS in Loop 004 (D-018).</li>
+</ul>
+
+<h2>As an agent sees it (README walkthrough, run as written)</h2>
+<pre>$ curl -s … -H 'Authorization: Bearer &lt;token&gt;' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pb_memory_search","arguments":{"query":"e-ink reader"}}}' \
+  http://127.0.0.1:8765/mcp
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"- Projects/reader.md (Reader project, score 0.77): Notes about the e-ink reader and its battery. \n"}],
+ "isError":false,"structuredContent":{"results":[{"path":"Projects/reader.md","title":"Reader project","score":0.774,
+ "excerpt":"Notes about the e-ink reader and its battery. "}]}}}</pre>
+
+<h2>The end-to-end test, memory steps</h2>
+<pre>== 6b. memory: the read token searches, reads and lists the card
+- Resources/esp32.md (esp32, score 1.57): ESP32-S3 has 8 MB of PSRAM on the X4 Pro.
+- Projects/pocket-brain.md (Pocket Brain, score 1.08): A notebook on the X4 Pro e-ink reader with an MCP server for coding agents.
+pb_read_note Areas/garden.md      -&gt; "# Garden\nWater the tomatoes every morning.\n"
+pb_read_note ../../etc/passwd     -&gt; isError: "invalid note path: path must not contain '.' or '..'"
+pb_list_notes                     -&gt; Areas/garden.md, Inbox/e2e-c8d045.md, Projects/pocket-brain.md, Resources/esp32.md
+== 6c. memory: the note captured by the writer is found by search
+- Inbox/e2e-c8d045.md (E2E, score 3.28): Idea from the e2e test
+E2E PASS</pre>
+
+<h2>Firmware size</h2>
+<table>
+<tr><th>Build (x4pro)</th><th>Static RAM</th><th>Flash used</th><th>firmware.bin</th></tr>
+<tr><td>CrossPoint at the pinned commit, unmodified</td><td>113 676 B</td><td>5 400 682 B</td><td>5 405 952 B</td></tr>
+<tr><td>With Pocket Brain (screen + memory engine)</td><td>113 708 B</td><td>5 417 614 B</td><td>5 422 880 B</td></tr>
+<tr><td>Limit (CrossPoint app slot)</td><td>—</td><td>—</td><td>6 553 600 B</td></tr>
+</table>
+
+<h2>Checks</h2>
+<ul>
+<li><code>make test</code>: 55 + 186 + 72 checks, 0 failures (ASan/UBSan) — passed</li>
+<li><code>make e2e</code>: E2E PASS, now with search, read, list, path traversal and capture-then-search — passed</li>
+<li><code>make lint</code>, <code>make format-check</code>, <code>make scan</code> (100 files clean) — passed</li>
+<li><code>firmware/build.sh</code>: pinned commit verified, patches applied, build SUCCESS, size gate passed — passed (local)</li>
+<li><code>pio run -e x4pro</code> (standalone skeleton) — passed</li>
+<li>Pocket Brain screen on the real X4 Pro — <strong>not run</strong> (no device action is allowed)</li>
+</ul>
+
+<h2>What is left</h2>
+<ul>
+<li>Loop 004: HTTPS on the device with the certificate pinned in the pairing QR; pairing screen; tokens in NVS; rate limit; CrossPoint's open web routes.</li>
+<li>Loop 005: release candidate, flash and rollback procedure, pre-flash checklist.</li>
+<li>Owner: second backup read, tested restore, confirmation of D-002, D-009 and D-011 to D-018.</li>
+</ul>
+<p class="nav">Mission: <code>loops/003-mission.md</code> · Report: <code>loops/003-report.json</code> · Tracker: <code>loops/TRACKER.md</code></p>
+</main>
+</body>
+</html>
