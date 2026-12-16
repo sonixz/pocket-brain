@@ -102,7 +102,7 @@ std::string_view fold_letter(std::string_view title, std::size_t i, std::size_t&
     return kLower.substr(static_cast<std::size_t>(c - 'A'), 1);
   }
   if (c >= '0' && c <= '9') {
-    return kLower.substr(static_cast<std::size_t>(26 + (c - '0')), 1);
+    return kLower.substr(26U + static_cast<std::size_t>(c - '0'), 1);
   }
   if (i + 1 < title.size()) {
     const auto next = static_cast<unsigned char>(title[i + 1]);
