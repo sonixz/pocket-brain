@@ -312,8 +312,10 @@ void PocketBrainActivity::renderReady(int top) {
   std::snprintf(text, sizeof text, "%s: %u", tr(STR_PB_AGENTS), static_cast<unsigned>(service->tokens().size()));
   renderer.drawText(UI_12_FONT_ID, x, y, text);
   y += line;
-  std::snprintf(text, sizeof text, "%s: %u KB + PSRAM %u KB", tr(STR_PB_MEMORY),
+  // The largest internal block matters most: a TLS handshake needs about 45 KB of it.
+  std::snprintf(text, sizeof text, "%s: %u KB (max %u) + PSRAM %u KB", tr(STR_PB_MEMORY),
                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),
                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
   renderer.drawText(SMALL_FONT_ID, x, y, text);
 }
