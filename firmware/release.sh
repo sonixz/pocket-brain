@@ -6,7 +6,7 @@
 #     build-info.json      commits, tool versions, sizes, hashes, install offset
 #     <name>-source.tar.gz GPLv3 corresponding source (see SOURCE.md inside)
 #     SHA256SUMS           sha256sum -c SHA256SUMS
-# Usage: firmware/release.sh [tag] [work-dir]   (defaults: rc1, build/release-work)
+# Usage: firmware/release.sh [tag] [work-dir]   (defaults: rc2, build/release-work)
 # Refuses a dirty Git tree unless PB_RELEASE_ALLOW_DIRTY=1 (then marked dirty).
 # Never uploads, never opens a serial port: it only compiles and packs.
 set -euo pipefail
@@ -14,7 +14,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
 # shellcheck disable=SC1091
 source "$HERE/crosspoint.lock"
-TAG=${1:-rc1}
+TAG=${1:-rc2}
 WORK=${2:-$ROOT/build/release-work}
 NAME="pocket-brain-x4pro-$TAG"
 OUT="$ROOT/build/release/$NAME"

@@ -207,6 +207,10 @@ void test_engine() {
   CHECK(engine.search("solar", 5).size() == 1);
   CHECK(slugify("Meeting notes: Q3!") == "meeting-notes-q3");
   CHECK(slugify("!!!") == "note");
+  CHECK(slugify("Décisions de la Loop 002") == "decisions-de-la-loop-002");
+  CHECK(slugify("Œuvre à Noël, façade ÆSIR straße") == "oeuvre-a-noel-facade-aesir-strasse");
+  CHECK(slugify("日本語 notes") == "notes");
+  CHECK(slugify(std::string(30, 'a') + " ééééééééééé").size() == 40);
   CHECK(slugify(std::string(80, 'a')).size() == 40);
 }
 

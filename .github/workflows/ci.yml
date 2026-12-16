@@ -85,7 +85,7 @@ jobs:
       - name: Patch scope
         run: bash firmware/scripts/check-patches.sh
       - name: Release candidate (build, size gate, source bundle, SHA256SUMS)
-        run: bash firmware/release.sh rc1 build/crosspoint
+        run: bash firmware/release.sh rc2 build/crosspoint
       - name: Reproducible (second build in another directory, same bytes)
         run: |
           bash firmware/build.sh build/crosspoint-b
@@ -96,8 +96,8 @@ jobs:
       - name: Release folder as a workflow artifact (never a GitHub Release)
         uses: actions/upload-artifact@v4
         with:
-          name: pocket-brain-x4pro-rc1-${{ github.sha }}
-          path: build/release/pocket-brain-x4pro-rc1/
+          name: pocket-brain-x4pro-rc2-${{ github.sha }}
+          path: build/release/pocket-brain-x4pro-rc2/
           retention-days: 30
 
   gitleaks:

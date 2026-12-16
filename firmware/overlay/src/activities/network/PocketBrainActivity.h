@@ -6,6 +6,7 @@
 #include <string>
 
 #include "activities/Activity.h"
+#include "components/OptionPopup.h"
 
 namespace pocketbrain {
 class PocketBrainService;
@@ -22,6 +23,12 @@ enum class PocketBrainState { PREPARING, WIFI, STARTING, READY, PAIRING, AGENTS,
  * - PAIRING: shows the code and a QR code (host, port, code, pin, IP); when an
  *   agent asks, shows its name and permission: Confirm = approve, Back = deny;
  * - AGENTS: paired agents; Left/Right select, Confirm twice = revoke.
+ *
+ * Touch boards (the X4 Pro has no Confirm or Back key): a tap on READY opens a
+ * menu (pair an agent, agents); a pending request opens an Approve/Deny popup
+ * by itself; a tap on AGENTS opens the list of agents to revoke, then asks
+ * again before revoking. Every choice goes through CrossPoint's OptionPopup,
+ * which also answers the side keys.
  *
  * CrossPoint's own file-transfer web server (plain HTTP, no authentication) is
  * never started from here, so it is off while the agent server runs.
@@ -43,6 +50,12 @@ class PocketBrainActivity final : public Activity {
   void renderReady(int top);
   void renderPairing(int top);
   void renderAgents(int top);
+  void renderTouchHint(StrId hint);
+  void startPairing();
+  void showMenuPopup();
+  void showApprovalPopup();
+  void showRevokePopup();
+  void confirmRevoke(int index);
 
   PocketBrainState state = PocketBrainState::PREPARING;
   std::unique_ptr<pocketbrain::PocketBrainService> service;
@@ -52,4 +65,6 @@ class PocketBrainActivity final : public Activity {
   int agentIndex = 0;
   bool revokeArmed = false;
   unsigned long lastPersist = 0;
+  OptionPopup popup;
+  bool approvalPopupShown = false;  // one automatic popup per pending request
 };
