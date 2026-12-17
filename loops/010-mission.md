@@ -25,7 +25,7 @@ Nothing is installed on the device in this loop. RC4 stays.
 - **Sessions.** Deep work and unwinding are logged as timed sessions. A deep work session ends with one satisfaction question.
 
 ### Proposed by the agent, not confirmed
-- **Indicator set** (D-031). Five morning gauges (sleep, energy, mood, body, calm), hours slept, a day rating, connection, time outside, and the session and count habits. Motivation is replaced by calm, which changes the five gauges of D-029.
+- **Indicator set** (D-031). Hours slept, six morning gauges (sleep, energy, mood, body, calm, motivation), pain, a day rating, and the good and bad habits. The first proposal replaced motivation by calm; the owner kept motivation the same evening, and asked for the good and bad sections, pain, his own drink unit and a dots view. Calm as a sixth gauge and the list of habits are still proposals.
 - **Direction marks in Trends.** A neutral mark against the previous period. Loop 009 chose no arrows.
 
 ### Deferred

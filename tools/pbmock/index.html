@@ -85,6 +85,12 @@ body { background: var(--desk); color: var(--ink); font: 16px/1.5 var(--font); }
           <button type="button" id="lang-en" aria-pressed="false">English</button>
           <button type="button" id="lang-fr" aria-pressed="false">Français</button>
         </div>
+        <div class="row" role="group" aria-labelledby="tiles-label">
+          <span id="tiles-label" data-i18n="pTiles">Good habits on the Today page</span>
+          <button type="button" id="tiles-4" aria-pressed="false">4</button>
+          <button type="button" id="tiles-6" aria-pressed="false">6</button>
+          <button type="button" id="tiles-8" aria-pressed="false">8</button>
+        </div>
         <label for="opt-delay"><input type="checkbox" id="opt-delay"><span data-i18n="pDelay">Simulate the e-ink refresh delay</span></label>
         <label for="opt-avatar"><input type="checkbox" id="opt-avatar"><span data-i18n="pAvatar">Show the companion</span></label>
         <div class="row"><button type="button" id="reset" data-i18n="pReset">Start the day again</button></div>
@@ -133,9 +139,26 @@ window.addEventListener('error', (e) => {
 const STR = {
   en: {
     today: 'Today', trends: 'Trends', journal: 'Journal', readiness: 'Readiness',
-    g_sleep: 'Sleep', g_energy: 'Energy', g_mood: 'Mood', g_body: 'Body', g_calm: 'Calm',
+    g_sleep: 'Sleep', g_energy: 'Energy', g_mood: 'Mood', g_body: 'Body', g_calm: 'Calm', g_motivation: 'Motivation',
+    a_motivation: ['no drive', 'ready to push'], q_motivation: 'How motivated do you feel today?',
+    guide: 'Guide', how_score: '0 to 100', how_gauge: '1 to 10 · morning', how_hours: 'hours · morning', how_rating: '1 to 10 · evening',
+    how_session: 'minutes · timer', how_auto: 'minutes · automatic', how_min: 'minutes', how_yn: 'yes or no', how_count: 'count',
+    i_readiness: 'The average of your morning gauges, from 0 to 100. Shown with at least 3 answers. Not a medical score.',
+    i_sleep: 'How well you slept. Rested and fresh, or a broken night?',
+    i_energy: 'Your physical energy when you get up. Drained, or ready to go?',
+    i_mood: 'How you feel inside. Low, or in good spirits?',
+    i_body: 'Aches, stiffness or tension in general. A pain in one place has its own question.',
+    i_calm: 'Stress, the other way round. Tense and worried, or at peace?',
+    i_motivation: 'Your drive. The urge to build and go further, or no taste for anything?',
+    guideHint: 'Tap a line to see its history.', pTiles: 'Good habits on the Today page',
+    goodHabits: 'Good habits', badHabits: 'Bad habits', tGood: 'Good habits', tBad: 'Bad habits',
+    badWeek: 'days without this week: {0}', badfree: 'Days without', how_badfree: 'computed',
+    i_badfree: 'Days with no bad habit at all. Each bad habit also has its own line below.',
+    daysFree: 'Days without', daysWithBad: 'Days with', stdDrinks: 'Std drinks',
+    vBars: 'Bars', vDots: 'Dots', lgDone: 'done', lgZero: 'zero logged', lgNone: 'nothing logged',
+    lgHigh: 'high', lgMid: 'middle', lgLow: 'low', lgNoCheck: 'no check-in', lgHappened: 'happened', lgNot: 'none',
     a_sleep: ['very badly', 'very well'], a_energy: ['drained', 'full of energy'], a_mood: ['low', 'great'],
-    a_body: ['in pain', 'at ease'], a_calm: ['very stressed', 'very calm'], a_day: ['not at all', 'fully'],
+    a_body: ['very sore', 'at ease'], a_pain: ['mild', 'worst imaginable'], a_calm: ['very stressed', 'very calm'], a_day: ['not at all', 'fully'],
     vsAvg: 'vs 30-day avg ({0})', checkinAt: 'Check-in {0}', checkinsToday: '{0} check-ins today',
     habits: 'Habits', weekOf: 'week of {0}', done: 'Done', min: 'min', dShort: 'd',
     barHint: 'Tap a tile to log. Undo shows up here.', undo: 'Undo', removed: 'Removed: {0}',
@@ -151,12 +174,15 @@ const STR = {
     checkin: 'Check-in', checkinIntro: 'How are you, from 1 to 10? A line can stay empty.',
     needMore: '{0} more answers for a readiness score', needOne: '1 more answer for a readiness score',
     checkinSaved: 'Check-in saved', p7: '7 d', p30: '30 d', p90: '90 d',
-    trendsLine: 'Check-ins {0}/{1} · arrows: vs the {1} days before', tapRow: 'Tap a line for details.',
+    trendsLine: 'Check-ins {0}/{1} · vs the {1} days before', tapRow: 'Tap a line for details.',
     average: 'Average', lowest: 'Lowest', highest: 'Highest', total: 'Total', daysWith: 'Days with',
     daysLogged: 'Days logged', daysDone: 'Days done', daysNo: 'Days without',
-    calLegend: 'Empty box: zero logged. Dot: nothing logged.', attention: 'Lower: {0}',
-    q_pain: 'Where does it hurt?', painLabel: 'Pain', ctxPain: 'Optional. It helps to see what comes back.',
-    painOpts: ['Head', 'Back', 'Neck or shoulders', 'Joints', 'Somewhere else'], avgShort: 'avg',
+    calLegend: 'Empty box: zero logged. Dot: nothing logged.', calFree: 'Black box: a day without. Empty box: a day with.', noted: 'logged', attention: 'Lower: {0}',
+    q_pain: 'Does anything hurt?', painLabel: 'Pain', ctxPain: 'One tap. It helps to see what comes back.',
+    painOpts: ['No pain', 'Head', 'Back', 'Neck, shoulders', 'Joints', 'Somewhere else'],
+    q_painlevel: 'How strong is the pain?', painLevelLabel: 'Pain level', ctxPainLevel: 'Where: {0}',
+    painToday: 'Pain: {0} {1}/10', painTodayNoLevel: 'Pain: {0}', avgPain: 'Avg intensity',
+    painWhere: 'Where: {0}', painNone: 'No pain logged in this period.', avgShort: 'avg',
     weeklyReview: 'WEEKLY REVIEW', byClaude: 'by Claude', viaClaude: 'via Claude',
     journalHint: 'To write: tell Claude "add to my journal".',
     review: 'A steady week: {0} check-ins, average readiness {1} ({2} vs the week before). Deep work: {3} in {4} sessions, {5} of them satisfying. Reading on {6} days out of 7. To try next week: an evening check-in, to compare with the mornings.',
@@ -166,7 +192,7 @@ const STR = {
     q_energy_m: 'How is your energy this morning?', q_sleep: 'How well did you sleep?', q_mood: 'How is your mood?',
     q_body: 'How does your body feel?', q_calm: 'How calm do you feel?',
     q_focus: 'What is your priority today?', q_day: 'How satisfied are you with your day?',
-    tFeel: 'How I feel', tDid: 'What I did', refLabel: 'Reference:',
+    tFeel: 'How I feel',
     ctxScale: 'Yesterday: {0} · 30-day average: {1}', ctxAvg: '30-day average: {0}',
     ctxNothingY: 'Nothing logged for last night ({0}).', ctxFocus: 'It will be marked on the Today page.',
     ctxAlready: 'Already logged today: {0}. Add more?', ctxNone: 'Nothing logged today.',
@@ -178,10 +204,10 @@ const STR = {
     asOf: 'As of {0}', wake: 'Press Power to wake', asleep: 'z z',
     weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], letters: 'MTWTFSS',
     months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-    sc_today: 'Today', sc_morning: 'Morning, before the routine', sc_routine: 'Morning routine', sc_question: 'Question about last night',
+    sc_today: 'Today', sc_tiles4: 'Today with 4 good habits', sc_tiles8: 'Today with 8 good habits', sc_guide: 'Guide: how I feel', sc_guidedid: 'Guide: good habits', sc_guidebad: 'Guide: bad habits', sc_bad: 'Trends: bad habits', sc_painq: 'Morning: does anything hurt?', sc_painlevel: 'Morning: how strong is the pain?', sc_pain: 'Pain over 30 days', sc_dots: 'Trends: good habits as dots', sc_dotsbad: 'Trends: bad habits as dots', sc_morning: 'Morning, before the routine', sc_routine: 'Morning routine', sc_question: 'Question about last night',
     sc_summary: 'Routine summary', sc_evening: 'Evening', sc_eveningq: 'Evening routine', sc_minutes: 'Start or add a session', sc_timer: 'Deep work in progress',
-    sc_unwind: 'Unwinding', sc_rate: 'End of a session',
-    sc_checkin: 'Quick check-in', sc_trends: 'Trends: how I feel', sc_habits: 'Trends: what I did', sc_detail: 'One habit in detail', sc_journal: 'Journal',
+    sc_unwind: 'A break in progress', sc_rate: 'End of a session',
+    sc_checkin: 'Quick check-in', sc_trends: 'Trends: how I feel', sc_habits: 'Trends: good habits', sc_detail: 'One habit in detail', sc_journal: 'Journal',
     sc_entry: 'Journal entry', sc_sleep: 'Sleep screen',
     kLeft: 'Side key ◀', kHome: 'Home', kRight: 'Side key ▶', kPower: 'Power',
     pTitle: 'Pocket Habit simulator',
@@ -196,9 +222,26 @@ const STR = {
   },
   fr: {
     today: "Aujourd'hui", trends: 'Tendances', journal: 'Journal', readiness: 'Forme',
-    g_sleep: 'Sommeil', g_energy: 'Énergie', g_mood: 'Humeur', g_body: 'Corps', g_calm: 'Calme',
+    g_sleep: 'Sommeil', g_energy: 'Énergie', g_mood: 'Humeur', g_body: 'Corps', g_calm: 'Calme', g_motivation: 'Motivation',
+    a_motivation: ['le goût de rien', 'envie de foncer'], q_motivation: "Quelle est ta motivation aujourd'hui ?",
+    guide: 'Guide', how_score: '0 à 100', how_gauge: '1 à 10 · matin', how_hours: 'heures · matin', how_rating: '1 à 10 · soir',
+    how_session: 'minutes · chrono', how_auto: 'minutes · automatique', how_min: 'minutes', how_yn: 'oui ou non', how_count: 'nombre',
+    i_readiness: 'La moyenne de tes jauges du matin, de 0 à 100. Affichée dès 3 réponses. Pas un score médical.',
+    i_sleep: 'La qualité de ta nuit. Reposé, ou une nuit hachée ?',
+    i_energy: 'Ton énergie physique au lever. Vidé, ou prêt à partir ?',
+    i_mood: 'Ton moral. À plat, ou de bonne humeur ?',
+    i_body: 'Courbatures, raideurs ou tensions en général. Une douleur précise a sa propre question.',
+    i_calm: "Le stress, à l'envers. Tendu et inquiet, ou tranquille ?",
+    i_motivation: "Ton élan. L'envie de créer et d'aller plus loin, ou le goût de rien ?",
+    guideHint: 'Touche une ligne pour voir son historique.', pTiles: "Bonnes habitudes sur la page Aujourd'hui",
+    goodHabits: 'Bonnes habitudes', badHabits: 'Mauvaises habitudes', tGood: 'Bonnes', tBad: 'Mauvaises',
+    badWeek: 'jours sans cette semaine : {0}', badfree: 'Jours sans', how_badfree: 'calculé',
+    i_badfree: 'Jours sans aucune mauvaise habitude. Chaque mauvaise habitude a aussi sa ligne plus bas.',
+    daysFree: 'Jours sans', daysWithBad: 'Jours avec', stdDrinks: 'Verres std',
+    vBars: 'Barres', vDots: 'Points', lgDone: 'fait', lgZero: 'zéro noté', lgNone: 'rien de noté',
+    lgHigh: 'haut', lgMid: 'moyen', lgLow: 'bas', lgNoCheck: 'pas de check-in', lgHappened: 'arrivé', lgNot: 'aucun',
     a_sleep: ['très mal', 'très bien'], a_energy: ['vidé', "plein d'énergie"], a_mood: ['à plat', 'au top'],
-    a_body: ['douleurs', "à l'aise"], a_calm: ['très stressé', 'très calme'], a_day: ['pas du tout', 'pleinement'],
+    a_body: ['très courbaturé', "à l'aise"], a_pain: ['légère', 'la pire imaginable'], a_calm: ['très stressé', 'très calme'], a_day: ['pas du tout', 'pleinement'],
     vsAvg: 'vs moyenne 30 j ({0})', checkinAt: 'Check-in {0}', checkinsToday: "{0} check-ins aujourd'hui",
     habits: 'Habitudes', weekOf: 'semaine du {0}', done: 'Fait', min: 'min', dShort: 'j',
     barHint: 'Touche une tuile pour noter. Annuler apparaît ici.', undo: 'Annuler', removed: 'Retiré : {0}',
@@ -214,12 +257,15 @@ const STR = {
     checkin: 'Check-in', checkinIntro: 'Comment ça va, de 1 à 10 ? Une ligne peut rester vide.',
     needMore: 'Encore {0} réponses pour calculer la Forme', needOne: 'Encore 1 réponse pour calculer la Forme',
     checkinSaved: 'Check-in enregistré', p7: '7 j', p30: '30 j', p90: '90 j',
-    trendsLine: "Check-ins {0}/{1} · flèches : vs les {1} j d'avant", tapRow: 'Touche une ligne pour le détail.',
+    trendsLine: "Check-ins {0}/{1} · vs les {1} jours d'avant", tapRow: 'Touche une ligne pour le détail.',
     average: 'Moyenne', lowest: 'Plus bas', highest: 'Plus haut', total: 'Total', daysWith: 'Jours avec',
     daysLogged: 'Jours notés', daysDone: 'Jours faits', daysNo: 'Jours sans',
-    calLegend: 'Case vide : zéro noté. Point : rien de noté.', attention: 'Plus bas : {0}',
-    q_pain: 'Où as-tu mal ?', painLabel: 'Douleur', ctxPain: 'Facultatif. Ça aide à voir ce qui revient.',
-    painOpts: ['Tête', 'Dos', 'Cou ou épaules', 'Articulations', 'Ailleurs'], avgShort: 'moy.',
+    calLegend: 'Case vide : zéro noté. Point : rien de noté.', calFree: 'Case noire : jour sans. Case vide : jour avec.', noted: 'noté', attention: 'Plus bas : {0}',
+    q_pain: 'As-tu mal quelque part ?', painLabel: 'Douleur', ctxPain: 'Un tap. Ça aide à voir ce qui revient.',
+    painOpts: ['Aucune douleur', 'Tête', 'Dos', 'Cou, épaules', 'Articulations', 'Ailleurs'],
+    q_painlevel: 'À quel point ça fait mal ?', painLevelLabel: 'Intensité', ctxPainLevel: 'Où : {0}',
+    painToday: 'Douleur : {0} {1}/10', painTodayNoLevel: 'Douleur : {0}', avgPain: 'Intensité moy.',
+    painWhere: 'Où : {0}', painNone: 'Aucune douleur notée sur la période.', avgShort: 'moy.',
     weeklyReview: 'REVUE DE LA SEMAINE', byClaude: 'par Claude', viaClaude: 'via Claude',
     journalHint: 'Pour écrire : dis à Claude "ajoute à mon journal".',
     review: "Semaine régulière : {0} check-ins, Forme moyenne {1} ({2} vs la semaine d'avant). Deep work : {3} en {4} sessions, dont {5} satisfaisantes. Lecture {6} jours sur 7. À essayer la semaine prochaine : un check-in le soir, pour comparer avec les matins.",
@@ -229,7 +275,7 @@ const STR = {
     q_energy_m: 'Comment est ton énergie ce matin ?', q_sleep: 'As-tu bien dormi ?', q_mood: 'Comment est ton humeur ?',
     q_body: 'Comment se sent ton corps ?', q_calm: 'Te sens-tu calme ?',
     q_focus: "Quelle est ta priorité aujourd'hui ?", q_day: 'Es-tu satisfait de ta journée ?',
-    tFeel: 'Mon état', tDid: 'Mes habitudes', refLabel: 'Repère :',
+    tFeel: 'Mon état',
     ctxScale: 'Hier : {0} · moyenne 30 j : {1}', ctxAvg: 'Moyenne 30 j : {0}',
     ctxNothingY: 'Rien de noté pour hier soir ({0}).', ctxFocus: "Elle sera marquée sur la page Aujourd'hui.",
     ctxAlready: "Déjà noté aujourd'hui : {0}. En ajouter ?", ctxNone: "Rien de noté aujourd'hui.",
@@ -241,10 +287,10 @@ const STR = {
     asOf: 'État au {0}', wake: 'Appuie sur Power pour reprendre', asleep: 'z z',
     weekdays: ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'], letters: 'LMMJVSD',
     months: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
-    sc_today: "Aujourd'hui", sc_morning: 'Matin, avant la routine', sc_routine: 'Routine du matin', sc_question: 'Question sur hier soir',
+    sc_today: "Aujourd'hui", sc_tiles4: "Aujourd'hui avec 4 bonnes habitudes", sc_tiles8: "Aujourd'hui avec 8 bonnes habitudes", sc_guide: 'Guide : mon état', sc_guidedid: 'Guide : bonnes habitudes', sc_guidebad: 'Guide : mauvaises habitudes', sc_bad: 'Tendances : mauvaises habitudes', sc_painq: 'Matin : as-tu mal quelque part ?', sc_painlevel: 'Matin : à quel point ?', sc_pain: 'Douleur sur 30 jours', sc_dots: 'Tendances : bonnes habitudes en points', sc_dotsbad: 'Tendances : mauvaises habitudes en points', sc_morning: 'Matin, avant la routine', sc_routine: 'Routine du matin', sc_question: 'Question sur hier soir',
     sc_summary: 'Résumé de la routine', sc_evening: 'Soir', sc_eveningq: 'Routine du soir', sc_minutes: 'Démarrer ou ajouter une session', sc_timer: 'Deep work en cours',
-    sc_unwind: 'Décrocher', sc_rate: "Fin d'une session",
-    sc_checkin: 'Check-in rapide', sc_trends: 'Tendances : mon état', sc_habits: 'Tendances : mes habitudes', sc_detail: 'Une habitude en détail', sc_journal: 'Journal',
+    sc_unwind: 'Une pause en cours', sc_rate: "Fin d'une session",
+    sc_checkin: 'Check-in rapide', sc_trends: 'Tendances : mon état', sc_habits: 'Tendances : bonnes habitudes', sc_detail: 'Une habitude en détail', sc_journal: 'Journal',
     sc_entry: 'Entrée du journal', sc_sleep: 'Écran de veille',
     kLeft: 'Touche côté ◀', kHome: 'Home', kRight: 'Touche côté ▶', kPower: 'Power',
     pTitle: 'Simulateur Pocket Habit',
@@ -259,43 +305,75 @@ const STR = {
   },
 };
 
-// The indicators besides the five morning gauges.
+// The indicators besides the morning gauges.
 // unit: min, count, yn (yes or no), hours, rating (1 to 10). tile: false keeps it off the Today page
 // (it is asked in a routine). ask: the evening question. askAfter: asked the next morning when the
 // day before was not logged. session: started with a timer. rate: the session ends with a
 // satisfaction question. presets: target lengths in minutes. hidden: kept off the sleep screen.
-// watch: something to keep an eye on, not to encourage. ref: a published reference point, shown
-// for context and never as a goal.
+// watch: a bad habit. std: standard drinks in one tap. one: what one tap means. info: what it means, shown in the guide
+// and on its detail page, with a reference point from public guidance where one exists.
 const HABITS = [
+  { key: 'pain', unit: 'rating', tile: false, name: { en: 'Pain', fr: 'Douleur' },
+    how: { en: '0 to 10 · morning', fr: '0 à 10 · matin' },
+    info: { en: 'Where it hurts and how strong, from 1 (mild) to 10 (worst). No pain is one tap and counts as 0.', fr: 'Où tu as mal et à quel point, de 1 (légère) à 10 (la pire). Aucune douleur : un tap, et ça compte 0.' } },
   { key: 'sleephours', unit: 'hours', tile: false, name: { en: 'Sleep (h)', fr: 'Sommeil (h)' },
-    ref: { en: 'AASM, SRS: 7 hours or more a night', fr: 'AASM, SRS : 7 heures ou plus par nuit' } },
-  { key: 'day', unit: 'rating', tile: false, name: { en: 'Day rating', fr: 'Ma journée' } },
+    info: { en: 'Hours of sleep last night, roughly. Reference: 7 hours or more.', fr: 'Heures dormies cette nuit, à peu près. Repère : 7 heures ou plus.' } },
+  { key: 'day', unit: 'rating', tile: false, name: { en: 'Day rating', fr: 'Ma journée' },
+    info: { en: 'Asked in the evening: how satisfied are you with your day?', fr: 'Demandé le soir : es-tu satisfait de ta journée ?' } },
   { key: 'deepwork', unit: 'min', session: true, rate: true, name: { en: 'Deep work', fr: 'Deep work' },
     ask: { en: 'Any deep work today?', fr: "Du deep work aujourd'hui ?" },
-    ref: { en: 'Progress on meaningful work lifts the day', fr: 'Avancer sur ce qui compte porte la journée' } },
-  { key: 'unwind', unit: 'min', session: true, presets: [10, 15], name: { en: 'Unwind', fr: 'Décrocher' },
-    ask: { en: 'Did you take time to unwind?', fr: 'As-tu pris le temps de décrocher ?' },
-    ref: { en: 'Short breaks lift energy (2022 review)', fr: "Courtes pauses : plus d'énergie (revue 2022)" } },
+    info: { en: 'Focused work on one thing, no interruptions. Each session ends with: did I move forward?', fr: 'Travail concentré sur une seule chose, sans interruption. Chaque session finit par : ai-je avancé ?' } },
+  { key: 'unwind', unit: 'min', session: true, presets: [10, 15], name: { en: 'Break', fr: 'Décrocher' },
+    ask: { en: 'Did you take a real break today?', fr: 'As-tu pris le temps de décrocher ?' },
+    info: { en: 'A real break of 10 to 15 minutes. No screen, no task: think of nothing.', fr: "Une vraie pause de 10 à 15 minutes. Pas d'écran, pas de tâche : penser à rien." } },
   { key: 'exercise', unit: 'min', session: true, name: { en: 'Exercise', fr: 'Exercice' },
     ask: { en: 'Did you move today?', fr: "As-tu bougé aujourd'hui ?" },
-    ref: { en: 'WHO: 150 to 300 min a week, moderate', fr: 'OMS : 150 à 300 min par semaine, modéré' } },
-  { key: 'reading', unit: 'min', auto: true, name: { en: 'Reading', fr: 'Lecture' } },
-  { key: 'outside', unit: 'yn', name: { en: 'Outside', fr: 'Dehors' },
+    info: { en: 'Anything that makes you breathe harder: fast walk, bike, gym, sport. Reference: 150 min a week.', fr: 'Tout ce qui te fait respirer plus fort : marche rapide, vélo, gym, sport. Repère : 150 min par semaine.' } },
+  { key: 'strength', unit: 'yn', name: { en: 'Strength', fr: 'Muscu' },
+    ask: { en: 'Did you do strength training today?', fr: "As-tu fait de la musculation aujourd'hui ?" },
+    info: { en: 'Muscle work: weights, push-ups, resistance bands. Reference: 2 days a week or more.', fr: 'Travail musculaire : poids, pompes, élastiques. Repère : 2 jours par semaine ou plus.' } },
+  { key: 'outside', unit: 'min', session: true, name: { en: 'Time outside', fr: 'Dehors' },
     ask: { en: 'Did you spend time outside today?', fr: "As-tu passé du temps dehors aujourd'hui ?" },
-    ref: { en: '2 h a week in nature goes with better health', fr: 'Nature, 2 h/sem. : liée à une meilleure santé' } },
-  { key: 'connection', unit: 'yn', tile: false, name: { en: 'Connection', fr: 'Lien social' },
+    info: { en: 'Time outdoors in daylight: a walk, a park, the yard. Reference: about 2 hours a week.', fr: 'Temps dehors à la lumière du jour : marche, parc, cour. Repère : environ 2 heures par semaine.' } },
+  { key: 'reading', unit: 'min', auto: true, name: { en: 'Reading', fr: 'Lecture' },
+    info: { en: 'Minutes read on this reader. Counted by itself, nothing to enter.', fr: 'Minutes lues sur cette liseuse. Compté tout seul, rien à entrer.' } },
+  { key: 'connection', unit: 'yn', name: { en: 'Social', fr: 'Social' },
     ask: { en: 'Did you have a real moment with someone today?', fr: "As-tu eu un vrai moment avec quelqu'un aujourd'hui ?" },
-    ref: { en: 'Social connection protects health (US, 2023)', fr: 'Le lien social protège la santé (É.-U., 2023)' } },
-  { key: 'alcohol', unit: 'count', hidden: true, watch: true, name: { en: 'Alcohol', fr: 'Alcool' },
+    info: { en: 'A real moment with someone: a meal, a call, a good talk. Messages do not count.', fr: "Un vrai moment avec quelqu'un : un repas, un appel, une bonne discussion. Pas les textos." } },
+  { key: 'stretching', unit: 'yn', name: { en: 'Stretching', fr: 'Étirements' },
+    ask: { en: 'Did you stretch today?', fr: "T'es-tu étiré aujourd'hui ?" },
+    info: { en: 'A few minutes of stretching or mobility. One tap when it is done.', fr: "Quelques minutes d'étirements ou de mobilité. Un tap quand c'est fait." } },
+  // Bad habits (watch). One tap is one of the owner's own drinks; std converts it to standard drinks.
+  { key: 'alcohol', unit: 'count', hidden: true, watch: true, std: 1.4, name: { en: 'Alcohol', fr: 'Alcool' },
+    one: { en: '1 = a 473 ml can at 5%', fr: '1 = une canette de 473 ml à 5 %' },
     ask: { en: 'Any alcohol today?', fr: "As-tu bu de l'alcool aujourd'hui ?" },
     askAfter: { en: 'Did you drink alcohol last night?', fr: "As-tu bu de l'alcool hier soir ?" },
-    ref: { en: 'Canada 2023: low risk at 2 drinks a week', fr: 'Canada 2023 : risque faible à 2 verres/sem.' } },
+    info: { en: 'One tap is your usual drink: here a 473 ml can at 5%, or 1.4 standard drinks. Low risk: 2 a week.', fr: 'Un tap = ta conso : ici 473 ml à 5 %, soit 1,4 verre standard. Risque faible : 2 verres standard par semaine.' } },
+  { key: 'herb', unit: 'count', hidden: true, watch: true, name: { en: 'Spice', fr: 'Herbe' },
+    ask: { en: 'Any spice today?', fr: "As-tu pris de l'herbe aujourd'hui ?" },
+    askAfter: { en: 'Any spice last night?', fr: "As-tu pris de l'herbe hier soir ?" },
+    info: { en: 'Each time is one tap. The name is yours: a label can be as discreet as you want.', fr: "Chaque fois, un tap. Le nom t'appartient : il peut être aussi discret que tu veux." } },
+  { key: 'junkfood', unit: 'yn', hidden: true, watch: true, name: { en: 'Junk food', fr: 'Malbouffe' },
+    ask: { en: 'Did you eat junk food today?', fr: "As-tu mangé de la malbouffe aujourd'hui ?" },
+    info: { en: 'Fast food, chips, sweets, soft drinks. One tap is enough: yes, it happened today.', fr: "Fast-food, chips, sucreries, boissons gazeuses. Un tap suffit : oui, c'est arrivé." } },
+  { key: 'scrolling', unit: 'yn', hidden: true, watch: true, name: { en: 'Scrolling', fr: 'Scroll' },
+    ask: { en: 'Did you get lost in scrolling today?', fr: "T'es-tu perdu à scroller aujourd'hui ?" },
+    info: { en: 'Time lost in short videos or feeds. One tap is enough: yes, it happened today.', fr: "Du temps perdu dans les vidéos courtes ou les fils. Un tap suffit : oui, c'est arrivé." } },
 ];
-const TILES = HABITS.filter((h) => h.tile !== false);
+// The Today page has two sections. Good habits are tiles, in three sizes the owner can compare.
+// Bad habits are a row of compact tiles.
+const GOODSETS = {
+  4: ['deepwork', 'unwind', 'exercise', 'outside'],
+  6: ['deepwork', 'unwind', 'exercise', 'outside', 'reading', 'connection'],
+  8: ['deepwork', 'unwind', 'exercise', 'strength', 'outside', 'reading', 'connection', 'stretching'],
+};
+const BAD = ['alcohol', 'herb', 'junkfood', 'scrolling'];
+const ROUTINE_ONLY = ['sleephours', 'day', 'connection']; // Always recorded, with or without a tile.
 const RATED = ['score', 'gauge', 'hours', 'rating']; // Summarised by an average, not a total.
-// The five morning gauges, 1 to 10. They follow the short wellness questionnaires used in sport:
-// sleep quality, fatigue (energy), mood, soreness (body) and stress (calm).
-const GAUGES = ['sleep', 'energy', 'mood', 'body', 'calm'];
+// The morning gauges, 1 to 10. Five follow the short wellness questionnaires used in sport: sleep
+// quality, fatigue (energy), mood, soreness (body) and stress (calm). Motivation is the owner's own.
+const GAUGES = ['sleep', 'energy', 'mood', 'body', 'calm', 'motivation'];
+const noGauges = () => GAUGES.map(() => null);
 const MIN_ANSWERS = 3;
 
 const JOURNAL = [
@@ -319,10 +397,11 @@ const REVIEW_BACK = 3; // Written on the Sunday before the simulated day.
 const DAYS = 180;          // Two full 90-day periods, so every trend has a previous period.
 const T = DAYS - 1;        // Index of the simulated day.
 const BASE = Date.UTC(2026, 11, 16);
-let G = [];                // Per day: five gauge values, or null when there was no check-in.
+let G = [];                // Per day: one value per gauge, or null when there was no check-in.
 let HV = {};               // Per habit: one value per day.
 let SN = {}, SO = {};       // Per habit and day: sessions done, and how many were satisfying.
 let HK = {};               // Per habit: whether the day was logged at all. A logged zero is not a missing day.
+let PL = [];               // Per day: where it hurt (an index in painOpts), 0 for nowhere.
 
 function rng(seed) {
   return () => {
@@ -341,9 +420,12 @@ const sum = (a) => a.reduce((s, v) => s + v, 0);
 function buildData() {
   const r = rng(20261216);
   const pick = (a) => a[Math.floor(r() * a.length)];
-  G = [];
+  // Pain has its own generator, so that the rest of the data does not depend on it.
+  const pr = rng(20261217);
+  let hurt = 0, place = 0, strength = 0;
+  G = []; PL = [];
   HABITS.forEach((h) => { HV[h.key] = []; HK[h.key] = []; SN[h.key] = []; SO[h.key] = []; });
-  const offset = [0.2, -0.3, 0.5, 0.1, 0];
+  const offset = [0.2, -0.3, 0.5, 0.1, 0, 0.15];
   for (let i = 0; i < DAYS; i++) {
     const wd = dow(i);
     HABITS.forEach((h) => { SN[h.key].push(0); SO[h.key].push(0); });
@@ -359,14 +441,23 @@ function buildData() {
     const moved = r() < 0.48;
     HV.exercise.push(moved ? pick([20, 30, 30, 45, 60]) : 0);
     HV.reading.push(r() < 0.85 ? pick([10, 15, 20, 25, 30, 40, 55]) : 0);
-    HV.outside.push(r() < 0.55 ? 1 : 0);
+    HV.outside.push(r() < 0.6 ? pick([15, 20, 30, 30, 45, 60]) : 0);
     HV.connection.push(r() < 0.6 ? 1 : 0);
     HV.alcohol.push(wd === 4 || wd === 5 ? (r() < 0.6 ? 1 + Math.floor(r() * 3) : 0) : (r() < 0.1 ? 1 : 0));
+    HABITS.forEach((h) => {
+      if (HV[h.key].length > i || RATED.includes(h.unit)) return;
+      HV[h.key].push(h.unit === 'yn' ? (r() < 0.4 ? 1 : 0) : h.unit === 'count' ? pick([0, 0, 0, 1, 1, 2]) : (r() < 0.5 ? pick([15, 30, 45]) : 0));
+    });
     const wave = 5.3 + 1.1 * Math.sin(i / 8) + 0.7 * (i / T) + (moved ? 0.4 : 0) + (HV.sleephours[i] - 7) * 0.3;
     const row = offset.map((o) => clamp(Math.round(wave + o + (r() - 0.5) * 3), 1, 10));
     G.push(r() > 0.14 ? row : null);
     HV.day.push(clamp(Math.round(wave + 0.6 + (r() - 0.5) * 3), 1, 10));
-    HABITS.forEach((h) => { HK[h.key].push(!!h.auto || (!RATED.includes(h.unit) && HV[h.key][i] > 0) || r() < 0.86); });
+    HABITS.forEach((h) => { if (h.key !== 'pain') HK[h.key].push(!!h.auto || (!RATED.includes(h.unit) && HV[h.key][i] > 0) || r() < 0.86); });
+    // Pain comes in short episodes: a place, a strength that fades over a few days.
+    if (hurt > 0) { hurt--; strength = Math.max(1, strength - 1); }
+    else if (pr() < 0.09) { hurt = Math.floor(pr() * 3); place = [2, 2, 2, 3, 3, 1, 4][Math.floor(pr() * 7)]; strength = 3 + Math.floor(pr() * 4); }
+    else { place = 0; strength = 0; }
+    HV.pain.push(strength); PL.push(place); HK.pain.push(G[i] != null);
   }
   // Days the journal refers to.
   HV.deepwork[T - 1] = 150; SN.deepwork[T - 1] = 2; SO.deepwork[T - 1] = 1; HK.deepwork[T - 1] = true;
@@ -379,30 +470,39 @@ function buildData() {
 
 const state = {
   lang: 'en', screen: 'today', period: 30, detail: 'deepwork', entry: 0, sheet: null,
-  draft: [null, null, null, null, null], checkins: [], undo: [], bar: null, chrono: null,
+  draft: noGauges(), checkins: [], undo: [], bar: null, chrono: null,
   clock: 14 * 60 + 32, delays: true, avatar: true, refreshes: 0,
   routine: null, focus: null, done: { morning: false, evening: false }, rating: null, trendPage: 'feel',
+  tiles: 6, guidePage: 'feel', trendView: 'bars',
 };
+const byKey = (k) => HABITS.find((h) => h.key === k);
+const goodNow = () => GOODSETS[state.tiles].map(byKey);
+const badNow = () => BAD.map(byKey);
+const tilesNow = () => goodNow().concat(badNow());
+const inUse = () => HABITS.filter((h) => h.tile === false || ROUTINE_ONLY.includes(h.key) || GOODSETS[state.tiles].includes(h.key) || BAD.includes(h.key));
 
 function startDay(kind) {
   buildData();
   HABITS.forEach((h) => { HV[h.key][T] = 0; HK[h.key][T] = !!h.auto; SN[h.key][T] = 0; SO[h.key][T] = 0; });
+  PL[T] = 0;
   state.rating = null;
   state.undo = []; state.bar = null; state.chrono = null; state.sheet = null;
-  state.draft = [null, null, null, null, null];
+  state.draft = noGauges();
   state.routine = null; state.focus = null; state.done = { morning: false, evening: false };
   if (kind === 'morning') {
     state.checkins = [];
     state.clock = 7 * 60 + 38;
   } else {
-    state.checkins = [{ time: 7 * 60 + 42, g: [5, 7, 8, 7, 8] }];
+    state.checkins = [{ time: 7 * 60 + 42, g: [5, 7, 8, 7, 8, 6] }];
     HV.sleephours[T] = 6; HK.sleephours[T] = true;
+    HV.pain[T] = 3; PL[T] = 2; HK.pain[T] = true;
     state.done.morning = true; state.focus = 'deepwork';
     state.clock = kind === 'evening' ? 21 * 60 + 5 : 14 * 60 + 32;
     const late = kind === 'evening';
     HV.deepwork[T] = late ? 210 : 90; SN.deepwork[T] = late ? 2 : 1; SO.deepwork[T] = 1; HK.deepwork[T] = true;
     HV.unwind[T] = late ? 25 : 10; SN.unwind[T] = late ? 2 : 1; HK.unwind[T] = true;
     HV.reading[T] = late ? 35 : 20;
+    HV.outside[T] = 20; SN.outside[T] = 1; HK.outside[T] = true;
   }
   recomputeToday();
 }
@@ -447,7 +547,7 @@ const clockText = () => dateShort(T) + ' · ' + hhmm(state.clock);
 function deltaText(h, delta) {
   if (h.unit === 'min') return '+' + fmtMin(delta);
   if (h.unit === 'count') return '+' + delta;
-  return t('done').toLowerCase();
+  return h.watch ? t('noted') : t('done').toLowerCase();
 }
 
 // ---- Renderer --------------------------------------------------------------------------------
@@ -584,21 +684,31 @@ const moodOf = (rd) => (rd == null ? 'sleep' : rd >= 66 ? 'up' : rd >= 45 ? 'mid
 
 // ---- Metrics ---------------------------------------------------------------------------------
 
+// The bad habits as a family: a day counts as 1 when none of them is above zero.
+const BADFREE = { key: 'badfree', kind: 'yn', group: true };
+const PAGES = ['feel', 'good', 'bad'];
 function metrics(page) {
   const gauges = [{ key: 'readiness', kind: 'score', max: 100 }]
     .concat(GAUGES.map((k, i) => ({ key: k, kind: 'gauge', gi: i, max: 10 })));
-  const rest = HABITS.map((h) => ({ key: h.key, kind: h.unit, habit: h, max: RATED.includes(h.unit) ? 10 : undefined }));
+  const rest = inUse().map((h) => ({ key: h.key, kind: h.unit, habit: h, max: RATED.includes(h.unit) ? 10 : undefined }));
   const feel = gauges.concat(rest.filter((m) => RATED.includes(m.kind)));
   const did = rest.filter((m) => !RATED.includes(m.kind));
-  return page === 'feel' ? feel : page === 'did' ? did : feel.concat(did);
+  const good = did.filter((m) => !m.habit.watch);
+  const bad = [BADFREE].concat(did.filter((m) => m.habit.watch));
+  return page === 'feel' ? feel : page === 'good' ? good : page === 'bad' ? bad : feel.concat(good, bad);
 }
 function mval(m, i) {
   if (i < 0 || i > T) return null;
   if (m.kind === 'score') return readinessOf(G[i]);
   if (m.kind === 'gauge') return G[i] && G[i][m.gi] != null ? G[i][m.gi] : null;
+  if (m.group) {
+    const hs = badNow();
+    if (!hs.some((h) => HK[h.key][i])) return null;
+    return hs.some((h) => HV[h.key][i] > 0) ? 0 : 1;
+  }
   return HK[m.key][i] ? HV[m.key][i] : null;
 }
-const mlabel = (m) => (m.kind === 'score' ? t('readiness') : m.kind === 'gauge' ? t('g_' + m.key) : hname(m.habit));
+const mlabel = (m) => (m.group ? t('badfree') : m.kind === 'score' ? t('readiness') : m.kind === 'gauge' ? t('g_' + m.key) : hname(m.habit));
 function agg(m, a, b) {
   const vs = [];
   for (let i = a; i <= b; i++) { const v = mval(m, i); if (v != null) vs.push(v); }
@@ -607,6 +717,7 @@ function agg(m, a, b) {
 }
 function aggText(m, A) {
   if (A.value == null) return '—';
+  if (m.key === 'pain') return A.active + ' ' + t('dShort');
   if (m.kind === 'score') return String(Math.round(A.value));
   if (m.kind === 'gauge' || m.kind === 'rating') return num1(A.value);
   if (m.kind === 'hours') return num1(A.value) + ' h';
@@ -655,7 +766,12 @@ function periodControl(x, y) {
 }
 
 function drawToday() {
-  header(t('today'), clockText());
+  text(t('today'), 16, 13, 'Lb');
+  text(clockText(), 414, 19, 'S', 'K', 'r');
+  frame(428, 11, 34, 34, 17, 2);
+  ctext('?', 445, 11, 34, 'Mb');
+  zone(416, 0, 64, 56, () => go('guide'));
+  rect(0, 54, W, 2);
   const row = G[T], rd = readinessOf(row);
   frame(16, 68, 448, 160, 12, 2);
   if (!row) {
@@ -687,73 +803,115 @@ function drawToday() {
         if (row[i] == null || avg == null || row[i] - avg > -0.8) return;
         if (!low || row[i] - avg < low.d) low = { k, d: row[i] - avg };
       });
-      const line = low ? t('attention', t('g_' + low.k)) : n > 1 ? t('checkinsToday', n) : t('checkinAt', hhmm(state.checkins[n - 1].time));
+      const where = HK.pain[T] && PL[T] ? t('painOpts')[PL[T]].toLowerCase() : null;
+      const line = where ? (HV.pain[T] ? t('painToday', where, HV.pain[T]) : t('painTodayNoLevel', where)) : low ? t('attention', t('g_' + low.k)) : n > 1 ? t('checkinsToday', n) : t('checkinAt', hhmm(state.checkins[n - 1].time));
       text(fit(line, 'S', 200), 32, 198, 'S');
     }
     rect(242, 84, 1, 128);
     GAUGES.forEach((k, i) => {
-      const y = 82 + i * 27, v = row[i];
+      const y = (GAUGES.length > 5 ? 79 : 82) + i * (GAUGES.length > 5 ? 23 : 27), v = row[i];
       text(t('g_' + k), 254, y, 'S');
       rect(342, y + 6, 90, 10, 'LG');
       if (v != null) rect(342, y + 6, Math.round(v * 9), 10, 'K');
       text(v == null ? '—' : String(Math.round(v)), 452, y, 'S', 'K', 'r');
     });
   }
-  text(t('habits'), 16, 238, 'Mb');
-  text(t('weekOf', dayMonth(T - dow(T))), 464, 242, 'S', 'K', 'r');
-  TILES.forEach((h, i) => tile(h, 16 + (i % 2) * 228, 270 + Math.floor(i / 2) * 132, 220, 124));
+  text(t('goodHabits'), 16, 236, 'Mb');
+  text(t('weekOf', dayMonth(T - dow(T))), 464, 240, 'S', 'K', 'r');
+  const good = goodNow(), size = good.length <= 4 ? 'L' : good.length <= 6 ? 'M' : 'S';
+  const pitch = TILE[size].h + (size === 'L' ? 8 : size === 'M' ? 6 : 4);
+  good.forEach((h, i) => tile(h, 16 + (i % 2) * 228, 266 + Math.floor(i / 2) * pitch, 220, size));
+  const by = 266 + Math.ceil(good.length / 2) * pitch + (size === 'L' ? 6 : 2);
+  const bad = badNow(), bg = bad.length > 3 ? 4 : 6, bw = Math.floor((448 - (bad.length - 1) * bg) / bad.length);
+  let free = 0;
+  for (let i = T - dow(T); i <= T; i++) if (mval(BADFREE, i) === 1) free++;
+  text(t('badHabits'), 16, by, 'Mb');
+  text(t('badWeek', free), 464, by + 4, 'S', 'K', 'r');
+  bad.forEach((h, i) => badTile(h, 16 + i * (bw + bg), by + 28, bw));
   drawBar();
   tabs('today');
 }
 
-function tile(h, x, y, w, hh) {
+// Three tile sizes: large for 4 good habits, medium for 6, small for 8. The small one keeps the
+// name, today's value, the week's total and the action, and drops the day marks.
+const TILE = {
+  L: { h: 124, name: 9, val: 41, bw: 64, bh: 44, by: 38, icon: 20, marks: { y: 94, s: 16, p: 22 }, wk: 92 },
+  M: { h: 92, name: 8, val: 32, bw: 60, bh: 38, by: 30, icon: 18, marks: { y: 72, s: 12, p: 18 }, wk: 67 },
+  S: { h: 73, name: 5, val: 33, bw: 54, bh: 32, by: 34, icon: 16, marks: null, wk: 8 },
+};
+function tile(h, x, y, w, size) {
+  const L = TILE[size], hh = L.h;
   const v = HV[h.key][T];
   const running = state.chrono && state.chrono.key === h.key;
   const focus = state.focus === h.key;
+  const monday = T - dow(T);
+  let week = 0, days = 0;
+  for (let d = 0; d < 7; d++) {
+    const i = monday + d;
+    if (i > T) continue;
+    if (HV[h.key][i] > 0) { week += HV[h.key][i]; days++; }
+    if (!L.marks) continue;
+    const sx = x + 12 + d * L.marks.p, sy = y + L.marks.y, q = L.marks.s;
+    if (HV[h.key][i] > 0) rect(sx, sy, q, q);
+    else if (HK[h.key][i]) frame(sx, sy, q, q, 0, 1);
+    else rect(sx + q / 2 - 2, sy + q / 2 - 2, 4, 4);
+    if (i === T) rect(sx, sy + q + 3, q, size === 'L' ? 3 : 2);
+  }
+  const wk = h.unit === 'min' ? fmtMin(week) : h.unit === 'count' ? String(week) : days + '/7';
   frame(x, y, w, hh, 12, focus ? 4 : 2);
-  text(fit(hname(h), 'Mb', h.auto || focus ? w - 96 : w - 24), x + 12, y + 9, 'Mb');
-  if (h.auto || focus) text(focus ? t('focusTag') : 'auto', x + w - 12, y + 12, 'S', 'K', 'r');
+  const tag = size === 'S' ? '' : focus ? t('focusTag') : h.auto ? 'auto' : '';
+  const room = size === 'S' ? w - 32 - tw(wk, 'S') : tag ? w - 96 : w - 24;
+  text(fit(hname(h), 'Mb', room), x + 12, y + L.name, 'Mb');
+  if (tag) text(tag, x + w - 12, y + L.name + (size === 'M' ? 5 : 3), 'S', 'K', 'r');
+  text(wk, x + w - 12, y + L.wk, 'S', 'K', 'r');
   let val;
   if (running) val = fmtMin(state.clock - state.chrono.start);
   else if (!HK[h.key][T]) val = '—';
   else if (h.unit === 'min') val = fmtMin(v);
   else if (h.unit === 'count') val = String(v);
   else val = v ? t('done') : t('no');
-  if (running) { iconPlay(x + 22, y + 56, 18, 'K'); text(val, x + 40, y + 41, 'Lb'); }
-  else text(val, x + 12, y + 41, 'Lb');
-  const bx = x + w - 76, by = y + 38;
+  if (running) { iconPlay(x + 22, y + L.val + 15, 18, 'K'); text(val, x + 40, y + L.val, 'Lb'); }
+  else text(val, x + 12, y + L.val, 'Lb');
+  const bx = x + w - L.bw - 12, by = y + L.by;
   if (!h.auto) {
-    if (h.unit === 'yn' && !v) { rrect(bx, by, 64, 44, 10, 'W'); frame(bx, by, 64, 44, 10, 2); }
-    else rrect(bx, by, 64, 44, 10, 'K');
-    if (running) iconStop(bx + 32, by + 22, 20, 'W');
-    else if (h.session) iconPlay(bx + 32, by + 22, 20, 'W');
-    else if (h.unit === 'min') ctext('+', bx + 32, by - 1, 44, 'Lb', 'W');
-    else if (h.unit === 'count') ctext('+1', bx + 32, by, 44, 'Lb', 'W');
-    else if (v) iconCheck(bx + 32, by + 22, 22, 'W');
+    if (h.unit === 'yn' && !v) { rrect(bx, by, L.bw, L.bh, 10, 'W'); frame(bx, by, L.bw, L.bh, 10, 2); }
+    else rrect(bx, by, L.bw, L.bh, 10, 'K');
+    const cx = bx + L.bw / 2, cy = by + L.bh / 2;
+    if (running) iconStop(cx, cy, L.icon, 'W');
+    else if (h.session) iconPlay(cx, cy, L.icon, 'W');
+    else if (h.unit === 'min') ctext('+', cx, by - 1, L.bh, 'Lb', 'W');
+    else if (h.unit === 'count') ctext('+1', cx, by, L.bh, size === 'L' ? 'Lb' : 'Mb', 'W');
+    else if (v) iconCheck(cx, cy, L.icon + 2, 'W');
   }
-  const monday = T - dow(T);
-  let week = 0, days = 0;
-  for (let d = 0; d < 7; d++) {
-    const i = monday + d, sx = x + 12 + d * 22, sy = y + 94;
-    if (i > T) continue;
-    if (HV[h.key][i] > 0) { rect(sx, sy, 16, 16); week += HV[h.key][i]; days++; }
-    else if (HK[h.key][i]) frame(sx, sy, 16, 16, 0, 1);
-    else rect(sx + 6, sy + 6, 4, 4);
-    if (i === T) rect(sx, sy + 19, 16, 3);
-  }
-  const wk = h.unit === 'min' ? fmtMin(week) : h.unit === 'count' ? String(week) : days + '/7';
-  text(wk, x + w - 12, y + 92, 'S', 'K', 'r');
   zone(x, y, w, hh, () => tapTile(h));
+}
+
+// A bad habit: a compact tile. One tap adds one, or marks the day.
+function badTile(h, x, y, w) {
+  const v = HV[h.key][T], known = HK[h.key][T];
+  let week = 0;
+  for (let i = T - dow(T); i <= T; i++) week += h.unit === 'yn' ? (HV[h.key][i] > 0 ? 1 : 0) : HV[h.key][i];
+  frame(x, y, w, 64, 10, 2);
+  const wk = String(week);
+  text(fit(hname(h), 'S', w - 18 - tw(wk, 'S')), x + 6, y + 6, 'S');
+  text(wk, x + w - 7, y + 6, 'S', 'K', 'r');
+  text(!known ? '—' : h.unit === 'yn' ? (v ? t('yes') : t('no')) : String(v), x + 7, y + 27, 'Lb');
+  const bx = x + w - 45, top = y + 29;
+  if (h.unit === 'yn' && !v) { rrect(bx, top, 38, 28, 8, 'W'); frame(bx, top, 38, 28, 8, 2); }
+  else rrect(bx, top, 38, 28, 8, 'K');
+  if (h.unit === 'count') ctext('+1', bx + 19, top, 28, 'Mb', 'W');
+  else if (v) iconCheck(bx + 19, top + 14, 16, 'W');
+  zone(x, y, w, 64, () => tapTile(h));
 }
 
 function drawBar() {
   const top = state.undo[state.undo.length - 1];
-  frame(16, 672, 448, 52, 10, 1);
-  if (state.bar) { text(fit(state.bar, 'S', 424), 28, 688, 'S'); return; }
-  if (!top) { text(fit(t('barHint'), 'S', 424), 28, 688, 'S'); return; }
+  frame(16, 676, 448, 50, 10, 1);
+  if (state.bar) { text(fit(state.bar, 'S', 424), 28, 691, 'S'); return; }
+  if (!top) { text(fit(t('barHint'), 'S', 424), 28, 691, 'S'); return; }
   const h = habit(top.key);
-  text(fit(hname(h) + ' ' + deltaText(h, top.delta) + ' · ' + (top.sat ? t('satTag' + top.sat) : hhmm(top.time)), 'M', 304), 28, 685, 'M');
-  button(340, 678, 118, 40, t('undo'), {}, undoLast);
+  text(fit(hname(h) + ' ' + deltaText(h, top.delta) + ' · ' + (top.sat ? t('satTag' + top.sat) : hhmm(top.time)), 'M', 304), 28, 688, 'M');
+  button(340, 681, 118, 40, t('undo'), {}, undoLast);
 }
 
 function drawSheet() {
@@ -832,23 +990,24 @@ function drawRate() {
 function drawCheckin() {
   header(t('checkin'), clockText());
   text(fit(t('checkinIntro'), 'S', 448), 16, 62, 'S');
+  const six = GAUGES.length > 5, top = six ? 26 : 30, ch = six ? 44 : 52;
   GAUGES.forEach((k, i) => {
-    const y = 90 + i * 112, v = state.draft[i];
+    const y = (six ? 86 : 90) + i * (six ? 94 : 112), v = state.draft[i];
     text(t('g_' + k), 16, y, 'Mb');
     text(v == null ? '—' : v + ' / 10', 464, y, 'Mb', 'K', 'r');
     for (let n = 1; n <= 10; n++) {
       const x = 16 + (n - 1) * 45, on = v != null && n <= v;
-      if (on) rect(x, y + 30, 42, 52, 'K'); else frame(x, y + 30, 42, 52, 0, 1);
-      ctext(String(n), x + 21, y + 30, 52, 'S', on ? 'W' : 'K');
+      if (on) rect(x, y + top, 42, ch, 'K'); else frame(x, y + top, 42, ch, 0, 1);
+      ctext(String(n), x + 21, y + top, ch, 'S', on ? 'W' : 'K');
     }
-    zone(0, y + 22, W, 68, (px) => {
+    zone(0, y + top - 6, W, ch + 12, (px) => {
       const n = clamp(Math.floor((px - 16) / 45) + 1, 1, 10);
       state.draft[i] = state.draft[i] === n ? null : n;
       refresh();
     });
     const a = t('a_' + k);
-    text(a[0], 16, y + 86, 'S');
-    text(a[1], 464, y + 86, 'S', 'K', 'r');
+    text(a[0], 16, y + top + ch + 2, 'S');
+    text(a[1], 464, y + top + ch + 2, 'S', 'K', 'r');
   });
   rect(0, 656, W, 2);
   const answered = state.draft.filter((v) => v != null).length;
@@ -874,13 +1033,15 @@ function buildSteps(id) {
     steps.push({ type: 'scale', gauge: 1, q: 'q_energy_m', a: 'a_energy' });
     steps.push({ type: 'scale', gauge: 2, q: 'q_mood', a: 'a_mood' });
     steps.push({ type: 'scale', gauge: 3, q: 'q_body', a: 'a_body' });
+    steps.push({ type: 'pick', q: 'q_pain' });
     steps.push({ type: 'scale', gauge: 4, q: 'q_calm', a: 'a_calm' });
-    HABITS.filter((h) => h.askAfter && !HK[h.key][T - 1]).forEach((h) => steps.push({ type: 'count', habit: h.key, day: -1 }));
+    steps.push({ type: 'scale', gauge: 5, q: 'q_motivation', a: 'a_motivation' });
+    inUse().filter((h) => h.askAfter && !HK[h.key][T - 1]).forEach((h) => steps.push({ type: 'count', habit: h.key, day: -1 }));
     steps.push({ type: 'focus', q: 'q_focus' });
   } else {
     // The evening closes the day: one look back, then only what was not logged yet.
     steps.push({ type: 'rating', habit: 'day', day: 0, q: 'q_day', a: 'a_day' });
-    HABITS.filter((h) => h.ask && !HK[h.key][T]).forEach((h) => {
+    inUse().filter((h) => h.ask && !HK[h.key][T]).forEach((h) => {
       steps.push({ type: h.unit === 'min' ? 'minutes' : h.unit === 'count' ? 'count' : 'yn', habit: h.key, day: 0 });
     });
   }
@@ -896,7 +1057,7 @@ function startRoutine(id) {
   refresh();
 }
 function routineGauges(R) {
-  const g = [null, null, null, null, null];
+  const g = noGauges();
   R.steps.forEach((st, i) => { if (st.type === 'scale' && R.answers[i] != null) g[st.gauge] = R.answers[i]; });
   return g;
 }
@@ -913,6 +1074,7 @@ function stepContext(st) {
   }
   if (st.type === 'focus') return t('ctxFocus');
   if (st.type === 'pick') return t('ctxPain');
+  if (st.type === 'painlevel') { const R = state.routine; return t('ctxPainLevel', t('painOpts')[R.answers[R.steps.indexOf(st) - 1]] || ''); }
   if (st.type === 'hours') return t('ctxHours');
   if (st.type === 'rating') { const avg = agg({ kind: 'rating', key: st.habit }, T - 30, T - 1).value; return avg == null ? '' : t('ctxAvg', num1(avg)); }
   if (st.day < 0) return t('ctxNothingY', dateShort(T - 1));
@@ -923,11 +1085,12 @@ function stepLabel(st) {
   if (st.type === 'scale') return t('g_' + GAUGES[st.gauge]);
   if (st.type === 'focus') return t('focusLabel');
   if (st.type === 'pick') return t('painLabel');
+  if (st.type === 'painlevel') return t('painLevelLabel');
   return hname(habit(st.habit)) + (st.day < 0 ? ' (' + dayMonth(T - 1) + ')' : '');
 }
 function answerText(st, a) {
   if (a == null) return '—';
-  if (st.type === 'scale' || st.type === 'rating') return a + ' / 10';
+  if (st.type === 'scale' || st.type === 'rating' || st.type === 'painlevel') return a + ' / 10';
   if (st.type === 'hours') return (a === 5 ? '<6' : a === 9 ? '9+' : a) + ' h';
   if (st.type === 'focus') return a === 'none' ? '—' : hname(habit(a));
   if (st.type === 'pick') return t('painOpts')[a];
@@ -935,14 +1098,15 @@ function answerText(st, a) {
   if (!a) return st.day === 0 && HV[st.habit][T] ? t('nothing') : t('no');
   return st.type === 'minutes' ? '+' + fmtMin(a) : (st.day < 0 ? String(a) : '+' + a);
 }
+const PAINLEVEL = { type: 'painlevel', q: 'q_painlevel', a: 'a_pain' };
 function routineAnswer(v) {
   const R = state.routine, st = R.steps[R.step];
   R.answers[R.step] = v;
-  if (st.type === 'scale' && st.gauge === 3) {
-    // A low body score brings one optional follow-up question.
-    const next = R.steps[R.step + 1], has = !!next && next.type === 'pick';
-    if (v != null && v <= 4 && !has) { R.steps.splice(R.step + 1, 0, { type: 'pick', q: 'q_pain' }); R.answers.splice(R.step + 1, 0, null); }
-    if ((v == null || v > 4) && has) { R.steps.splice(R.step + 1, 1); R.answers.splice(R.step + 1, 1); }
+  if (st.type === 'pick') {
+    // A place that hurts brings one more question: how strong.
+    const next = R.steps[R.step + 1], has = !!next && next.type === 'painlevel';
+    if (v > 0 && !has) { R.steps.splice(R.step + 1, 0, PAINLEVEL); R.answers.splice(R.step + 1, 0, null); }
+    if (!(v > 0) && has) { R.steps.splice(R.step + 1, 1); R.answers.splice(R.step + 1, 1); }
   }
   R.step++;
   refresh();
@@ -979,7 +1143,7 @@ function drawRoutine() {
   if (st.type === 'hours') {
     [5, 6, 7, 8, 9].forEach((v, i) => choice(16 + i * 91, ay, 84, 96, v === 5 ? '<6' : v === 9 ? '9+' : String(v), 'XL', ans === v, () => routineAnswer(v)));
     text(t('hoursUnit'), 240, ay + 106, 'S', 'K', 'c');
-  } else if (st.type === 'scale' || st.type === 'rating') {
+  } else if (st.type === 'scale' || st.type === 'rating' || st.type === 'painlevel') {
     for (let v = 1; v <= 10; v++) {
       choice(16 + ((v - 1) % 5) * 91, ay + Math.floor((v - 1) / 5) * 104, 84, 96, String(v), 'XL', ans === v, () => routineAnswer(v));
     }
@@ -991,6 +1155,7 @@ function drawRoutine() {
     [0, 1, 2, 3, 4].forEach((v, i) => {
       choice(16 + i * 91, ay, 84, 96, v === 0 ? zero : v === 4 ? '4+' : (st.day === 0 && HV[st.habit][T] ? '+' : '') + v, v === 0 ? 'Mb' : 'XL', ans === v, () => routineAnswer(v));
     });
+    if (habit(st.habit).one) text(habit(st.habit).one[state.lang], 240, ay + 106, 'S', 'K', 'c');
   } else if (st.type === 'minutes') {
     const zero = HV[st.habit][T] ? t('nothing') : t('no');
     [0, 15, 30, 45, 60, 90].forEach((v, i) => {
@@ -1002,7 +1167,7 @@ function drawRoutine() {
   } else if (st.type === 'pick') {
     t('painOpts').forEach((label, i) => choice(16, ay + i * 58, 448, 50, label, 'Mb', ans === i, () => routineAnswer(i)));
   } else {
-    const opts = TILES.filter((h) => !h.hidden).map((h) => [h.key, hname(h)]).concat([['none', t('noFocus')]]);
+    const opts = tilesNow().filter((h) => !h.watch && !h.auto).slice(0, 5).map((h) => [h.key, hname(h)]).concat([['none', t('noFocus')]]);
     opts.forEach(([key, label], i) => choice(16, ay + i * 58, 448, 50, label, 'Mb', ans === key, () => routineAnswer(key)));
   }
   button(16, 724, 216, 60, t('skip'), {}, () => routineAnswer(ans == null ? null : ans));
@@ -1036,14 +1201,15 @@ function drawRoutineSummary() {
     text(t('readiness'), x, 134, 'M');
     text(String(rd), x + tw(t('readiness'), 'M') + 12, 120, 'XL');
   }
+  const sp = Math.min(44, Math.floor(440 / n)), so = Math.round((sp - 24) / 2);
   R.steps.forEach((st, i) => {
-    const y = 188 + i * 44;
+    const y = 188 + i * sp;
     rect(16, y, 448, 1);
-    text(fit(stepLabel(st), 'M', 280), 16, y + 10, 'M');
-    text(answerText(st, R.answers[i]), 464, y + 10, 'Mb', 'K', 'r');
-    zone(0, y, W, 44, () => { R.step = i; refresh(); });
+    text(fit(stepLabel(st), 'M', 280), 16, y + so, 'M');
+    text(answerText(st, R.answers[i]), 464, y + so, 'Mb', 'K', 'r');
+    zone(0, y, W, sp, () => { R.step = i; refresh(); });
   });
-  const end = 188 + n * 44;
+  const end = 188 + n * sp;
   rect(16, end, 448, 1);
   routineInsights(R).slice(0, 2).forEach((ln, i) => text(fit(ln, 'S', 448), 16, end + 12 + i * 24, 'S'));
   text(t('tapToEdit'), 16, 692, 'S');
@@ -1060,6 +1226,11 @@ function saveRoutine() {
       if (st.type === 'hours' || st.type === 'rating') HV[st.habit][T + st.day] = a; else HV[st.habit][T + st.day] += a;
     }
     if (st.type === 'focus') state.focus = a === 'none' ? null : a;
+    if (st.type === 'pick') {
+      const next = R.steps[i + 1];
+      HK.pain[T] = true; PL[T] = a;
+      HV.pain[T] = a > 0 ? (next && next.type === 'painlevel' ? R.answers[i + 1] : null) : 0;
+    }
   });
   state.done[R.id] = true;
   state.bar = t(R.id === 'morning' ? 'savedMorning' : 'savedEvening') + (rd == null ? '' : ' · ' + t('readiness') + ' ' + rd);
@@ -1086,31 +1257,117 @@ function chart(m, a, b, x, y, w, h, big) {
   return { max };
 }
 
+function pageTabs(cur, set) {
+  PAGES.forEach((id, i) => {
+    const x = 16 + i * 152, on = id === cur;
+    if (on) rrect(x, 66, 144, 40, 8, 'K'); else frame(x, 66, 144, 40, 8, 1);
+    ctext(t(id === 'feel' ? 'tFeel' : id === 'good' ? 'tGood' : 'tBad'), x + 72, 66, 40, on ? 'Mb' : 'M', on ? 'W' : 'K');
+    zone(x, 58, 144, 54, () => { set(id); refresh(); });
+  });
+}
+// The dots view: one dot per day, the way a paper habit tracker looks.
+// Level 3 is a full dot, 2 and 1 are smaller (for the 1 to 10 gauges), 0 is a ring (zero logged),
+// and -1 is a short dash (nothing logged), like the dash a tile shows for an unknown value.
+function dotLevel(m, v) {
+  if (v == null) return -1;
+  if (m.key === 'pain') return v === 0 ? 0 : v >= 7 ? 3 : v >= 4 ? 2 : 1;
+  if (m.kind === 'score') return v >= 67 ? 3 : v >= 40 ? 2 : 1;
+  if (m.kind === 'hours') return v >= 7 ? 3 : v >= 6 ? 2 : 1;
+  if (m.kind === 'gauge' || m.kind === 'rating') return v >= 7.5 ? 3 : v >= 5 ? 2 : 1;
+  return v > 0 ? 3 : 0;
+}
+function dot(cx, cy, d, level) {
+  if (level < 0) { const w = d > 10 ? 8 : 4; rect(Math.round(cx - w / 2), Math.round(cy) - (d > 10 ? 1 : 0), w, d > 10 ? 2 : 1); return; }
+  if (level === 0) { frame(Math.round(cx - d / 2), Math.round(cy - d / 2), d, d, d / 2, 1); return; }
+  const q = level === 3 ? d : level === 2 ? Math.max(5, Math.round(d * 0.6)) : Math.max(3, Math.round(d * 0.36));
+  rrect(Math.round(cx - q / 2), Math.round(cy - q / 2), q, q, q / 2, 'K');
+}
+function legend(items, y) {
+  let x = 16;
+  items.forEach(([lv, label]) => { dot(x + 5, y + 11, 9, lv); text(label, x + 15, y, 'S'); x += 15 + tw(label, 'S') + 16; });
+}
 function drawTrends() {
   header(t('trends'));
   periodControl(300, 8);
-  const P = state.period, page = state.trendPage === 'did' ? 'did' : 'feel', list = metrics(page);
-  ['feel', 'did'].forEach((id, i) => {
-    const x = 16 + i * 228, on = id === page;
-    if (on) rrect(x, 66, 220, 40, 8, 'K'); else frame(x, 66, 220, 40, 8, 1);
-    ctext(t(id === 'feel' ? 'tFeel' : 'tDid'), x + 110, 66, 40, on ? 'Mb' : 'M', on ? 'W' : 'K');
-    zone(x, 58, 220, 54, () => { state.trendPage = id; refresh(); });
+  const P = state.period, page = PAGES.includes(state.trendPage) ? state.trendPage : 'feel';
+  const dots = state.trendView === 'dots';
+  const list = metrics(page).filter((m) => !(dots && m.group));
+  pageTabs(page, (id) => { state.trendPage = id; });
+  text(fit(t('trendsLine', agg({ kind: 'score' }, T - P + 1, T).n, P), 'S', 304), 16, 114, 'S');
+  ['bars', 'dots'].forEach((id, i) => {
+    const x = 328 + i * 70, on = (id === 'dots') === dots;
+    if (on) rrect(x, 110, 66, 28, 8, 'K'); else frame(x, 110, 66, 28, 8, 1);
+    ctext(t(id === 'bars' ? 'vBars' : 'vDots'), x + 33, 110, 28, 'S', on ? 'W' : 'K');
+    zone(x - 2, 104, 70, 40, () => { state.trendView = id; refresh(); });
   });
-  text(fit(t('trendsLine', agg({ kind: 'score' }, T - P + 1, T).n, P), 'S', 448), 16, 114, 'S');
-  const watch = list.findIndex((x) => x.habit && x.habit.watch);
+  const top = dots ? 168 : 146;
+  const p = Math.min(64, Math.floor((700 - top) / list.length)), mid = Math.round(p / 2);
+  // Dots: one column per day. Ninety days wrap into three lines of thirty.
+  const cols = P === 90 ? 30 : P, lines = P === 90 ? 3 : 1, x0 = 152, cp = P === 7 ? 44 : 10, d = P === 7 ? 18 : 8;
+  if (dots) {
+    if (P === 7) for (let c = 0; c < 7; c++) text(t('letters')[dow(T - 6 + c)], x0 + c * cp + d / 2, 144, 'S', 'K', 'c');
+    else { text(dayMonth(T - P + 1), x0, 144, 'S'); text(dayMonth(T), x0 + (cols - 1) * cp + d, 144, 'S', 'K', 'r'); }
+    // A tick above each Monday, to find the weeks.
+    if (P === 30) for (let c = 0; c < 30; c++) if (dow(T - 29 + c) === 0) rect(x0 + c * cp + d / 2, 162, 1, 5);
+  }
   list.forEach((m, i) => {
-    const y = 142 + i * 64, f = m.kind === 'score' ? 'Mb' : 'M';
-    if (i === 0 || i === watch || (page === 'feel' && (i === 1 || i === 6))) rect(16, y - 1, 448, 1);
-    text(fit(mlabel(m), f, 140), 16, y + 19, f);
-    chart(m, T - P + 1, T, 164, y + 8, 182, 46, false);
-    text(aggText(m, agg(m, T - P + 1, T)), 440, y + 19, 'Mb', 'K', 'r');
-    iconTrend(455, y + 32, 12, trendDir(m, P));
-    zone(0, y, W, 64, () => { state.detail = m.key; go('detail'); });
+    const y = top + i * p, f = m.kind === 'score' ? 'Mb' : 'M';
+    if (i === 0 || (page === 'feel' && (i === 1 || i === GAUGES.length + 1)) || (page === 'bad' && !dots && i === 1)) rect(16, y - 1, 448, 1);
+    text(fit(mlabel(m), f, dots ? 128 : 140), 16, y + mid - 13, f);
+    if (dots) {
+      for (let k = 0; k < P; k++) {
+        const ln = Math.floor(k / cols), c = k % cols;
+        dot(x0 + c * cp + d / 2, y + mid + (ln - (lines - 1) / 2) * 11, d, dotLevel(m, mval(m, T - P + 1 + k)));
+      }
+    } else {
+      chart(m, T - P + 1, T, 164, y + 8, 182, p - 18, false);
+      text(aggText(m, agg(m, T - P + 1, T)), 440, y + mid - 13, 'Mb', 'K', 'r');
+      iconTrend(455, y + mid, 12, trendDir(m, P));
+    }
+    zone(0, y, W, p, () => { state.detail = m.key; go('detail'); });
   });
-  text(t('tapRow'), 16, 704, 'S');
+  if (!dots) text(t('tapRow'), 16, 704, 'S');
+  else if (page === 'feel') legend([[3, t('lgHigh')], [2, t('lgMid')], [1, t('lgLow')], [0, t('lgNot')], [-1, t('lgNoCheck')]], 704);
+  else if (page === 'bad') legend([[3, t('lgHappened')], [0, t('lgNot')], [-1, t('lgNone')]], 704);
+  else legend([[3, t('lgDone')], [0, t('lgZero')], [-1, t('lgNone')]], 704);
   tabs('trends');
 }
 
+const infoOf = (m) => (m.habit ? m.habit.info[state.lang] : t('i_' + m.key));
+function howOf(m) {
+  if (m.group) return t('how_badfree');
+  if (m.habit && m.habit.how) return m.habit.how[state.lang];
+  if (m.kind === 'score' || m.kind === 'gauge' || m.kind === 'hours' || m.kind === 'rating') return t('how_' + m.kind);
+  if (m.habit.auto) return t('how_auto');
+  if (m.habit.session) return t('how_session');
+  return t('how_' + m.kind);
+}
+// The guide: what each indicator means and how it is logged.
+function drawGuide() {
+  backHeader(t('guide'), 'today');
+  const page = PAGES.includes(state.guidePage) ? state.guidePage : 'feel', list = metrics(page);
+  pageTabs(page, (id) => { state.guidePage = id; });
+  // A long page uses the room of the hint line.
+  const many = list.length > 9, top = many ? 116 : 120;
+  const p = Math.min(76, Math.floor((many ? 680 : 640) / list.length));
+  list.forEach((m, i) => {
+    const y = top + i * p;
+    rect(16, y - 3, 448, 1);
+    text(mlabel(m), 16, y, 'Mb');
+    text(howOf(m), 464, y + 3, 'S', 'K', 'r');
+    wrap(infoOf(m), 'S', 448).slice(0, 2).forEach((ln, k) => text(ln, 16, y + 24 + k * 18, 'S'));
+    zone(0, y - 3, W, p, () => { state.detail = m.key; go('detail'); });
+  });
+  if (!many) text(t('guideHint'), 240, 772, 'S', 'K', 'c');
+}
+
+// Where it hurt over a period, most frequent first.
+function painWhere(a, b) {
+  const n = {};
+  for (let i = a; i <= b; i++) if (HK.pain[i] && PL[i] > 0) n[PL[i]] = (n[PL[i]] || 0) + 1;
+  const ks = Object.keys(n).sort((x, y) => n[y] - n[x]);
+  return ks.length ? t('painWhere', ks.map((k) => t('painOpts')[k] + ' ' + n[k]).join(' · ')) : t('painNone');
+}
 function drawDetail() {
   const m = metrics().find((x) => x.key === state.detail) || metrics()[0];
   const P = state.period, a = T - P + 1;
@@ -1131,9 +1388,13 @@ function drawDetail() {
   text(dayMonth(a), 16, 238, 'S');
   text(dayMonth(T), 464, 238, 'S', 'K', 'r');
   let boxes;
-  if (rated) boxes = [[t('average'), aggText(m, A)], [t('lowest'), A.n ? aggText(m, { value: Math.min(...A.vs) }) : '—'], [t('highest'), A.n ? aggText(m, { value: Math.max(...A.vs) }) : '—']];
+  const hurts = A.vs.filter((v) => v > 0);
+  if (m.key === 'pain') boxes = [[t('daysWithBad'), A.active + '/' + P], [t('avgPain'), hurts.length ? num1(mean(hurts)) : '—'], [t('daysLogged'), A.n + '/' + P]];
+  else if (m.group) boxes = [[t('daysFree'), A.active + '/' + P], [t('daysWithBad'), (A.n - A.active) + '/' + P], [t('daysLogged'), A.n + '/' + P]];
+  else if (rated) boxes = [[t('average'), aggText(m, A)], [t('lowest'), A.n ? aggText(m, { value: Math.min(...A.vs) }) : '—'], [t('highest'), A.n ? aggText(m, { value: Math.max(...A.vs) }) : '—']];
   else if (m.kind === 'yn') boxes = [[t('daysDone'), A.active + '/' + P], [t('daysNo'), (A.n - A.active) + '/' + P], [t('daysLogged'), A.n + '/' + P]];
   else if (m.habit.rate) boxes = [[t('total'), aggText(m, A)], [t('sessions'), String(sumRange(SN[m.key], a, T))], [t('satisfying'), sumRange(SO[m.key], a, T) + '/' + sumRange(SN[m.key], a, T)]];
+  else if (m.habit.std) boxes = [[t('total'), aggText(m, A)], [t('stdDrinks'), A.value == null ? '—' : num1(A.value * m.habit.std)], [t('daysWith'), A.active + '/' + P]];
   else boxes = [[t('total'), aggText(m, A)], [t('daysWith'), A.active + '/' + P], [t('daysLogged'), A.n + '/' + P]];
   boxes.forEach((b, i) => {
     const x = 16 + i * 152;
@@ -1141,11 +1402,11 @@ function drawDetail() {
     text(fit(b[0], 'S', 126), x + 10, 272, 'S');
     text(fit(b[1], 'Lb', 126), x + 10, 294, 'Lb');
   });
-  if (m.habit && m.habit.ref) text(fit(t('refLabel') + ' ' + m.habit.ref[state.lang], 'S', 448), 16, 336, 'S');
+  wrap(m.key === 'pain' ? painWhere(a, T) : infoOf(m), 'S', 448).slice(0, 2).forEach((ln, i) => text(ln, 16, 334 + i * 20, 'S'));
   // Calendar: one row per week, Monday first, darker for higher values.
   const first = a - dow(a), weeks = Math.ceil((T - first + 1) / 7);
-  const pitch = weeks > 6 ? 22 : 44, ch = pitch - 4, gy = 392;
-  for (let d = 0; d < 7; d++) text(t('letters')[d], 92 + d * 48 + 22, 366, 'S', 'K', 'c');
+  const pitch = weeks > 6 ? 20 : 44, ch = pitch - 4, gy = 408;
+  for (let d = 0; d < 7; d++) text(t('letters')[d], 92 + d * 48 + 22, 382, 'S', 'K', 'c');
   const calMax = m.max || max;
   for (let wk = 0; wk < weeks; wk++) {
     const y = gy + wk * pitch;
@@ -1160,7 +1421,7 @@ function drawDetail() {
       rect(x, y, 44, ch, m.kind === 'yn' || ratio > 0.67 ? 'K' : ratio > 0.34 ? 'DG' : 'LG');
     }
   }
-  text(fit(rated ? t('daysLogged') + (state.lang === 'fr' ? ' : ' : ': ') + A.n + '/' + P : t('calLegend'), 'S', 372), 16, 708, 'S');
+  text(fit(rated ? t('daysLogged') + (state.lang === 'fr' ? ' : ' : ': ') + A.n + '/' + P : t(m.group ? 'calFree' : 'calLegend'), 'S', 372), 16, 708, 'S');
   frame(396, 710, 14, 14, 0, 1); rect(414, 710, 14, 14, 'LG'); rect(432, 710, 14, 14, 'DG'); rect(450, 710, 14, 14, 'K');
   tabs('trends');
 }
@@ -1219,10 +1480,11 @@ function drawSleep() {
   text(t('readiness'), 240, 258, 'M', 'K', 'c');
   text(rd == null ? '—' : String(rd), 240, 284, 'XL', 'K', 'c');
   const monday = T - dow(T), rows = [{ kind: 'score', label: t('readiness') }]
-    .concat(TILES.filter((h) => !h.hidden).map((h) => ({ kind: h.unit, key: h.key, label: hname(h) })));
+    .concat(tilesNow().filter((h) => !h.hidden).map((h) => ({ kind: h.unit, key: h.key, label: hname(h) })));
+  const rp = Math.min(46, Math.floor(310 / rows.length));
   for (let d = 0; d < 7; d++) text(t('letters')[d], 210 + d * 36, 366, 'S', 'K', 'c');
   rows.forEach((m, r) => {
-    const y = 394 + r * 46;
+    const y = 394 + r * rp;
     text(fit(m.label, 'M', 150), 36, y + 2, 'M');
     for (let d = 0; d < 7; d++) {
       const i = monday + d, x = 196 + d * 36;
@@ -1238,7 +1500,7 @@ function drawSleep() {
   text(t('wake'), 240, 744, 'S', 'K', 'c');
 }
 
-const SCREENS = { today: drawToday, routine: drawRoutine, focus: drawFocus, rate: drawRate, checkin: drawCheckin, trends: drawTrends, detail: drawDetail, journal: drawJournal, entry: drawEntry, sleep: drawSleep };
+const SCREENS = { today: drawToday, guide: drawGuide, routine: drawRoutine, focus: drawFocus, rate: drawRate, checkin: drawCheckin, trends: drawTrends, detail: drawDetail, journal: drawJournal, entry: drawEntry, sleep: drawSleep };
 function draw() {
   clear();
   if (state.screen === 'routine' && !state.routine) state.screen = 'today';
@@ -1275,7 +1537,7 @@ function go(screen) {
   if (screen !== 'today') state.bar = null;
   refresh(screen === 'sleep' ? 'half' : 'fast');
 }
-function openCheckin() { state.draft = [null, null, null, null, null]; go('checkin'); }
+function openCheckin() { state.draft = noGauges(); go('checkin'); }
 function saveCheckin() {
   state.checkins.push({ time: state.clock, g: state.draft.slice() });
   recomputeToday();
@@ -1340,6 +1602,7 @@ function sideKey(dir) {
     if (dir < 0) routineBack(); else if (R.step < R.steps.length) routineAnswer(R.answers[R.step] == null ? null : R.answers[R.step]);
     return;
   }
+  if (state.screen === 'guide') { state.guidePage = PAGES[(PAGES.indexOf(state.guidePage) + dir + 3) % 3] || 'feel'; refresh(); return; }
   const order = ['today', 'trends', 'journal'];
   const at = order.indexOf(state.screen === 'detail' ? 'trends' : state.screen === 'entry' ? 'journal' : state.screen);
   if (at < 0 || state.sheet) return;
@@ -1356,23 +1619,42 @@ function homeKey() {
 }
 function powerKey() { if (state.screen === 'sleep') wake(); else go('sleep'); }
 
+// A morning routine in which a place hurts, so the question about strength is there.
+function withPain(step, answers) {
+  const R = makeRoutine('morning', 0);
+  R.steps.splice(6, 0, PAINLEVEL);
+  R.answers = R.steps.map((_, i) => (answers[i] != null ? answers[i] : null));
+  R.step = step;
+  return R;
+}
 // Named situations, for the "jump to a screen" buttons, the hash, and screenshots.
 const SCENES = {
   today: () => { startDay('day'); state.screen = 'today'; },
+  tiles4: () => { state.tiles = 4; startDay('day'); state.screen = 'today'; },
+  tiles8: () => { state.tiles = 8; startDay('day'); state.screen = 'today'; },
   morning: () => { startDay('morning'); state.screen = 'today'; },
   routine: () => { startDay('morning'); state.routine = makeRoutine('morning', 0); state.screen = 'routine'; },
-  question: () => { startDay('morning'); state.routine = makeRoutine('morning', 6, [6, 5, 7, 8, 7, 8]); state.screen = 'routine'; },
-  summary: () => { startDay('morning'); state.routine = makeRoutine('morning', 8, [6, 5, 7, 8, 7, 8, 2, 'deepwork']); state.screen = 'routine'; },
+  painq: () => { startDay('morning'); state.routine = makeRoutine('morning', 5, [6, 5, 7, 8, 6]); state.screen = 'routine'; },
+  painlevel: () => { startDay('morning'); state.routine = withPain(6, [6, 5, 7, 8, 6, 2]); state.screen = 'routine'; },
+  question: () => { startDay('morning'); state.routine = withPain(9, [6, 5, 7, 8, 6, 2, 3, 8, 6]); state.screen = 'routine'; },
+  summary: () => { startDay('morning'); state.routine = withPain(11, [6, 5, 7, 8, 6, 2, 3, 8, 6, 2, 'deepwork']); state.screen = 'routine'; },
   evening: () => { startDay('evening'); state.screen = 'today'; },
   eveningq: () => { startDay('evening'); state.routine = makeRoutine('evening', 2, [8, 30]); state.screen = 'routine'; },
   minutes: () => { startDay('day'); state.screen = 'today'; state.sheet = { key: 'deepwork', pending: 30 }; },
   timer: () => { startDay('day'); state.chrono = { key: 'deepwork', start: state.clock - 47, target: 0 }; state.screen = 'focus'; },
   unwind: () => { startDay('day'); state.chrono = { key: 'unwind', start: state.clock - 6, target: 10 }; state.screen = 'focus'; },
   rate: () => { startDay('day'); state.rating = { key: 'deepwork', min: 112 }; state.screen = 'rate'; },
-  checkin: () => { startDay('morning'); state.screen = 'checkin'; state.draft = [7, 6, 8, null, null]; },
-  trends: () => { startDay('day'); state.screen = 'trends'; state.trendPage = 'feel'; },
-  habits: () => { startDay('day'); state.screen = 'trends'; state.trendPage = 'did'; },
+  checkin: () => { startDay('morning'); state.screen = 'checkin'; state.draft = [7, 6, 8, null, null, null]; },
+  trends: () => { startDay('day'); state.screen = 'trends'; state.trendPage = 'feel'; state.trendView = 'bars'; },
+  habits: () => { startDay('day'); state.screen = 'trends'; state.trendPage = 'good'; state.trendView = 'bars'; },
+  bad: () => { startDay('day'); state.screen = 'trends'; state.trendPage = 'bad'; state.trendView = 'bars'; },
+  dots: () => { startDay('day'); state.screen = 'trends'; state.trendPage = 'good'; state.trendView = 'dots'; },
+  dotsbad: () => { startDay('day'); state.screen = 'trends'; state.trendPage = 'bad'; state.trendView = 'dots'; },
   detail: () => { startDay('day'); state.screen = 'detail'; state.detail = 'deepwork'; },
+  pain: () => { startDay('day'); state.screen = 'detail'; state.detail = 'pain'; },
+  guide: () => { startDay('day'); state.screen = 'guide'; state.guidePage = 'feel'; },
+  guidedid: () => { startDay('day'); state.screen = 'guide'; state.guidePage = 'good'; },
+  guidebad: () => { startDay('day'); state.screen = 'guide'; state.guidePage = 'bad'; },
   journal: () => { startDay('day'); state.screen = 'journal'; },
   entry: () => { startDay('day'); state.screen = 'entry'; state.entry = 0; },
   sleep: () => { startDay('day'); state.screen = 'sleep'; },
@@ -1417,13 +1699,14 @@ function applyLang() {
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
   $('lang-en').setAttribute('aria-pressed', String(state.lang === 'en'));
   $('lang-fr').setAttribute('aria-pressed', String(state.lang === 'fr'));
+  [4, 6, 8].forEach((n) => $('tiles-' + n).setAttribute('aria-pressed', String(state.tiles === n)));
   document.title = t('pTitle');
   const box = $('scenes');
   box.textContent = '';
   Object.keys(SCENES).forEach((id) => {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = t('sc_' + id);
-    b.addEventListener('click', () => { SCENES[id](); refresh(); });
+    b.addEventListener('click', () => { SCENES[id](); applyLang(); refresh(); });
     box.appendChild(b);
   });
 }
@@ -1452,6 +1735,11 @@ function wire() {
   });
   $('lang-en').addEventListener('click', () => { state.lang = 'en'; applyLang(); refresh(); });
   $('lang-fr').addEventListener('click', () => { state.lang = 'fr'; applyLang(); refresh(); });
+  [4, 6, 8].forEach((n) => $('tiles-' + n).addEventListener('click', () => {
+    state.tiles = n; state.sheet = null;
+    if (state.focus && !GOODSETS[n].includes(state.focus)) state.focus = null;
+    applyLang(); refresh();
+  }));
   $('opt-delay').addEventListener('change', (ev) => { state.delays = ev.target.checked; });
   $('opt-avatar').addEventListener('change', (ev) => { state.avatar = ev.target.checked; refresh(); });
   $('reset').addEventListener('click', () => { SCENES.today(); state.refreshes = 0; refresh(); });
@@ -1467,7 +1755,9 @@ function renderSheet() {
   $('bench').hidden = true;
   const host = $('sheet');
   host.hidden = false;
+  const tiles = state.tiles;
   Object.keys(SCENES).forEach((id) => {
+    state.tiles = tiles;
     SCENES[id]();
     draw();
     const fig = document.createElement('figure'), c = document.createElement('canvas'), cap = document.createElement('figcaption');
@@ -1482,12 +1772,14 @@ function start(saved) {
   const hot = window.claude && window.claude.hot;
   const asked = qs.get('lang') || document.documentElement.dataset.lang;
   state.lang = asked === 'fr' ? 'fr' : 'en';
+  if ([4, 6, 8].includes(Number(qs.get('tiles')))) state.tiles = Number(qs.get('tiles'));
   const scene = qs.get('screen') || location.hash.slice(1);
   (SCENES[scene] || SCENES.today)();
   if (saved && saved.ui && !qs.get('screen')) {
     try {
       Object.assign(state, saved.ui);
       HABITS.forEach((h) => { const d = saved.day && saved.day[h.key]; if (d) { HV[h.key][T] = d[0]; HK[h.key][T] = d[1]; SN[h.key][T] = d[2]; SO[h.key][T] = d[3]; } });
+      if (saved.day && typeof saved.day.where === 'number') PL[T] = saved.day.where;
       recomputeToday();
     } catch (e) { SCENES.today(); }
   }
@@ -1507,6 +1799,7 @@ function start(saved) {
     hot.snapshot(() => {
       const day = {};
       HABITS.forEach((h) => { day[h.key] = [HV[h.key][T], HK[h.key][T], SN[h.key][T], SO[h.key][T]]; });
+      day.where = PL[T];
       return { ui: JSON.parse(JSON.stringify(state)), day };
     });
   }

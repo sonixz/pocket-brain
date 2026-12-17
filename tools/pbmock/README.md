@@ -12,7 +12,8 @@ It is one HTML file. It has no build step and no server.
 Open `tools/pbmock/index.html` in a browser.
 
 - Click the screen as you would touch the reader.
-- The panel on the right jumps to any screen, switches between English and French, and starts the day again.
+- The panel on the right jumps to any screen, switches between English and French, sets the number of good habits on the Today page, and starts the day again.
+- On the Trends pages, **Bars** and **Dots** switch between small charts and one dot per day.
 - Keyboard: the left and right arrows are the side keys, Escape is Home, P is Power.
 
 The page asks Google Fonts for the Ubuntu typeface. Offline, it uses a local Ubuntu font or the system font, and text widths change a little.
@@ -34,17 +35,19 @@ The page asks Google Fonts for the Ubuntu typeface. Offline, it uses a local Ubu
 - **Touch.** Target sizes must be tried with a finger on the device.
 - **Exact text widths.** The browser's font is not the reader's bitmap font.
 - **Data.** Every number is invented from a fixed seed. Nothing is saved.
+- **Your habits.** The habits, their names and the size of a drink are examples. They are constants near the top of the script.
 
 ## URL parameters
 
 | Parameter | Effect |
 |---|---|
 | `lang=en` or `lang=fr` | Language. English is the default |
-| `screen=<name>` | Opens one screen: `today`, `morning`, `routine`, `question`, `summary`, `evening`, `eveningq`, `minutes`, `timer`, `unwind`, `rate`, `checkin`, `trends`, `habits`, `detail`, `journal`, `entry`, `sleep` |
+| `screen=<name>` | Opens one screen: `today`, `tiles4`, `tiles8`, `morning`, `routine`, `painq`, `painlevel`, `question`, `summary`, `evening`, `eveningq`, `minutes`, `timer`, `unwind`, `rate`, `checkin`, `trends`, `habits`, `bad`, `dots`, `dotsbad`, `detail`, `pain`, `guide`, `guidedid`, `guidebad`, `journal`, `entry`, `sleep` |
+| `tiles=4`, `6` or `8` | The number of good habits on the Today page. 6 is the default |
 | `shot=1` | Shows the bare 480 × 800 screen, for screenshots |
 | `sheet=1` | Shows every screen on one page |
 | `period=7`, `30` or `90` | The period of the Trends pages |
-| `detail=<key>` | The indicator of the detail page, for example `deepwork` |
+| `detail=<key>` | The indicator of the detail page, for example `deepwork`, `pain` or `badfree` (the days without a bad habit) |
 | `tap=x,y;x,y` | Plays taps at these screen positions, through the real hit-testing |
 
 A hash also selects a screen: `index.html#trends`.

@@ -209,21 +209,30 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
 - **Limits:** the simulator proves neither the refresh speed nor the touch-target sizes. Both are estimates until RC5.
 - **Who decided:** the owner, 2026-12-16: « j'aime la maquette [...] On pourrait simuler, ça c'est intéressant » ; « bilingue, mais que l'anglais soit primary ». The routines and the sessions are his requests.
 
-## D-031 · The indicators Pocket Habit records — proposed (2026-12-16), waiting for the owner
-- **Context:** the owner asked which indicators to record, from research on human well-being, « sans tomber dans la complexité ».
-- **Proposal** (details and sources in [docs/pocket-habit-indicators.md](docs/pocket-habit-indicators.md)):
-  - **Morning, how I feel:** hours slept, then five gauges from 1 to 10: sleep, energy, mood, body and calm. Then alcohol the night before when it was not logged, and the priority of the day.
-  - **During the day, what I did:** deep work (minutes, and whether the session was satisfying), unwinding, exercise, reading, time outside, alcohol.
-  - **Evening, closing the day:** a rating of the day, a real moment with someone (yes or no), and only the habits with no entry.
-  - **Computed:** readiness as in D-029, weekly totals next to a reference point from public guidance, the share of satisfying deep work sessions.
-- **What it changes in D-029:** the five gauges were energy, sleep and recovery, mood, physical comfort and motivation. Two are reworded (sleep, body). **Motivation is replaced by calm.**
+## D-031 · The indicators Pocket Habit records — partly decided (2026-12-16), the rest waits for the owner
+- **Context:** the owner asked which indicators to record, from research on human well-being, « sans tomber dans la complexité ». The first proposal replaced the motivation gauge by calm. He answered the same evening.
+- **Decided by the owner:**
+  - **Motivation stays a gauge:** « Non, j'aimais la motivation. »
+  - **Two sections, good habits and bad habits.** The bad habits are measured as a family and one by one.
+  - **One alcohol entry is his own drink.** The screen converts it to standard drinks.
+  - **Pain is quantified:** a place and a strength.
+  - **Trends has a second view** with one dot per day.
+- **Proposal for the rest** (details and sources in [docs/pocket-habit-indicators.md](docs/pocket-habit-indicators.md)):
+  - **How I feel:** hours slept, six gauges from 1 to 10 (sleep, energy, mood, body, calm, motivation), pain (a place, then 0 to 10), and a rating of the day in the evening.
+  - **Good habits:** deep work (minutes, and whether the session was satisfying), break, exercise, time outside, reading, social; strength and stretching when eight are shown.
+  - **Bad habits:** alcohol, one habit under a label of the owner's choice, junk food, scrolling. The family measure is the days without any of them.
+  - **On the Today page:** six good habits and up to four bad ones.
+  - **Computed:** readiness as in D-029, from the gauges only; weekly totals next to a reference point from public guidance; the share of satisfying deep work sessions; where pain comes back.
+- **What it changes in D-029:** five gauges become six (calm is added; sleep and body are reworded). One list of 8 habits becomes two families, up to 8 good and 4 bad.
 - **Why:**
-  - The WHO-5 index and the single-item wellness measures used in sport both ask about sleep, energy, mood and stress. Neither asks about motivation.
-  - Each added indicator has one published reason and takes one tap.
+  - The WHO-5 index and the single-item wellness measures used in sport both ask about sleep, energy, mood and stress. Calm covers stress. Motivation is the owner's own signal: the days he wants to build, and the days he does not.
+  - The 0 to 10 scale for pain is the one a consensus on pain trials names as a core measure.
+  - Each added indicator has one published reason, or is the owner's request, and takes one tap.
   - Reference points are shown as context. They are never goals, scores or streaks, as the owner's notes ask.
 - **Alternatives:**
-  - keep motivation and add calm as a sixth gauge: one more question each morning;
-  - keep the RC4 set: it has no stress, no sleep duration, no social connection and no look back at the day;
+  - five gauges, with calm in place of motivation: refused by the owner;
+  - five gauges as in RC4: no stress, no sleep duration, no social connection and no look back at the day;
+  - pain as a follow-up of a low body score only: the first mockup. It hides a pain on a day the body is rated 5 or more;
   - a validated questionnaire as it is (WHO-5): it covers two weeks, and its score is used for clinical screening. Pocket Habit is a journal.
-- **Also to confirm:** Trends shows a neutral mark against the previous period. Loop 009 chose no arrows.
-- **Who decides:** the owner. Proposed by the agent in Loop 010.
+- **Still to confirm:** calm as a sixth gauge; "days without" as the family measure; the list of habits and how many are on the Today page; the neutral mark against the previous period in Trends (Loop 009 chose no arrows).
+- **Who decides:** the owner. Proposed by the agent in Loop 010; revised with his answers of 2026-12-16.

@@ -13,7 +13,11 @@ Then, while the mockup took shape:
 
 - a guided routine: « Je clique sur Morning Check-in, puis là, j'aurais des questions [...] plus de contexte, plus d'accompagnement » ;
 - sessions: « des sessions où on veut décrocher » and « des sessions de deep work satisfaisantes » ;
-- two languages: « bilingue, mais que l'anglais soit primary ».
+- two languages: « bilingue, mais que l'anglais soit primary » ;
+- two sections: « je voudrais une section good habits puis bad habits » ;
+- context for every indicator: « peut-être une table information sur le contexte de tout ça » ;
+- a second way to read the trends: « une vue avec des points [...] pour chacun des jours » ;
+- pain: « j'aimerais ça quantifier, voir si j'ai mal à quelque part ».
 
 Each try on the device needs an install with the owner present. So the design is drawn first in a browser simulator that keeps the reader's limits (D-030).
 
@@ -35,37 +39,47 @@ All of them on one sheet:
 |---|---|---|
 | ![Today](img/pocket-habit-ui/today.png) | ![Morning](img/pocket-habit-ui/morning.png) | ![Evening](img/pocket-habit-ui/evening.png) |
 
-- **The top card** shows how I feel: the companion, the readiness score, the gap with my 30-day average, the lowest gauge and the five gauges.
+- **The top card** shows how I feel: the companion, the readiness score, the gap with my 30-day average and the six gauges. Its last line names what needs attention: today's pain if there is one, or else the lowest gauge.
 - Before the morning routine, the card invites to start it. In the evening, it offers the evening routine.
-- **Six tiles** show what I did. Each has today's value, one action button, the last three days and the week's total.
+- **Good habits** are tiles. Each has today's value, one action button, the last three days and the week's total.
+- **Bad habits** are a row of compact tiles: the name, the week's total, today's value and one button. The line above the row counts the days without any of them this week.
 - **One tap logs.** The bar under the tiles names the last entry and offers Undo.
 - A tile marked "priority" is the one picked in the morning.
+- **"?"** in the corner opens the Guide.
+
+The page holds four, six or eight good habits, each time with the row of bad habits:
+
+![Four, six and eight good habits](img/pocket-habit-ui/tiles-compared.png)
+
+The small tile, used for eight, is about 8.5 mm high and loses the day marks. Six good habits and up to four bad ones is the proposal. See [pocket-habit-indicators.md](pocket-habit-indicators.md).
 
 ### Morning routine
 
-| First question | A question with context | Summary |
+| First question | Does anything hurt? | How strong? |
 |---|---|---|
-| ![Morning routine](img/pocket-habit-ui/routine.png) | ![Question about last night](img/pocket-habit-ui/question.png) | ![Routine summary](img/pocket-habit-ui/summary.png) |
+| ![Morning routine](img/pocket-habit-ui/routine.png) | ![The pain question](img/pocket-habit-ui/painq.png) | ![The strength of the pain](img/pocket-habit-ui/painlevel.png) |
+
+| A question about last night | Summary | Quick check-in |
+|---|---|---|
+| ![Question about last night](img/pocket-habit-ui/question.png) | ![Routine summary](img/pocket-habit-ui/summary.png) | ![Quick check-in](img/pocket-habit-ui/checkin.png) |
 
 - One question per screen, in a companion's voice, with one line of context under it.
-- Eight questions, about a minute. The list and its sources are in [pocket-habit-indicators.md](pocket-habit-indicators.md).
+- Ten questions, about a minute. The list and its sources are in [pocket-habit-indicators.md](pocket-habit-indicators.md).
 - **Skip** passes a question. **Finish** ends the routine at any step. A skipped question stays empty; it is never saved as a number.
-- "Did you drink alcohol last night?" appears only when yesterday has no entry. The answer is saved on yesterday.
-- A low body score brings one optional question: where?
+- **Pain:** "No pain" is one tap. A place brings one more question, the strength from 1 to 10.
+- "Did you drink alcohol last night?" appears only when yesterday has no entry. The answer is saved on yesterday. The line under the choices says what "1" means: the owner's own drink.
 - The summary lists the answers. A tap on a line reopens its question.
-- **Quick**, on the morning card, opens the five gauges on one screen for the days without time.
-
-![Quick check-in](img/pocket-habit-ui/checkin.png)
+- **Quick**, on the morning card, opens the six gauges on one screen for the days without time.
 
 ### Sessions
 
-| Start or add | Deep work | Unwinding | End of a session |
+| Start or add | Deep work | A break | End of a session |
 |---|---|---|---|
-| ![Start or add a session](img/pocket-habit-ui/minutes.png) | ![Deep work in progress](img/pocket-habit-ui/timer.png) | ![Unwinding](img/pocket-habit-ui/unwind.png) | ![End of a session](img/pocket-habit-ui/rate.png) |
+| ![Start or add a session](img/pocket-habit-ui/minutes.png) | ![Deep work in progress](img/pocket-habit-ui/timer.png) | ![A break in progress](img/pocket-habit-ui/unwind.png) | ![End of a session](img/pocket-habit-ui/rate.png) |
 
 - A tile's play button opens a sheet: **start a session**, or **add time already done** with +5, +15, +30 and +60.
 - A running session shows a calm screen: the elapsed time and one square for each 5 minutes. Nothing else moves.
-- **Unwind** offers 10 or 15 minutes, or an open session. Its screen says one thing: think of nothing.
+- **Break** offers 10 or 15 minutes, or an open session. Its screen says one thing: think of nothing.
 - **Deep work** ends with one question: are you satisfied with this session? Yes, I moved forward; so-so; not really; or skip.
 
 ### Evening routine
@@ -73,18 +87,48 @@ All of them on one sheet:
 ![Evening routine](img/pocket-habit-ui/eveningq.png)
 
 - It opens with the day: how satisfied are you?
-- Then it asks only the habits with no entry today. "No" saves a zero.
+- Then it asks only the habits with no entry today, good and bad. "No" saves a zero.
 
-### Trends and detail
+### Trends
 
-| How I feel | What I did | One indicator |
+Three pages: **How I feel**, **Good habits** and **Bad habits**. Each covers 7, 30 or 90 days.
+
+| How I feel | Good habits | Bad habits |
 |---|---|---|
-| ![Trends: how I feel](img/pocket-habit-ui/trends.png) | ![Trends: what I did](img/pocket-habit-ui/habits.png) | ![One habit in detail](img/pocket-habit-ui/detail.png) |
+| ![Trends: how I feel](img/pocket-habit-ui/trends.png) | ![Trends: good habits](img/pocket-habit-ui/habits.png) | ![Trends: bad habits](img/pocket-habit-ui/bad.png) |
 
-- Two pages: **How I feel** (readiness, the gauges, hours slept, day rating) and **What I did** (the habits).
-- 7, 30 or 90 days. Each line has a small chart, a figure and a mark against the previous period.
-- A tap on a line opens its detail: a large chart with the average, three figures, a reference point from public guidance, and a calendar.
+- **Bars:** each line has a small chart, a figure and a mark against the previous period.
+- The Bad habits page opens with the family: the days without any of them. Each bad habit follows on its own line.
+
+**Dots** shows the same pages as a grid, one dot per day, the way a paper habit tracker looks:
+
+| Good habits as dots | Bad habits as dots |
+|---|---|
+| ![Trends: good habits as dots](img/pocket-habit-ui/dots.png) | ![Trends: bad habits as dots](img/pocket-habit-ui/dotsbad.png) |
+
+- A full dot is a day done. A ring is a logged zero. A short dash is a day with nothing logged.
+- For the gauges, the size of the dot gives the level: high, middle or low.
+- Seven days show large dots under the letters of the days. Thirty days show one line with a tick above each Monday. Ninety days wrap into three lines of thirty.
+
+### Detail
+
+| One habit | Pain |
+|---|---|
+| ![One habit in detail](img/pocket-habit-ui/detail.png) | ![Pain over 30 days](img/pocket-habit-ui/pain.png) |
+
+- A tap on a line opens its detail: a large chart with the average, three figures, two lines of meaning and a calendar.
+- **Pain** shows the days with pain, the average strength on those days, and the places that come back.
+- **Alcohol** shows the count and its value in standard drinks.
 - In the calendar, **an empty box is a logged zero and a dot is a day with nothing logged**.
+
+### Guide
+
+| How I feel | Good habits | Bad habits |
+|---|---|---|
+| ![Guide: how I feel](img/pocket-habit-ui/guide.png) | ![Guide: good habits](img/pocket-habit-ui/guidedid.png) | ![Guide: bad habits](img/pocket-habit-ui/guidebad.png) |
+
+- The Guide answers "what is this, and how do I log it?" for every indicator: its name, how it is entered, and two lines of meaning.
+- A tap on a line opens its history.
 
 ### Journal and sleep screen
 
@@ -93,16 +137,17 @@ All of them on one sheet:
 | ![Journal](img/pocket-habit-ui/journal.png) | ![Journal entry](img/pocket-habit-ui/entry.png) | ![Sleep screen](img/pocket-habit-ui/sleep.png) |
 
 - The journal lists the notes an agent wrote through `pb_habit_log`. A weekly review written by an agent sits at the top: an idea, not built.
-- The sleep screen shows the companion, readiness and the week so far. Habits to watch, such as alcohol, are never on it: anyone can see that screen.
+- The sleep screen shows the companion, readiness and the week so far. Bad habits are never on it: anyone can see that screen.
 
 ## Rules of the design
 
 - **One tap to log, one tap to undo.**
 - **Every question can be skipped.**
 - **Zero, no and not recorded are three different things.**
-- **No guilt.** No streak, no goal, no lost point, no sad or punished companion. Reference points are context.
+- **No guilt.** No streak, no goal, no lost point, no sad or punished companion. Reference points are context. "Bad habits" is the owner's own word for his list; the screen counts, it does not judge.
 - **I compare with myself:** my own 30-day average and my previous period.
-- **Readiness excludes habits.** It is the mean of the gauges only.
+- **Readiness excludes habits and pain.** It is the mean of the gauges only.
+- **Names are the owner's.** A habit's label is free text, and it can be discreet.
 - **English first, French available.** French uses "tu".
 - **The companion is a placeholder:** an original round face with a sprout. The owner's avatar is a later step.
 
@@ -122,8 +167,9 @@ Established from the firmware sources:
 Estimates, to check on the device:
 
 - the refresh time (0.4 s in the simulator);
-- finger-size targets, above all the ten cells of the quick check-in, about 5 mm wide;
+- finger-size targets, above all the ten cells of the quick check-in, about 5 mm wide, and the buttons of the bad habits row, about 4.5 mm wide;
 - how the dithered greys look on the real panel;
+- whether the small dots of the 30- and 90-day grids stay readable: a dot is about 1 mm wide;
 - exact text widths.
 
 ## What RC5 would need
@@ -132,8 +178,10 @@ The design asks the firmware and the note format for things RC4 does not have:
 
 - **A zero entry.** "No" must be saved, so that a zero day differs from a forgotten day.
 - **Sessions:** a start, a length and, for deep work, a satisfaction value.
-- **New fields:** hours slept, day rating, connection, the priority of the day, a pain location.
-- **New gauge names,** if D-031 is accepted. Notes written by RC4 must stay readable.
+- **Two families of habits,** and more of them: RC4 holds 8 habits in one list. The proposal is up to 8 good and 4 bad.
+- **A sixth gauge,** if calm is kept. Notes written by RC4 must stay readable.
+- **New fields:** hours slept, day rating, the priority of the day, a pain place and a pain strength.
+- **A unit on a count:** the size and strength of one drink, to show standard drinks.
 - **An entry dated yesterday,** for "alcohol last night".
 - **Undo.** Notes are append-only today. Undo needs a short buffer before the write, or a correction entry.
 - **Reading time** taken from the reader itself. Not checked: it may need a hook in CrossPoint.
@@ -142,11 +190,13 @@ The design asks the firmware and the note format for things RC4 does not have:
 
 ## Open questions for the owner
 
-1. **Gauges.** Replace motivation by calm, or keep motivation? (D-031)
-2. **Sleep.** Two questions (hours and quality), or one?
-3. **Scale.** 1 to 10 as today, or 1 to 5 with larger targets?
-4. **Your habits.** Which tiles, in which units, and which ones stay off the sleep screen?
-5. **Deep work.** Does a session name a project? Should it reach your time tracking, and through which tool?
-6. **Trends.** Loop 009 chose no arrows. The mockup shows a neutral mark against the previous period. Keep it?
-7. **The companion.** Which direction for your avatar?
-8. **Side keys.** What should they do on the Today page?
+1. **Calm.** Keep it as a sixth gauge next to motivation, or drop it?
+2. **The bad habits as a family.** Is "days without" the measure you meant, or do you want sub-items under one habit?
+3. **How many on the Today page.** Six good habits and four bad ones, or another split?
+4. **Pain.** One place a day, or several? Asked in the morning only, or also in the evening?
+5. **Sleep.** Two questions (hours and quality), or one?
+6. **Scale.** 1 to 10 as today, or 1 to 5 with larger targets?
+7. **Deep work.** Does a session name a project? Should it reach your time tracking, and through which tool?
+8. **Trends.** Loop 009 chose no arrows. The mockup shows a neutral mark against the previous period. Keep it?
+9. **The companion.** Which direction for your avatar?
+10. **Side keys.** What should they do on the Today page?
