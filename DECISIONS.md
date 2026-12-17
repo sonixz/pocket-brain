@@ -272,10 +272,10 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
 - **Still to confirm by the owner:** the choices carried from D-031 that RC5 builds as proposed: calm as a sixth gauge, +30 on deep work, Family as yes or no, « yes, partly, no » for the priority, seven good habits by default.
 - **Who decides:** the owner. He asked for RC5; the storage and the split into RC5 and RC6 were proposed and built by the agent in Loop 011.
 
-## D-033 · The identity of the repository: one sentence, three ideas, the screen's own look — partly decided (2026-12-17): the look liked by the owner, the sentence open; built in Loop 012
+## D-033 · The identity of the repository: one sentence, three ideas, the screen's own look — partly decided (2026-12-17): the look and the sentence chosen by the owner, the rest proposed; built in Loop 012
 - **Context:** on 2026-12-17 the owner asked for « une bonne passe d'identité numérique sur notre repo » and wanted it « vraiment plus enjoué, plus clean, plus le fun ». The README still said release candidate 1 and « never run on a device », it had no image, and the GitHub About box held one line.
 - **What is proposed (direction A, in [docs/brand.md](docs/brand.md)):**
-  - **One sentence:** *A second brain that fits in your pocket and never pings you.*
+  - **One sentence.** First proposed: *A second brain that fits in your pocket and never pings you.* Chosen by the owner: *Your life dashboard, in your pocket. No cloud, no pings.* (his answer is below).
   - **Three ideas, in this order:** your day (Pocket Habit), your notes (Markdown on the card), your AI (MCP, approved on the device).
   - **A voice:** short sentences, « you », one light line per screen, plain about the state of the project, serious about the risk of installing firmware.
   - **A look that is the screen's own:** the companion of the Today page as the mark, the panel's ink and paper, no accent colour, the panel's grey as a band, screens shown inside a line drawing of a reader.
@@ -300,5 +300,5 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
 - **Who decides:** the owner. He asked for the identity and agreed to be shown two directions.
 - **The owner's answer, 2026-12-17:**
   - **The look and the mark:** « j'adore l'identité, j'adore ça », then « le petit avatar, là, j'adore ça ». He named no direction; the mark he praises is direction A's. Taken as his choice of direction A unless he says otherwise.
-  - **The sentence is open:** « Je me demande si c'est vraiment un second brain ». The usual meaning of the words is a system to capture and find knowledge; what the device does every day is follow the day. The name stays. Four sentences are in [docs/brand.md](docs/brand.md); the agent recommends *A pocket companion that remembers your day and never pings you.* The pages carry the first sentence until he chooses.
+  - **The sentence:** he first asked « Je me demande si c'est vraiment un second brain ». The usual meaning of the words is a system to capture and find knowledge; what the device does every day is follow the day. Four sentences were shown to him ([docs/brand.md](docs/brand.md)); the agent recommended *A pocket companion that remembers your day and never pings you.* He chose the third: « Pour la bannière, […] pour le hero, j'aurais pris la troisième », that is *Your life dashboard, in your pocket. No cloud, no pings.* The name stays. The README, the site and the link-preview card carry it.
   - **Still proposed, not answered:** the neutral habit label on public pages, the site, the texts for the About box, the line for VISION.md.

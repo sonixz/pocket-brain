@@ -7,11 +7,11 @@
 
 <h1 align="center">Pocket Brain</h1>
 
-<p align="center"><b>A second brain that fits in your pocket and never pings you.</b></p>
+<p align="center"><b>Your life dashboard, in your pocket. No cloud, no pings.</b></p>
 
 <p align="center">
-  Pocket Brain turns a small e-ink reader into a life dashboard and a notebook your AI agents can read.<br>
-  Plain Markdown on a memory card. No cloud, no account, no notifications.
+  Pocket Brain turns a small e-ink reader into a daily check-in, a habit log and a notebook your AI agents can read.
+  Everything is plain Markdown on a memory card. No account to create.
 </p>
 
 <p align="center">

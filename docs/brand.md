@@ -5,13 +5,13 @@ How the project introduces itself: what it says, how it sounds and what it looks
 > **Status on 2026-12-17 (D-033).** The owner asked for an identity that is « plus enjoué, plus clean, plus le fun » and was shown two directions. This page describes direction A; direction B is kept at the end.
 >
 > - **The look and the mark:** liked by the owner in his own words the same day (« j'adore l'identité », « le petit avatar, j'adore ça »). Taken as his choice of direction A unless he says otherwise.
-> - **The sentence:** open. He wonders whether « second brain » is the right word. See [The sentence is open](#the-sentence-is-open).
+> - **The sentence:** chosen by the owner the same day, after he questioned « second brain ». See [How the sentence was chosen](#how-the-sentence-was-chosen).
 
 ## What Pocket Brain is
 
-**A second brain that fits in your pocket and never pings you.**
+**Your life dashboard, in your pocket. No cloud, no pings.**
 
-Pocket Brain turns a small e-ink reader into a life dashboard and a notebook your AI agents can read. Plain Markdown on a memory card. No cloud, no account, no notifications.
+Pocket Brain turns a small e-ink reader into a daily check-in, a habit log and a notebook your AI agents can read. Everything is plain Markdown on a memory card. No account to create.
 
 Three ideas, always in this order:
 
@@ -25,23 +25,23 @@ Three ideas, always in this order:
 
 This serves the promise in [VISION.md](../VISION.md): *Your notes, in your pocket, in plain files, reachable by your own AI only when you allow it.* It does not replace it.
 
-### The sentence is open
+### How the sentence was chosen
 
-On 2026-12-17 the owner asked: « Je me demande si c'est vraiment un second brain ». The question is fair.
+The first proposal was *A second brain that fits in your pocket and never pings you.* On 2026-12-17 the owner asked: « Je me demande si c'est vraiment un second brain ». The question is fair.
 
 - **What the words usually mean.** A « second brain » is a personal system to capture, organise and find knowledge again. The notebook and the agents fit that.
 - **What the device is used for every day.** A morning check-in, habits logged in one tap and their trends: the day, more than knowledge.
 
-The name **Pocket Brain** stays in every case. Four sentences were put in front of the owner:
+The name **Pocket Brain** stays. Four sentences were put in front of the owner, and he took the third: « Pour la bannière, […] pour le hero, j'aurais pris la troisième. »
 
 | | Sentence | What it says |
 |---|---|---|
-| 1 | A second brain that fits in your pocket and never pings you. | The current one. It promises a knowledge system. |
-| 2 | A pocket companion that remembers your day and never pings you. | Recommended. It puts the day and the companion first. « Second brain » stays in the repository's topics, to be found. |
-| 3 | Your life dashboard, in your pocket. No cloud, no pings. | The owner's own words for the product. Clear, and colder. |
+| 1 | A second brain that fits in your pocket and never pings you. | The first proposal. It promises a knowledge system. |
+| 2 | A pocket companion that remembers your day and never pings you. | The agent's recommendation. It puts the day and the companion first. |
+| **3** | **Your life dashboard, in your pocket. No cloud, no pings.** | **Chosen.** The owner's own words for the product: « un dashboard de vie ». |
 | 4 | The pocket side of your second brain. | True for someone who already has a second brain elsewhere. |
 
-Until he chooses, the README, the site and the images carry sentence 1.
+The README, the site and the link-preview card carry sentence 3. The line under it was reworded so that it does not repeat the headline. « second-brain » is still proposed as a topic of the repository, so that people who look for one find it; that is the owner's call.
 
 ## Voice
 
@@ -57,7 +57,7 @@ Write as one person talking to another across a table.
 
 | Instead of | Write |
 |---|---|
-| Pocket Brain is an open-source firmware project for the Xteink X4 Pro e-ink reader (ESP32-S3), built on top of CrossPoint Reader. | Pocket Brain turns a small e-ink reader into a life dashboard and a notebook your AI agents can read. |
+| Pocket Brain is an open-source firmware project for the Xteink X4 Pro e-ink reader (ESP32-S3), built on top of CrossPoint Reader. | Pocket Brain turns a small e-ink reader into a daily check-in, a habit log and a notebook your AI agents can read. |
 | Notes live as plain Markdown files on the microSD card, organised with the PARA method. | Everything is a Markdown file in folders on the memory card. Pull the card out and read it anywhere. |
 | Each agent has its own revocable token that you approve on the device. | You approve each agent on the device, and you can take its key back there. |
 | The firmware has never been uploaded or run on a device. | Release candidate 4 runs on one reader. Release candidate 5 is built and not installed yet. |
@@ -120,7 +120,7 @@ Screens are shown inside a line drawing of a reader: a rounded body, a screen an
 
 These are settings of the repository. They are prepared here and applied by the owner.
 
-- **Description:** `A second brain that fits in your pocket: an e-ink life dashboard and a notebook your AI agents can read. Local-first, plain Markdown, MCP.`
+- **Description:** `A life dashboard in your pocket: an e-ink device for your daily check-in, your habits and a notebook your AI agents can read. Local-first, plain Markdown, MCP.`
 - **Website:** the site's address, once it is online ([site.md](site.md)).
 - **Topics:** `e-ink` `esp32-s3` `firmware` `second-brain` `habit-tracker` `mcp` `local-first` `markdown` `para-method` `xteink`
 - **Social preview:** upload [brand/social-preview.png](brand/social-preview.png) (Settings → General → Social preview).
