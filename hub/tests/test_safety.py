@@ -27,8 +27,19 @@ FORBIDDEN_MODULES = {
     "multiprocessing",
     "pty",
     "usb",
-    "winreg",
     "webbrowser",
+}
+# The registry is read in one module only, and only with these names: no write, no delete, no
+# remote registry, no other hive. See pocket_hub/usb.py.
+REGISTRY_MODULE = "usb.py"
+REGISTRY_NAMES = {
+    "OpenKey",
+    "EnumKey",
+    "EnumValue",
+    "QueryValueEx",
+    "HKEY_LOCAL_MACHINE",
+    "KEY_READ",
+    "HKEYType",
 }
 FORBIDDEN_CALLS = {
     ("os", "system"),
@@ -70,6 +81,12 @@ class SafetyTests(unittest.TestCase):
                 ):
                     self.fail(f"{path.name}:{getattr(node, "lineno", 0)}: {node.func.id}()")
                 for name in names:
+                    if name == "winreg":
+                        self.assertEqual(
+                            path.name, REGISTRY_MODULE, f"{path.name}: winreg outside {REGISTRY_MODULE}"
+                        )
+                        self.assertIsInstance(node, ast.Import, "import winreg, never from winreg import")
+                        continue
                     self.assertNotIn(
                         name.split(".")[0], FORBIDDEN_MODULES, f"{path.name}:{getattr(node, "lineno", 0)}"
                     )
@@ -87,6 +104,31 @@ class SafetyTests(unittest.TestCase):
                             pair[0] == mod and pair[1].startswith(prefix),
                             f"{path.name}:{getattr(node, "lineno", 0)}",
                         )
+
+    def test_registry_is_only_read(self) -> None:
+        tree = ast.parse((PACKAGE / REGISTRY_MODULE).read_text(encoding="utf-8"))
+        used = {
+            node.attr
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "winreg"
+        }
+        self.assertTrue(used, "the registry module reads through winreg")
+        self.assertLessEqual(
+            used, REGISTRY_NAMES, f"unexpected registry calls: {sorted(used - REGISTRY_NAMES)}"
+        )
+        # No file of any kind is opened there: a COM port is opened like a file (\\.\COM5).
+        calls = {
+            node.func.id
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        }
+        self.assertNotIn("open", calls)
+        for path in python_files():
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("\\\\.\\", text, f"{path.name}: a device path")
+            self.assertNotIn("os.open", text, path.name)
 
     def test_no_wildcard_address(self) -> None:
         for path in python_files():

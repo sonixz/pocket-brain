@@ -114,12 +114,12 @@
         <strong class="strip-mode" id="strip-mode" data-i18n="strip.sim.mode">Simulation</strong>
         <p class="strip-text">
           <strong id="strip-main" data-i18n="strip.sim.main">Hardware actions are disabled in this version.</strong>
-          <span id="strip-sub" data-i18n="strip.sim.sub">Every reader shown here is made up. Nothing you do reaches a real one.</span>
+          <span id="strip-sub" data-i18n="strip.sim.sub">Every reader on the bench is made up. Nothing you do reaches a real one.</span>
         </p>
       </div>
       <p class="strip-real">
         <span class="strip-real-label" data-i18n="strip.real.label">Real device</span>
-        <span class="strip-real-value" data-i18n="strip.real.none">None. This version never looks at USB.</span>
+        <span class="strip-real-value" id="strip-real-value">Not listed yet. A read-only list is in Device.</span>
       </p>
     </div>
 
@@ -200,7 +200,7 @@
             <div class="panel-head"><h2 id="h-know" data-i18n="know.title">Three things to know</h2></div>
             <ol class="know">
               <li><p class="know-name" data-i18n="know.1">It runs here, and only here.</p><p class="know-note" data-i18n="know.1.note">Your own computer serves this page on 127.0.0.1. No other machine can open it.</p></li>
-              <li><p class="know-name" data-i18n="know.2">Everything on the bench is simulated.</p><p class="know-note" data-i18n="know.2.note">The readers shown are made up. This version never looks at USB, so a real reader would not appear.</p></li>
+              <li><p class="know-name" data-i18n="know.2">Everything on the bench is simulated.</p><p class="know-note" data-i18n="know.2.note">The readers on the bench are made up. A real reader is only listed, read-only, in Device: nothing can be planned on it.</p></li>
               <li><p class="know-name" data-i18n="know.3">Nothing reaches a reader.</p><p class="know-note" data-i18n="know.3.note">Operations are rehearsed as dry runs: you see the steps, none is run.</p></li>
             </ol>
           </section>
@@ -225,7 +225,7 @@
           <div class="panel-head"><h2 id="h-later" data-i18n="later.title">Not built yet</h2></div>
           <p class="sub" data-i18n="later.sub">Each of these is a later step that needs its own decision. None exists in this version.</p>
           <ul class="later-list">
-            <li class="card later-card"><p class="tag later" data-i18n="tag.later">Later</p><h3 data-i18n="later.usb">Seeing a real reader</h3><p data-i18n="later.usb.note">A read-only listing of what is plugged in. It will list, never open a port.</p></li>
+            <li class="card later-card"><p class="tag later" data-i18n="tag.later">Later</p><h3 data-i18n="later.usb">Knowing what runs on a real reader</h3><p data-i18n="later.usb.note">Reading its firmware and its mode means opening its port. That needs its own decision.</p></li>
             <li class="card later-card"><p class="tag later" data-i18n="tag.later">Later</p><h3 data-i18n="later.backup">Real backups and restores</h3><p data-i18n="later.backup.note">The reader's whole memory read to a file and checked twice, then written back only on your confirmation.</p></li>
             <li class="card later-card"><p class="tag later" data-i18n="tag.later">Later</p><h3 data-i18n="later.flash">Installing a firmware</h3><p data-i18n="later.flash.note">An app image written at one address, only after a fresh backup and your typed phrase.</p></li>
             <li class="card later-card"><p class="tag later" data-i18n="tag.later">Later</p><h3 data-i18n="later.assistant">An assistant</h3><p data-i18n="later.assistant.note">A chat that reads the reader's notes. Its key will stay out of this page.</p></li>
@@ -238,7 +238,7 @@
         <div class="title">
           <p class="overline" data-i18n="device.overline">What the Hub sees</p>
           <h1 id="h-device" tabindex="-1" data-i18n="device.title">Device</h1>
-          <p class="lead" data-i18n="device.lead">Two kinds of readers could appear here. Only one exists in this version.</p>
+          <p class="lead" data-i18n="device.lead">Two kinds of readers appear here, kept apart: made-up ones on the bench, and the ports really plugged into this computer, listed read-only.</p>
         </div>
 
         <div class="sources">
@@ -252,14 +252,16 @@
               <p class="hint" data-i18n="device.scenario.hint">Changing the scenario is the only thing that changes these readers. They do not restart or unplug by themselves.</p>
             </fieldset>
           </section>
-          <section class="card source source-real later-card" aria-labelledby="h-src-real">
-            <p class="tag later"><span data-i18n="tag.real.off">Real device · not in this version</span></p>
+          <section class="card source source-real real-card" id="usb" aria-labelledby="h-src-real">
+            <p class="tag real"><span data-i18n="tag.real.ro">Real device · read-only list</span></p>
             <h2 id="h-src-real" data-i18n="device.real.title">Your reader</h2>
-            <p data-i18n="device.real.note">This version never looks at USB. Plug your reader in, unplug it: nothing changes on this page, and no port is opened or even listed.</p>
-            <button type="button" class="btn" disabled data-later aria-describedby="real-later">
+            <p data-i18n="device.real.note">The Hub reads the list of serial ports Windows keeps, with their USB ids. It opens no port: it sends nothing to a reader and cannot tell what runs on it.</p>
+            <button type="button" class="btn" id="usb-look" aria-describedby="usb-note">
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plug"/></svg><span data-i18n="device.real.button">Look for a reader</span>
             </button>
-            <p class="hint later-note" id="real-later"><span class="tag later" data-i18n="tag.later">Later</span> <span data-i18n="device.real.later">A read-only listing comes in a later version. It needs its own decision.</span></p>
+            <p class="hint" id="usb-note"></p>
+            <p class="usb-listed" id="usb-listed" hidden></p>
+            <ul class="usb-ports" id="usb-ports"></ul>
           </section>
         </div>
 
@@ -272,7 +274,7 @@
             <div class="reader ghost" aria-hidden="true"><div class="reader-body"><div class="reader-screen"></div></div></div>
             <p class="empty-title" data-i18n="device.empty">No simulated reader.</p>
             <p data-i18n="device.empty.note">The scenario on the bench has no reader in it. Pick another one above.</p>
-            <p data-i18n="device.empty.real">A real reader plugged in right now would not appear here either.</p>
+            <p data-i18n="device.empty.real">A real reader is never put on the bench: look for it in « Your reader » above.</p>
           </div>
           <ul class="devices" id="devices"></ul>
         </section>
@@ -560,6 +562,21 @@
       </div>
     </div>
   </div>
+</template>
+
+<template id="tpl-usb-port">
+  <li class="usb-port">
+    <div class="usb-port-head">
+      <strong class="usb-port-name" data-slot="port"></strong>
+      <span class="tag real" data-slot="tag"></span>
+    </div>
+    <p class="usb-port-ident" data-slot="ident"></p>
+    <p class="hint" data-slot="explain"></p>
+    <dl class="facts">
+      <div><dt data-i18n="device.fact.usb">USB ids</dt><dd data-slot="ids"></dd></div>
+      <div><dt data-i18n="device.fact.firmware">Firmware</dt><dd data-slot="firmware"></dd></div>
+    </dl>
+  </li>
 </template>
 
 <template id="tpl-device">
