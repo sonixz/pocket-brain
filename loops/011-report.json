@@ -180,9 +180,9 @@
       "notes": "only the device can show them; listed in docs/pre-flash-readiness.md section 15"
     },
     {
-      "command": "CI run on the pushed branch (host, firmware release rc5, screen images)",
-      "result": "not_run",
-      "notes": "the workflow file was updated; its first run starts with the push and was not finished when this report was written"
+      "command": "CI run on pull request #6, commit 9e0e23e (host checks, firmware build twice, rc5 release folder, screen images, secret scan)",
+      "result": "passed",
+      "notes": "4 of 4 jobs passed; added after the first version of this report. Both CI builds give firmware.bin SHA-256 38d2d568cac421d6e140cc3c55a5d5d3e9657d22d322688f6bca9a8b976cac26, the same bytes as the local build; the screen images step found no missing character"
     }
   ],
   "blockers": [

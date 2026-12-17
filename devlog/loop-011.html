@@ -104,7 +104,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px
   <tr><td><code>firmware/build.sh</code></td><td>passed</td><td><code>firmware.bin</code> 5 738 624 bytes, limit 6 553 600; no compiler warning</td></tr>
   <tr><td><code>firmware/release.sh rc5</code> on the clean commit</td><td>passed</td><td>image, ELF, <code>build-info.json</code>, source bundle; <code>SHA256SUMS</code> 4 of 4 OK; same bytes as the working-tree build</td></tr>
   <tr><td>Offline <code>check-app</code> against the restore image</td><td>passed</td><td>0 fail, 1 known warning, as for RC1 to RC4</td></tr>
-  <tr><td>CI run on the pushed branch</td><td>not_run</td><td>starts with the push; not finished when the report was written</td></tr>
+  <tr><td>CI run on the pull request</td><td>passed</td><td>4 of 4 jobs; both CI builds give the same <code>firmware.bin</code> bytes as the local build</td></tr>
   <tr><td>Real use on the reader</td><td>not_run</td><td>needs the install, which needs the owner's go</td></tr>
 </table>
 
