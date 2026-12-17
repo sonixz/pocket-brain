@@ -142,7 +142,7 @@ GitHub has no categories for a repository: the topics are its tags, and the desc
 
 | Place | Before the owner's go | After it, the same day |
 |---|---|---|
-| Front page | The old README: `main` was 21 commits behind | **The new front page.** Pull requests #3 to #7 are merged |
+| Front page | The old README: `main` was 21 commits behind | **The new front page.** Pull requests #3 to #7 are merged. Opened on github.com in light and in dark: every image loads and the mark follows the theme |
 | Description | « Open-source local-first E Ink knowledge device for humans and AI agents » | **Applied** |
 | Topics | None | **Applied:** the 16 above. GitHub first answered with a server error (500), through both of its interfaces; the same request went through a few minutes later |
 | Website | None | Not set yet |
