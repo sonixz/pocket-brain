@@ -14,6 +14,7 @@ The owner's directive of 2026-12-15: run the software loops one after another, w
 | 007a | Preflight resume: eFuse reads allowed, esptool code reviewed | Done; flash-id passed; full digest mismatch, confined by a per-region check to nvs and littlefs; system intact; fresh backup `x4-fourth.bin` verified (system regions), gate 0 passed (D-027) | [007a-report.json](007a-report.json) |
 | 008 | Pocket Habit step 1: daily check-in saved as a note, `habits` permission (D-029), RC3 | Software done, CI green; RC3 replaced by RC4 before install | [008-mission.md](008-mission.md) |
 | 009 | Pocket Habit step 2: trends dashboard, configurable habits, journal through MCP, RC4 | Software done, CI green; **RC4 installed** (2026-12-16), screen works (owner); MCP habit tools not yet tested on the device; UI redesign asked | [009-mission.md](009-mission.md) |
+| 010 | Pocket Habit step 3: the life dashboard designed in a browser simulator (D-030); indicators proposed from well-being research and revised with the owner's answers (D-031) | Design proposal done: simulator, screenshots and documents. The owner kept motivation and asked for good and bad sections, pain, his own drink unit and a dots view: all in the simulator. Waits for his remaining choices (calm, the list of habits). No firmware change, no device write | [010-mission.md](010-mission.md) |
 | — | First upload | **Hard stop**: gate 0 (read-only), gate 1 (restore), gate 2 (RC1), each with its own authorisation | — |
 
 ## Done in Loop 003

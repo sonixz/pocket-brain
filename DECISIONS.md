@@ -190,3 +190,53 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - a permission-free design: rejected, sleep, pain or alcohol data must not reach every agent that reads notes.
 - **Who decided:** the owner (« Ok go »), on the agent's proposal, 2026-12-16.
 - **Next, after a two-week personal trial:** +1 habits during the day, 7/30/90-day graphs, then the personal avatar.
+
+## D-030 · The next Pocket Habit interface is designed in a browser simulator first, in English first — accepted (2026-12-16)
+- **Context:**
+  - RC4's Pocket Habit screen works on the X4 Pro. The owner asked for much more: « il faut que ça soit un dashboard de vie », and a clearer way to log habits.
+  - Each try on the device needs an install, with the owner present and an explicit go.
+- **Decision:**
+  - The interface is drawn and tried in `tools/pbmock`, one HTML file that keeps the reader's limits: 480 × 800 pixels in one bit, dithered greys, the reader's fonts, rectangular tap zones.
+  - The simulator is the reference for the design. Screenshots are regenerated from it by a script.
+  - The interface is bilingual. English is the primary language and French is available.
+  - A morning routine and an evening routine ask one question per screen, with context, in a companion's voice.
+  - Deep work and unwinding are logged as timed sessions. A deep work session ends with one satisfaction question.
+- **Why:** the owner can try a design in minutes and correct it before any firmware is written. A wrong design costs an afternoon, not a release candidate.
+- **Alternatives:**
+  - iterate on the device: slow, and every write needs an authorisation;
+  - static drawings: they cannot be tried;
+  - extend `pbsim`: it is a terminal program with no screen.
+- **Limits:** the simulator proves neither the refresh speed nor the touch-target sizes. Both are estimates until RC5.
+- **Who decided:** the owner, 2026-12-16: « j'aime la maquette [...] On pourrait simuler, ça c'est intéressant » ; « bilingue, mais que l'anglais soit primary ». The routines and the sessions are his requests.
+
+## D-031 · The indicators Pocket Habit records — partly decided (2026-12-16), the rest waits for the owner
+- **Context:** the owner asked which indicators to record, from research on human well-being, « sans tomber dans la complexité ». The first proposal replaced the motivation gauge by calm. He answered the same evening.
+- **Decided by the owner:**
+  - **Motivation stays a gauge:** « Non, j'aimais la motivation. »
+  - **Two sections, good habits and bad habits.** The bad habits are measured as a family and one by one.
+  - **One alcohol entry is his own drink.** The screen converts it to standard drinks.
+  - **Pain is quantified:** a place and a strength.
+  - **Trends has a second view** with one dot per day.
+  - **The priority of the day stays one of the good habits.** A list of work fronts set through an agent was proposed and refused: « le deep work, c'est le travail », and no to-do list. The evening asks whether the priority was kept.
+  - **The same gesture on every tile:** one tap adds 10 minutes, or one. « Plus d'uniformité. »
+  - **Social counts the good moments, and Family is a habit of its own.**
+  - **The device works on its own:** « je veux pas trop rendre le device dépendant de Claude Code ». An agent adds text, settings and context, later if need be; daily logging and reading never wait for it.
+- **Proposal for the rest** (details and sources in [docs/pocket-habit-indicators.md](docs/pocket-habit-indicators.md)):
+  - **How I feel:** hours slept, six gauges from 1 to 10 (sleep, energy, mood, body, calm, motivation), pain (a place, then 0 to 10), and a rating of the day in the evening.
+  - **Good habits:** deep work (minutes, and whether the session was satisfying), break, exercise, time outside, reading, family (yes or no), social (a count); strength when eight are shown.
+  - **Bad habits:** alcohol, one habit under a label of the owner's choice, junk food, scrolling. The family measure is the days without any of them.
+  - **On the Today page:** seven good habits, deep work as a wide tile, and four bad ones.
+  - **Computed:** readiness as in D-029, from the gauges only; weekly totals next to a reference point from public guidance; the share of satisfying deep work sessions; where pain comes back.
+- **What it changes in D-029:** five gauges become six (calm is added; sleep and body are reworded). One list of 8 habits becomes two families, up to 8 good and 4 bad.
+- **Why:**
+  - The WHO-5 index and the single-item wellness measures used in sport both ask about sleep, energy, mood and stress. Calm covers stress. Motivation is the owner's own signal: the days he wants to build, and the days he does not.
+  - The 0 to 10 scale for pain is the one a consensus on pain trials names as a core measure.
+  - Each added indicator has one published reason, or is the owner's request, and takes one tap.
+  - Reference points are shown as context. They are never goals, scores or streaks, as the owner's notes ask.
+- **Alternatives:**
+  - five gauges, with calm in place of motivation: refused by the owner;
+  - five gauges as in RC4: no stress, no sleep duration, no social connection and no look back at the day;
+  - pain as a follow-up of a low body score only: the first mockup. It hides a pain on a day the body is rated 5 or more;
+  - a validated questionnaire as it is (WHO-5): it covers two weeks, and its score is used for clinical screening. Pocket Habit is a journal.
+- **Still to confirm:** yes, partly or no as the evening answer on the priority; yes or no for Family; +30 on deep work where the others add 10; calm as a sixth gauge; "days without" as the family measure; the list of habits and how many are on the Today page; the neutral mark against the previous period in Trends (Loop 009 chose no arrows).
+- **Who decides:** the owner. Proposed by the agent in Loop 010; revised with his answers of 2026-12-16.
