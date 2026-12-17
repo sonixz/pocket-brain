@@ -29,7 +29,7 @@ SHOTS_SRC := $(wildcard tools/pbshots/*.cpp)
 HEADERS  := $(wildcard lib/pb_core/include/pb/*.hpp lib/pb_mcp/include/pb/mcp/*.hpp \
             lib/pb_memory/include/pb/memory/*.hpp lib/pb_memory/host/*.hpp lib/pb_memory/src/*.hpp \
             lib/pb_tls/include/pb/tls/*.hpp lib/pb_ui/include/pb/ui/*.hpp lib/pb_ui/src/*.hpp \
-            lib/pb_portal/include/pb/portal/*.hpp)
+            lib/pb_portal/include/pb/portal/*.hpp lib/pb_portal/src/*.hpp)
 SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(UI_SRC) $(PORTAL_SRC) $(HEADERS) test/host/test_main.cpp \
             test/host/test_mcp.cpp test/host/test_memory.cpp test/host/test_tls.cpp test/host/test_ui.cpp \
             test/host/test_portal.cpp \

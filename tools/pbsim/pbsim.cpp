@@ -333,9 +333,29 @@ class RebuildingIndexer : public pb::portal::NoteIndexer {
  public:
   explicit RebuildingIndexer(pb::memory::MemoryEngine& memory) : memory_(memory) {}
   void note_written(std::string_view, std::string_view) override { memory_.rebuild(); }
+  void note_removed(std::string_view) override { memory_.rebuild(); }
 
  private:
   pb::memory::MemoryEngine& memory_;
+};
+
+// Takes a note off the simulated card, for the portal's delete. The portal has
+// already checked the path and copied the note to its trash folder.
+class FolderRemover : public pb::portal::NoteRemover {
+ public:
+  explicit FolderRemover(fs::path root) : root_(std::move(root)) {}
+  pb::memory::StoreStatus remove(std::string_view path) override {
+    std::error_code ec;
+    const fs::path target = root_ / std::string(path);
+    if (!fs::is_regular_file(target, ec)) {
+      return pb::memory::StoreStatus::NotFound;
+    }
+    return fs::remove(target, ec) && !ec ? pb::memory::StoreStatus::Ok
+                                         : pb::memory::StoreStatus::IoError;
+  }
+
+ private:
+  fs::path root_;
 };
 
 std::optional<pb::memory::LocalStamp> local_now() {
@@ -505,6 +525,8 @@ int main(int argc, char** argv) {
   portal.set_rate_limiter(&portal_limiter);
   RebuildingIndexer portal_indexer(memory);
   portal.set_indexer(&portal_indexer);
+  FolderRemover portal_remover(options.card);
+  portal.set_remover(&portal_remover);
   portal.set_local_clock(local_now);
   pb::portal::IdleStop idle(clock, options.idle_stop_s * 1000);
   portal.set_idle_stop(&idle);

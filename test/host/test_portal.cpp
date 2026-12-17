@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -24,6 +25,7 @@
 #include "pb/mcp/server.hpp"
 #include "pb/mcp/tokens.hpp"
 #include "pb/memory/engine.hpp"
+#include "pb/memory/habits.hpp"
 #include "pb/portal/auth.hpp"
 #include "pb/portal/guard.hpp"
 #include "pb/portal/note_check.hpp"
@@ -71,7 +73,21 @@ class FakeClock : public pb::mcp::Clock {
 class RecordingIndexer : public NoteIndexer {
  public:
   void note_written(std::string_view path, std::string_view) override { paths.emplace_back(path); }
+  void note_removed(std::string_view path) override { removed.emplace_back(path); }
   std::vector<std::string> paths;
+  std::vector<std::string> removed;
+};
+
+// The card in memory, with the remove the portal's delete needs.
+class TestCard : public MemoryNoteStore, public NoteRemover {
+ public:
+  pb::memory::StoreStatus remove(std::string_view path) override {
+    if (fail_writes) {
+      return pb::memory::StoreStatus::IoError;
+    }
+    return files.erase(std::string(path)) == 1 ? pb::memory::StoreStatus::Ok
+                                               : pb::memory::StoreStatus::NotFound;
+  }
 };
 
 constexpr const char* kHost = "pocketbrain.local:8765";
@@ -106,7 +122,7 @@ std::string str(JsonVariantConst value) {
 struct Rig {
   CountingRandom random;
   FakeClock clock;
-  MemoryNoteStore card;
+  TestCard card;
   PortalAuth auth{random, clock};
   PortalService portal;
   RecordingIndexer indexer;
@@ -115,6 +131,7 @@ struct Rig {
 
   Rig() : portal(auth, card, card, config()) {
     portal.set_indexer(&indexer);
+    portal.set_remover(&card);
     portal.set_page(PortalPage{"<!doctype html><title>Pocket Brain</title>", false, {}});
   }
 
@@ -1061,6 +1078,20 @@ std::string expand(std::string text, const Vars& vars) {
   return text;
 }
 
+void expand_strings(JsonVariant node, const Vars& vars) {
+  if (node.is<JsonObject>()) {
+    for (JsonPair pair : node.as<JsonObject>()) {
+      expand_strings(pair.value(), vars);
+    }
+  } else if (node.is<JsonArray>()) {
+    for (JsonVariant item : node.as<JsonArray>()) {
+      expand_strings(item, vars);
+    }
+  } else if (node.is<const char*>()) {
+    node.set(expand(node.as<std::string>(), vars));
+  }
+}
+
 // Response side: a {{name}} stands for a non-empty text, remembered under that
 // name; when the name is already known the text must be the same.
 bool match_text(std::string_view pattern, std::string_view actual, Vars& vars) {
@@ -1195,9 +1226,12 @@ int replay_fixture(const std::filesystem::path& file) {
     if (step["request"]["body"].is<const char*>()) {
       request.body = expand(step["request"]["body"].as<std::string>(), vars);  // sent as it is
     } else if (!step["request"]["body"].isNull()) {
-      std::string body;
-      serializeJson(step["request"]["body"], body);
-      request.body = expand(body, vars);
+      // Inside a JSON body a {{name}} is replaced within its string, so a value
+      // with quotes or line ends (a note's text) is escaped as JSON requires.
+      JsonDocument body;
+      body.set(step["request"]["body"]);
+      expand_strings(body.as<JsonVariant>(), vars);
+      serializeJson(body, request.body);
     }
     const HttpResponse response = rig.portal.handle(request);
 
@@ -1230,6 +1264,559 @@ int replay_fixture(const std::filesystem::path& file) {
   return steps;
 }
 
+// ---- Loop 016: Pocket Habit for the page, delete, kept versions ---------------
+
+constexpr const char* kApi = "/portal/api/v1/";
+
+HttpResponse post(Rig& rig, std::string_view route, const std::string& body) {
+  return rig.portal.handle(rig.browser(std::string(kApi) + std::string(route), body));
+}
+
+// A day note exactly as the reader writes it.
+pb::memory::DayNote sample_day() {
+  pb::memory::DayNote note;
+  note.when = pb::memory::LocalStamp{2026, 12, 16, 21, 4};
+  note.sleep_hours = 7;
+  note.pain_place = 2;  // back
+  note.pain = 3;
+  note.priority = "deepwork";
+  note.kept = 1;
+  note.day_rating = 7;
+  note.evening_done = true;
+  note.set_value("deepwork", 110);
+  note.set_value("alcohol", 7);
+  note.sessions.push_back(pb::memory::Session{"deepwork", 9 * 60 + 10, 50, 3});
+  note.sessions.push_back(pb::memory::Session{"deepwork", 14 * 60, 60, 2});
+  return note;
+}
+
+void test_service_habits() {
+  Rig rig;
+  rig.portal.set_local_clock([] { return pb::memory::LocalStamp{2026, 12, 17, 9, 5}; });
+  CHECK(rig.sign_in());
+  const std::vector<pb::memory::HabitDef> habits = pb::memory::default_habits();
+  const std::string day_path = "Areas/Habits/2026-12/2026-12-16-day.md";
+  rig.card.files[day_path] = pb::memory::day_note_markdown(sample_day(), habits);
+  rig.card.files["Areas/Habits/2026-12/2026-12-14-0742.md"] = kCheckIn;
+  rig.card.files["Areas/Habits/2026-12/2026-12-14-1830-log.md"] = kHabitLog;
+  rig.card.files["Areas/Habits/2026-12/2026-12-16-0700.md"] =
+      "---\ntitle: Check-in 2026-12-16 07:00\ntype: checkin\ndate: 2026-12-16\ntime: \"07:00\"\n"
+      "energy: 4\nrecovery: 5\nmood: 6\ntags: [checkin, habits]\n---\n# Check-in\n";
+  rig.card.files["Projects/plan.md"] = "# Plan\n";
+
+  // The history is the reader's own, row for row.
+  {
+    const HttpResponse response = post(rig, "habits/summary", R"({"days":7})");
+    CHECK(response.status == 200);
+    CHECK(response.header("Cache-Control") == "no-store");
+    const JsonDocument doc = parse(response.body);
+    const pb::memory::HabitHistory expected =
+        pb::memory::build_history(rig.card, pb::memory::LocalStamp{2026, 12, 17, 0, 0}, 7, false);
+    CHECK(str(doc["from"]) == "2026-12-11");
+    CHECK(str(doc["to"]) == "2026-12-17");
+    CHECK(doc["days"].size() == 7);
+    CHECK(doc["habits"].size() == expected.habits.size());
+    CHECK(str(doc["habits"][0]["key"]) == expected.habits[0].key);
+    CHECK(str(doc["habits"][0]["unit"]) == "minutes");
+    CHECK(str(doc["habits"][0]["kind"]) == "good");
+    CHECK(doc["gauges"].size() == pb::memory::kGaugeCount);
+    CHECK(str(doc["gauges"][0]) == "recovery");  // the order the reader asks them in
+    CHECK(doc["notes_read"].as<std::size_t>() == expected.notes_read);
+    bool same = true;
+    for (std::size_t d = 0; d < expected.days.size(); ++d) {
+      const pb::memory::DaySummary& day = expected.days[d];
+      const JsonVariantConst row = doc["days"][d];
+      same = same && row["checkins"].as<std::size_t>() == day.checkins;
+      for (std::size_t h = 0; h < expected.habits.size(); ++h) {
+        const JsonVariantConst value = row["habits"][expected.habits[h].key];
+        same = same && (day.habits[h] ? value.as<int>() == *day.habits[h] : value.isNull());
+        const JsonVariantConst sessions = row["sessions"][expected.habits[h].key];
+        same = same && (day.sessions[h] > 0 ? sessions["count"].as<int>() == day.sessions[h]
+                                            : sessions.isNull());
+      }
+      for (std::size_t g = 0; g < pb::memory::kGaugeCount; ++g) {
+        const JsonVariantConst value = row[pb::memory::kGaugeKeys[g]];
+        same = same && (day.gauges[g].has_value() ? !value.isNull() : value.isNull());
+      }
+      same = same && (day.readiness ? row["readiness"].as<int>() == *day.readiness
+                                    : row["readiness"].isNull());
+      same = same && (day.sleep_hours ? row["sleep_hours"].as<int>() == *day.sleep_hours
+                                      : row["sleep_hours"].isNull());
+      same = same && (day.day_rating ? row["day_rating"].as<int>() == *day.day_rating
+                                     : row["day_rating"].isNull());
+    }
+    CHECK(same);
+    const JsonVariantConst sixteenth = doc["days"][5];
+    CHECK(str(sixteenth["date"]) == "2026-12-16");
+    CHECK(sixteenth["habits"]["deepwork"].as<int>() == 110);
+    CHECK(sixteenth["habits"]["alcohol"].as<int>() == 7);
+    CHECK(sixteenth["sessions"]["deepwork"]["count"].as<int>() == 2);
+    CHECK(sixteenth["sessions"]["deepwork"]["satisfying"].as<int>() == 1);
+    CHECK(str(sixteenth["pain_place"]) == "back");
+    CHECK(sixteenth["priority_kept"].as<int>() == 1);
+    CHECK(sixteenth["checkins"].as<int>() == 1);
+    CHECK(sixteenth["energy"].as<double>() == 4.0);
+    const JsonVariantConst fourteenth = doc["days"][3];
+    CHECK(fourteenth["habits"]["exercise"].as<int>() == 30);
+    CHECK(fourteenth["habits"]["alcohol"].as<int>() == 1);
+  }
+  // "until" moves the window; without a clock it is required.
+  {
+    const JsonDocument doc =
+        parse(post(rig, "habits/summary", R"({"days":2,"until":"2026-12-14"})").body);
+    CHECK(str(doc["from"]) == "2026-12-13");
+    CHECK(doc["days"][1]["habits"]["exercise"].as<int>() == 30);
+    CHECK(post(rig, "habits/summary", "{}").status == 200);  // 30 days by default
+    CHECK(parse(post(rig, "habits/summary", "{}").body)["days"].size() == 30);
+    CHECK(post(rig, "habits/summary", R"({"days":0})").status == 400);
+    CHECK(post(rig, "habits/summary", R"({"days":91})").status == 400);
+    CHECK(post(rig, "habits/summary", R"({"days":"7"})").status == 400);
+    CHECK(post(rig, "habits/summary", R"({"until":"yesterday"})").status == 400);
+    CHECK(post(rig, "habits/summary", R"({"until":20261214})").status == 400);
+    CHECK(post(rig, "habits/summary", "[]").status == 400);
+    Rig no_clock;
+    CHECK(no_clock.sign_in());
+    const HttpResponse refused = post(no_clock, "habits/summary", "{}");
+    CHECK(refused.status == 409);
+    CHECK(str(parse(refused.body)["error"]) == "clock_not_set");
+    CHECK(post(no_clock, "habits/summary", R"({"until":"2026-12-17"})").status == 200);
+  }
+
+  // One day: its notes, and the day note as fields.
+  std::string revision;
+  {
+    const HttpResponse response = post(rig, "habits/day", R"({"date":"2026-12-16"})");
+    CHECK(response.status == 200);
+    const JsonDocument doc = parse(response.body);
+    CHECK(str(doc["path"]) == day_path);
+    CHECK(doc["habits"].size() == habits.size());
+    CHECK(doc["entries"].size() == 2);
+    CHECK(str(doc["entries"][0]["kind"]) == "habit-checkin");
+    CHECK(str(doc["entries"][0]["time"]) == "07:00");
+    CHECK(doc["entries"][0]["values"]["energy"].as<int>() == 4);
+    CHECK(doc["entries"][0]["ok"].as<bool>());
+    CHECK(str(doc["entries"][1]["kind"]) == "habit-day");
+    CHECK(str(doc["entries"][1]["path"]) == day_path);
+    revision = str(doc["day_note"]["revision"]);
+    CHECK(revision == note_revision(rig.card.files[day_path]));
+    CHECK(doc["day_note"]["readable"].as<bool>());
+    const JsonVariantConst fields = doc["day_note"]["fields"];
+    CHECK(str(fields["time"]) == "21:04");
+    CHECK(fields["values"]["deepwork"].as<int>() == 110);
+    CHECK(fields["values"]["alcohol"].as<int>() == 7);
+    CHECK(fields["sleep_hours"].as<int>() == 7);
+    CHECK(str(fields["pain_place"]) == "back");
+    CHECK(fields["pain"].as<int>() == 3);
+    CHECK(str(fields["priority"]) == "deepwork");
+    CHECK(fields["kept"].as<int>() == 1);
+    CHECK(fields["day"].as<int>() == 7);
+    CHECK(fields["evening"].as<bool>());
+    CHECK(fields["sessions"].size() == 2);
+    CHECK(str(fields["sessions"][0]["start"]) == "09:10");
+    CHECK(fields["sessions"][0]["minutes"].as<int>() == 50);
+    CHECK(!fields["running"].as<bool>());
+
+    const JsonDocument other = parse(post(rig, "habits/day", R"({"date":"2026-12-14"})").body);
+    CHECK(other["day_note"].isNull());
+    CHECK(other["entries"].size() == 2);
+    CHECK(str(other["entries"][1]["kind"]) == "habit-log");
+    CHECK(str(other["entries"][1]["source"]) == "Claude");
+    CHECK(other["entries"][1]["values"]["alcohol"].as<int>() == 1);
+    CHECK(!other["entries"][1]["journal"].as<bool>());
+    const JsonDocument empty = parse(post(rig, "habits/day", R"({"date":"2026-12-01"})").body);
+    CHECK(empty["entries"].size() == 0);
+    CHECK(empty["day_note"].isNull());
+    CHECK(post(rig, "habits/day", "{}").status == 400);
+    CHECK(post(rig, "habits/day", R"({"date":"2026-13-40"})").status == 400);
+  }
+  // A note the parsers refuse is listed, marked, and not counted.
+  {
+    rig.card.files["Areas/Habits/2026-12/2026-12-15-day.md"] = "# not a day note\n";
+    const JsonDocument doc = parse(post(rig, "habits/day", R"({"date":"2026-12-15"})").body);
+    CHECK(doc["entries"].size() == 1);
+    CHECK(!doc["entries"][0]["ok"].as<bool>());
+    CHECK(!str(doc["entries"][0]["message"]).empty());
+    CHECK(!doc["day_note"]["readable"].as<bool>());
+    CHECK(str(doc["day_note"]["revision"]) ==
+          note_revision(rig.card.files["Areas/Habits/2026-12/2026-12-15-day.md"]));
+    // The form cannot rewrite what it could not read.
+    const HttpResponse refused =
+        post(rig, "habits/day/render",
+             R"({"date":"2026-12-15","base_revision":")" + str(doc["day_note"]["revision"]) +
+                 R"(","fields":{"values":{}}})");
+    CHECK(refused.status == 422);
+    rig.card.files.erase("Areas/Habits/2026-12/2026-12-15-day.md");
+  }
+
+  // Correcting the day through the form: the reader writes the text, nothing is saved yet.
+  const std::string before = rig.card.files[day_path];
+  const std::string corrected_fields =
+      R"("fields":{"values":{"deepwork":110,"alcohol":0,"reading":20},"sleep_hours":7,)"
+      R"("pain_place":"back","pain":3,"priority":"deepwork","kept":2,"day":8,"evening":true}})";
+  std::string content;
+  {
+    const HttpResponse response =
+        post(rig, "habits/day/render",
+             R"({"date":"2026-12-16","base_revision":")" + revision + R"(",)" + corrected_fields);
+    CHECK(response.status == 200);
+    const JsonDocument doc = parse(response.body);
+    CHECK(str(doc["path"]) == day_path);
+    CHECK(str(doc["kind"]) == "habit-day");
+    CHECK(doc["exists"].as<bool>());
+    CHECK(!doc["same"].as<bool>());
+    content = str(doc["content"]);
+    CHECK(str(doc["revision"]) == note_revision(content));
+    CHECK(rig.card.files[day_path] == before);  // render writes nothing
+    CHECK(rig.card.replaced == 0);
+    const std::optional<pb::memory::DayNote> parsed = pb::memory::parse_day_note(content);
+    CHECK(parsed.has_value());
+    CHECK(parsed && parsed->value("alcohol") != nullptr && *parsed->value("alcohol") == 0);
+    CHECK(parsed && parsed->value("reading") != nullptr && *parsed->value("reading") == 20);
+    CHECK(parsed && parsed->value("deepwork") != nullptr && *parsed->value("deepwork") == 110);
+    CHECK(parsed && parsed->kept == 2 && parsed->day_rating == 8);
+    CHECK(parsed && parsed->sessions.size() == 2);                        // carried over
+    CHECK(parsed && parsed->when.hour == 9 && parsed->when.minute == 5);  // the reader's clock
+    CHECK(parsed && parsed->values.size() == 3 && parsed->values[0].first == "deepwork" &&
+          parsed->values[2].first == "reading");
+    // The text is exactly what the reader's own writer gives for these fields.
+    CHECK(parsed && content == pb::memory::day_note_markdown(*parsed, habits));
+  }
+  // Rendering the unchanged fields at the note's own time gives the note back.
+  {
+    Rig still;
+    still.portal.set_local_clock([] { return pb::memory::LocalStamp{2026, 12, 16, 21, 4}; });
+    CHECK(still.sign_in());
+    still.card.files[day_path] = before;
+    const JsonDocument doc =
+        parse(post(still, "habits/day/render",
+                   R"({"date":"2026-12-16","base_revision":")" + revision +
+                       R"(","fields":{"values":{"deepwork":110,"alcohol":7},"sleep_hours":7,)"
+                       R"("pain_place":"back","pain":3,"priority":"deepwork","kept":1,"day":7,)"
+                       R"("evening":true}})")
+                  .body);
+    CHECK(doc["same"].as<bool>());
+    CHECK(str(doc["content"]) == before);
+  }
+  // Refusals of the form: a stale note, values out of range, wrong shapes.
+  {
+    const std::string head = R"({"date":"2026-12-16","base_revision":")" + revision + R"(",)";
+    const HttpResponse stale = post(rig, "habits/day/render",
+                                    R"({"date":"2026-12-16","base_revision":")" +
+                                        std::string(64, 'a') + R"(",)" + corrected_fields);
+    CHECK(stale.status == 409);
+    CHECK(str(parse(stale.body)["error"]) == "revision_mismatch");
+    CHECK(str(parse(stale.body)["current_revision"]) == revision);
+    CHECK(post(rig, "habits/day/render", R"({"date":"2026-12-16",)" + corrected_fields).status ==
+          409);  // no revision given while a note exists
+    CHECK(post(rig, "habits/day/render",
+               R"({"date":"2026-12-20","base_revision":")" + revision + R"(",)" + corrected_fields)
+              .status == 409);  // a revision given while there is no note
+    const auto refused = [&](const std::string& fields) {
+      const HttpResponse response = post(rig, "habits/day/render", head + fields + "}");
+      return response.status == 422 ? str(parse(response.body)["code"]) : std::string("?");
+    };
+    CHECK(refused(R"("fields":{"values":{"family":2}})") == "bad_habit_note");     // yes or no
+    CHECK(refused(R"("fields":{"values":{"alcohol":100}})") == "bad_habit_note");  // a count
+    CHECK(refused(R"("fields":{"values":{"deepwork":1441}})") == "bad_habit_note");
+    CHECK(refused(R"("fields":{"values":{"deepwork":-1}})") == "bad_habit_note");
+    CHECK(refused(R"("fields":{"values":{"Bad Key":1}})") == "bad_habit_note");
+    CHECK(refused(R"("fields":{"values":{},"sleep_hours":12})") == "bad_habit_note");
+    CHECK(refused(R"("fields":{"values":{},"pain":11})") == "bad_habit_note");
+    CHECK(refused(R"("fields":{"values":{},"pain_place":"elbow"})") == "bad_habit_note");
+    CHECK(refused(R"("fields":{"values":{},"priority":"Not A Key"})") == "bad_habit_note");
+    CHECK(
+        post(rig, "habits/day/render", head + R"("fields":{"values":{"deepwork":"x"}}})").status ==
+        400);
+    CHECK(post(rig, "habits/day/render", head + R"("fields":{"values":[]}})").status == 400);
+    CHECK(post(rig, "habits/day/render", head + R"("fields":{"sleep_hours":"7"}})").status == 400);
+    CHECK(post(rig, "habits/day/render", head + R"("fields":7})").status == 400);
+    CHECK(post(rig, "habits/day/render", R"({"date":"2026-12-16","base_revision":"x","fields":{}})")
+              .status == 400);
+    CHECK(post(rig, "habits/day/render", R"({"fields":{}})").status == 400);
+    CHECK(rig.card.files[day_path] == before);
+  }
+  // Answers left out are removed; values left out too.
+  {
+    const JsonDocument doc =
+        parse(post(rig, "habits/day/render",
+                   R"({"date":"2026-12-16","base_revision":")" + revision +
+                       R"(","fields":{"values":{"alcohol":1},"evening":false}})")
+                  .body);
+    const std::optional<pb::memory::DayNote> parsed =
+        pb::memory::parse_day_note(str(doc["content"]));
+    CHECK(parsed.has_value());
+    CHECK(parsed && parsed->values.size() == 1 && !parsed->sleep_hours && !parsed->pain_place &&
+          !parsed->pain && !parsed->kept && !parsed->day_rating && parsed->priority.empty() &&
+          !parsed->evening_done);
+    CHECK(parsed && parsed->sessions.size() == 2);
+  }
+  // A day with no day note yet: the form creates one.
+  {
+    const HttpResponse response =
+        post(rig, "habits/day/render",
+             R"({"date":"2026-12-13","fields":{"values":{"exercise":45},"sleep_hours":8}})");
+    CHECK(response.status == 200);
+    const JsonDocument doc = parse(response.body);
+    CHECK(!doc["exists"].as<bool>());
+    CHECK(str(doc["path"]) == "Areas/Habits/2026-12/2026-12-13-day.md");
+    CHECK(pb::memory::parse_day_note(str(doc["content"])).has_value());
+  }
+
+  // The save is the ordinary checked write: revision, kept version, index.
+  {
+    JsonDocument body;
+    body["path"] = day_path;
+    body["content"] = content;
+    body["base_revision"] = revision;
+    std::string json;
+    serializeJson(body, json);
+    const HttpResponse saved = post(rig, "notes/write", json);
+    CHECK(saved.status == 200);
+    const JsonDocument doc = parse(saved.body);
+    CHECK(str(doc["kind"]) == "habit-day");
+    CHECK(doc["previous_kept"].as<bool>());
+    CHECK(rig.card.files[day_path] == content);
+    CHECK(rig.card.files[".pocketbrain/history/Areas/Habits/2026-12/2026-12-16-day." +
+                         revision.substr(0, 12) + ".md"] == before);
+    const JsonDocument after = parse(post(rig, "habits/summary", R"({"days":2})").body);
+    CHECK(after["days"][0]["habits"]["alcohol"].as<int>() == 0);
+    CHECK(after["days"][0]["habits"]["reading"].as<int>() == 20);
+    CHECK(after["days"][0]["priority_kept"].as<int>() == 2);
+    // The form shown before this save can no longer render over it.
+    CHECK(post(rig, "habits/day/render",
+               R"({"date":"2026-12-16","base_revision":")" + revision + R"(",)" + corrected_fields)
+              .status == 409);
+  }
+}
+
+void test_service_delete_and_history() {
+  Rig rig;
+  CHECK(rig.sign_in());
+  rig.card.files["Projects/plan.md"] = "# Plan\nv1\n";
+  rig.card.files["Inbox/idea.md"] = "An idea.\n";
+  const std::string v1 = note_revision("# Plan\nv1\n");
+  const std::string idea = note_revision("An idea.\n");
+
+  // The session says what this reader can do.
+  {
+    const HttpResponse status = rig.portal.handle(rig.browser("/portal/api/v1/session", ""));
+    HttpRequest get = Rig::request("GET", "/portal/api/v1/session");
+    get.headers.emplace_back("cookie", std::string(kSessionCookie) + "=" + rig.token);
+    const JsonDocument doc = parse(rig.portal.handle(get).body);
+    std::string features;
+    for (JsonVariantConst feature : doc["features"].as<JsonArrayConst>()) {
+      features += feature.as<std::string>() + " ";
+    }
+    CHECK(features == "notes import habits history delete ");
+    CHECK(status.status == 405);  // the status is a GET
+  }
+
+  // Nothing is kept yet.
+  {
+    const JsonDocument doc = parse(post(rig, "history/list", "{}").body);
+    CHECK(doc["total"].as<int>() == 0);
+    CHECK(!doc["truncated"].as<bool>());
+    CHECK(doc["versions"].size() == 0);
+  }
+  // A replace keeps the replaced version, and the list shows it.
+  CHECK(post(rig, "notes/write",
+             R"({"path":"Projects/plan.md","content":"# Plan\nv2\n","base_revision":")" + v1 +
+                 R"("})")
+            .status == 200);
+  const std::string v2 = note_revision("# Plan\nv2\n");
+  const std::string kept_id = "replaced/Projects/plan." + v1.substr(0, 12) + ".md";
+  {
+    const JsonDocument doc = parse(post(rig, "history/list", "{}").body);
+    CHECK(doc["total"].as<int>() == 1);
+    CHECK(str(doc["versions"][0]["id"]) == kept_id);
+    CHECK(str(doc["versions"][0]["origin"]) == "replaced");
+    CHECK(str(doc["versions"][0]["path"]) == "Projects/plan.md");
+    CHECK(str(doc["versions"][0]["revision_prefix"]) == v1.substr(0, 12));
+    CHECK(doc["versions"][0]["size"].as<int>() == 10);
+  }
+
+  // Delete: only the revision that was read, and never without a copy.
+  {
+    const HttpResponse stale =
+        post(rig, "notes/delete", R"({"path":"Projects/plan.md","base_revision":")" + v1 + R"("})");
+    CHECK(stale.status == 409);
+    CHECK(str(parse(stale.body)["error"]) == "revision_mismatch");
+    CHECK(str(parse(stale.body)["current_revision"]) == v2);
+    CHECK(post(rig, "notes/delete", R"({"path":"Projects/plan.md"})").status == 400);
+    CHECK(
+        post(rig, "notes/delete", R"({"path":"Projects/plan.md","base_revision":"abc"})").status ==
+        400);
+    CHECK(post(rig, "notes/delete", R"({"path":"../secret.md","base_revision":")" + v2 + R"("})")
+              .status == 400);
+    CHECK(
+        post(rig, "notes/delete", R"({"path":"Projects/none.md","base_revision":")" + v2 + R"("})")
+            .status == 404);
+    CHECK(rig.card.files.count("Projects/plan.md") == 1);
+
+    rig.card.fail_writes = true;  // the copy cannot be made: the note stays
+    const HttpResponse failed =
+        post(rig, "notes/delete", R"({"path":"Projects/plan.md","base_revision":")" + v2 + R"("})");
+    CHECK(failed.status == 500);
+    CHECK(rig.card.files.count("Projects/plan.md") == 1);
+    rig.card.fail_writes = false;
+
+    const HttpResponse done =
+        post(rig, "notes/delete", R"({"path":"Projects/plan.md","base_revision":")" + v2 + R"("})");
+    CHECK(done.status == 200);
+    const JsonDocument doc = parse(done.body);
+    CHECK(doc["deleted"].as<bool>());
+    CHECK(!doc["already"].as<bool>());
+    CHECK(str(doc["kept_as"]) == "deleted/Projects/plan." + v2.substr(0, 12) + ".md");
+    CHECK(rig.card.files.count("Projects/plan.md") == 0);
+    CHECK(rig.card.files[".pocketbrain/trash/Projects/plan." + v2.substr(0, 12) + ".md"] ==
+          "# Plan\nv2\n");
+    CHECK(rig.indexer.removed.size() == 1 && rig.indexer.removed[0] == "Projects/plan.md");
+    // The same request again, after a lost answer.
+    const HttpResponse again =
+        post(rig, "notes/delete", R"({"path":"Projects/plan.md","base_revision":")" + v2 + R"("})");
+    CHECK(again.status == 200);
+    CHECK(parse(again.body)["already"].as<bool>());
+    CHECK(rig.indexer.removed.size() == 1);
+    // Gone from the notebook.
+    const JsonDocument list = parse(post(rig, "notes/list", "{}").body);
+    CHECK(list["total"].as<int>() == 1);
+    CHECK(post(rig, "notes/read", R"({"path":"Projects/plan.md"})").status == 404);
+  }
+
+  // Both kept versions are listed; one note's alone when asked.
+  const std::string trashed_id = "deleted/Projects/plan." + v2.substr(0, 12) + ".md";
+  {
+    CHECK(post(rig, "notes/delete", R"({"path":"Inbox/idea.md","base_revision":")" + idea + R"("})")
+              .status == 200);
+    const JsonDocument all = parse(post(rig, "history/list", "{}").body);
+    CHECK(all["total"].as<int>() == 3);
+    CHECK(str(all["versions"][0]["origin"]) == "deleted");  // sorted by id
+    const JsonDocument one =
+        parse(post(rig, "history/list", R"({"path":"Projects/plan.md"})").body);
+    CHECK(one["total"].as<int>() == 2);
+    CHECK(str(one["versions"][0]["id"]) == trashed_id);
+    CHECK(str(one["versions"][1]["id"]) == kept_id);
+    CHECK(post(rig, "history/list", R"({"path":"../x.md"})").status == 400);
+    CHECK(post(rig, "history/list", R"({"path":7})").status == 400);
+    // A file that is not a kept version is not listed.
+    rig.card.files[".pocketbrain/history/Projects/stray.md"] = "x";
+    rig.card.files[".pocketbrain/history/readme.txt"] = "x";
+    CHECK(parse(post(rig, "history/list", "{}").body)["total"].as<int>() == 3);
+  }
+  // Reading one, and only one of these.
+  {
+    const HttpResponse response = post(rig, "history/read", R"({"id":")" + kept_id + R"("})");
+    CHECK(response.status == 200);
+    const JsonDocument doc = parse(response.body);
+    CHECK(str(doc["path"]) == "Projects/plan.md");
+    CHECK(str(doc["origin"]) == "replaced");
+    CHECK(str(doc["content"]) == "# Plan\nv1\n");
+    CHECK(str(doc["revision"]) == v1);
+    CHECK(doc["intact"].as<bool>());
+    CHECK(str(parse(
+              post(rig, "history/read", R"({"id":")" + trashed_id + R"("})").body)["content"]) ==
+          "# Plan\nv2\n");
+    for (const char* bad :
+         {"replaced/../../Projects/plan.aaaaaaaaaaaa.md", "replaced/Projects/plan.md",
+          "other/Projects/plan.aaaaaaaaaaaa.md", "Projects/plan.aaaaaaaaaaaa.md",
+          "replaced/.pocketbrain/x.aaaaaaaaaaaa.md", "replaced//etc/passwd", "",
+          "replaced/Projects/plan.AAAAAAAAAAAA.md", "deleted/Outside/plan.aaaaaaaaaaaa.md"}) {
+      JsonDocument body;
+      body["id"] = bad;
+      std::string json;
+      serializeJson(body, json);
+      const HttpResponse refused = post(rig, "history/read", json);
+      CHECK(refused.status == 400);
+      CHECK(str(parse(refused.body)["error"]) == "bad_id");
+    }
+    CHECK(post(rig, "history/read", R"({"id":"replaced/Projects/none.aaaaaaaaaaaa.md"})").status ==
+          404);
+    CHECK(post(rig, "history/read", "{}").status == 400);
+    // A kept file changed by hand no longer is the version its name says.
+    rig.card.files[".pocketbrain/history/Projects/plan." + v1.substr(0, 12) + ".md"] = "edited\n";
+    CHECK(!parse(post(rig, "history/read", R"({"id":")" + kept_id + R"("})").body)["intact"]
+               .as<bool>());
+  }
+  // Restoring is an ordinary write of what was read; it never erases a kept version.
+  {
+    const HttpResponse restored =
+        post(rig, "notes/write", R"({"path":"Projects/plan.md","content":"# Plan\nv2\n"})");
+    CHECK(restored.status == 200);
+    CHECK(parse(restored.body)["created"].as<bool>());
+    CHECK(rig.card.files["Projects/plan.md"] == "# Plan\nv2\n");
+    CHECK(parse(post(rig, "history/list", "{}").body)["total"].as<int>() == 3);
+  }
+  // A reader without a remove: delete is refused, and the session does not offer it.
+  {
+    Rig plain;
+    plain.portal.set_remover(nullptr);
+    CHECK(plain.sign_in());
+    plain.card.files["Inbox/a.md"] = "a\n";
+    const HttpResponse refused =
+        post(plain, "notes/delete",
+             R"({"path":"Inbox/a.md","base_revision":")" + note_revision("a\n") + R"("})");
+    CHECK(refused.status == 501);
+    CHECK(str(parse(refused.body)["error"]) == "not_supported");
+    CHECK(plain.card.files.count("Inbox/a.md") == 1);
+    HttpRequest get = Rig::request("GET", "/portal/api/v1/session");
+    get.headers.emplace_back("cookie", std::string(kSessionCookie) + "=" + plain.token);
+    CHECK(parse(plain.portal.handle(get).body)["features"].size() == 4);
+  }
+}
+
+// Every route added in Loop 016 sits behind the same door as the others.
+void test_new_routes_are_guarded() {
+  Rig rig;
+  rig.card.files["Inbox/a.md"] = "a\n";
+  const std::vector<std::string> routes = {"notes/delete",      "habits/summary", "habits/day",
+                                           "habits/day/render", "history/list",   "history/read"};
+  for (const std::string& route : routes) {
+    const std::string path = std::string(kApi) + route;
+    // Signed out.
+    CHECK(rig.portal.handle(Rig::request("POST", path, "{}")).status == 401);
+    // A GET, and a body that is not declared as JSON.
+    CHECK(rig.portal.handle(Rig::request("GET", path)).status == 405);
+    HttpRequest form = Rig::request("POST", path, "{}");
+    form.headers.clear();
+    form.headers.emplace_back("host", kHost);
+    form.headers.emplace_back("content-type", "text/plain");
+    CHECK(rig.portal.handle(form).status == 415);
+  }
+  CHECK(rig.sign_in());
+  for (const std::string& route : routes) {
+    const std::string path = std::string(kApi) + route;
+    // Another site, with the owner's cookie.
+    HttpRequest foreign = rig.browser(path, "{}");
+    for (auto& header : foreign.headers) {
+      if (header.first == "origin") {
+        header.second = "https://evil.example";
+      } else if (header.first == "sec-fetch-site") {
+        header.second = "cross-site";
+      }
+    }
+    CHECK(rig.portal.handle(foreign).status == 403);
+    // The cookie without the CSRF token.
+    HttpRequest no_csrf = rig.browser(path, "{}");
+    no_csrf.headers.erase(std::remove_if(no_csrf.headers.begin(), no_csrf.headers.end(),
+                                         [](const auto& h) { return h.first == "x-pb-csrf"; }),
+                          no_csrf.headers.end());
+    CHECK(rig.portal.handle(no_csrf).status == 403);
+    // An agent token is not a portal session.
+    HttpRequest agent = Rig::request("POST", path, "{}");
+    agent.headers.emplace_back("authorization", "Bearer pbt_agent-token-of-the-mcp-door");
+    CHECK(rig.portal.handle(agent).status == 401);
+    // A name that is not the reader's.
+    HttpRequest rebound = rig.browser(path, "{}");
+    for (auto& header : rebound.headers) {
+      if (header.first == "host") {
+        header.second = "evil.example:8765";
+      }
+    }
+    CHECK(rig.portal.handle(rebound).status == 421);
+  }
+  CHECK(rig.card.files.size() == 1);
+}
+
 void test_contract_fixtures(const std::string& folder) {
   std::vector<std::filesystem::path> files;
   std::error_code ec;
@@ -1258,6 +1845,9 @@ int main(int argc, char** argv) {
   test_service_rate_limit();
   test_service_notes();
   test_isolation();
+  test_service_habits();
+  test_service_delete_and_history();
+  test_new_routes_are_guarded();
   test_contract_fixtures(argc > 1 ? argv[1] : "test/fixtures/portal-api");
   std::printf("test_portal: %d checks, %d failures\n", g_checks, g_failures);
   return g_failures == 0 ? 0 : 1;

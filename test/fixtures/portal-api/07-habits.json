@@ -1,0 +1,450 @@
+{
+  "schema": "pocket-brain-portal-fixture/1",
+  "name": "Pocket Habit for the page: history by day, one day, correcting the day note",
+  "about": "habits/summary gives the numbers the reader computes for agents. habits/day lists the notes of one day and gives the day note as fields. habits/day/render turns corrected fields into the day note's text with the reader's own writer and writes nothing; the save is an ordinary notes/write for the revision that was read.",
+  "card": {
+    "Projects/plan.md": "# Plan\nShip the portal.\n",
+    "Areas/Habits/2026-12/2026-12-16-day.md": "---\ntitle: Day 2026-12-16\ntype: habit-day\ndate: 2026-12-16\ntime: \"21:04\"\nsleep_hours: 7\nday: 6\nexercise: 30\nalcohol: 7\nsource: device\ntags: [habits, day]\n---\n# Day 2026-12-16\n",
+    "Areas/Habits/2026-12/2026-12-16-0705.md": "---\ntitle: Check-in 2026-12-16 07:05\ntype: checkin\ndate: 2026-12-16\ntime: \"07:05\"\nenergy: 7\nrecovery: 6\ncomfort: 8\nmotivation: 5\ncalm: 7\ntags: [checkin, habits]\n---\n# Check-in 2026-12-16 07:05\n",
+    "Areas/Habits/2026-12/2026-12-15-1830-log.md": "---\ntitle: Habits 2026-12-15 18:30\ntype: habit-log\ndate: 2026-12-15\ntime: \"18:30\"\nreading: 20\nsource: Claude\ntags: [habits]\n---\n"
+  },
+  "steps": [
+    {
+      "note": "sign in",
+      "device": [
+        "open_login"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "{{code}}",
+          "transport": "bearer"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "token": "{{session}}"
+        }
+      }
+    },
+    {
+      "note": "three days ending on the reader's today (2026-12-17): one row per day, no gap",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/habits/summary",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "days": 3
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "from": "2026-12-15",
+          "to": "2026-12-17",
+          "gauges": [
+            "recovery",
+            "energy",
+            "mood",
+            "comfort",
+            "calm",
+            "motivation"
+          ],
+          "days": [
+            {
+              "date": "2026-12-15",
+              "checkins": 0,
+              "habits": {
+                "reading": 20
+              }
+            },
+            {
+              "date": "2026-12-16",
+              "checkins": 1,
+              "energy": 7,
+              "calm": 7,
+              "readiness": 62,
+              "sleep_hours": 7,
+              "day_rating": 6,
+              "habits": {
+                "exercise": 30,
+                "alcohol": 7
+              }
+            },
+            {
+              "date": "2026-12-17",
+              "checkins": 0,
+              "habits": {}
+            }
+          ],
+          "notes_read": 3
+        }
+      }
+    },
+    {
+      "note": "the window ends where \"until\" says",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/habits/summary",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "days": 1,
+          "until": "2026-12-15"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "from": "2026-12-15",
+          "to": "2026-12-15",
+          "days": [
+            {
+              "habits": {
+                "reading": 20
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "note": "days is 1 to 90",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/habits/summary",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "days": 91
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "bad_request"
+        }
+      }
+    },
+    {
+      "note": "one day: its notes in path order, and the day note as fields",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/habits/day",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "date": "2026-12-16"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "date": "2026-12-16",
+          "path": "Areas/Habits/2026-12/2026-12-16-day.md",
+          "day_note": {
+            "revision": "819cf5f124602a2b2c74ef0577ef16de7cb625c0daf66950cc73b4ddaa991b17",
+            "readable": true,
+            "fields": {
+              "time": "21:04",
+              "values": {
+                "exercise": 30,
+                "alcohol": 7
+              },
+              "sleep_hours": 7,
+              "pain_place": null,
+              "pain": null,
+              "priority": "",
+              "kept": null,
+              "day": 6,
+              "evening": false,
+              "sessions": [],
+              "running": false
+            }
+          },
+          "entries": [
+            {
+              "path": "Areas/Habits/2026-12/2026-12-16-0705.md",
+              "kind": "habit-checkin",
+              "ok": true,
+              "time": "07:05",
+              "revision": "758a8da869df9b619a30fb22a6f038ee894f326f9b7e58cd406f76d0ab1910f0",
+              "values": {
+                "energy": 7,
+                "recovery": 6,
+                "comfort": 8,
+                "motivation": 5,
+                "calm": 7
+              }
+            },
+            {
+              "path": "Areas/Habits/2026-12/2026-12-16-day.md",
+              "kind": "habit-day",
+              "ok": true,
+              "time": "21:04",
+              "revision": "819cf5f124602a2b2c74ef0577ef16de7cb625c0daf66950cc73b4ddaa991b17"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "note": "a day with nothing",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/habits/day",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "date": "2026-12-01"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "day_note": null,
+          "entries": []
+        }
+      }
+    },
+    {
+      "note": "corrected fields become the day note's text; nothing is written",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/habits/day/render",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "date": "2026-12-16",
+          "base_revision": "819cf5f124602a2b2c74ef0577ef16de7cb625c0daf66950cc73b4ddaa991b17",
+          "fields": {
+            "values": {
+              "exercise": 45,
+              "alcohol": 0
+            },
+            "sleep_hours": 7,
+            "day": 6
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "path": "Areas/Habits/2026-12/2026-12-16-day.md",
+          "kind": "habit-day",
+          "exists": true,
+          "same": false,
+          "content": "{{day_text}}",
+          "revision": "{{day_revision}}"
+        }
+      }
+    },
+    {
+      "note": "the card still holds the note as it was",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/read",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Areas/Habits/2026-12/2026-12-16-day.md"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "revision": "819cf5f124602a2b2c74ef0577ef16de7cb625c0daf66950cc73b4ddaa991b17"
+        }
+      }
+    },
+    {
+      "note": "values out of range are refused with the reader's reason",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/habits/day/render",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "date": "2026-12-16",
+          "base_revision": "819cf5f124602a2b2c74ef0577ef16de7cb625c0daf66950cc73b4ddaa991b17",
+          "fields": {
+            "values": {
+              "alcohol": 100
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "body": {
+          "error": "invalid_note",
+          "code": "bad_habit_note"
+        }
+      }
+    },
+    {
+      "note": "the save is an ordinary write for the revision that was read",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Areas/Habits/2026-12/2026-12-16-day.md",
+          "content": "{{day_text}}",
+          "base_revision": "819cf5f124602a2b2c74ef0577ef16de7cb625c0daf66950cc73b4ddaa991b17"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "kind": "habit-day",
+          "created": false,
+          "previous_kept": true,
+          "revision": "{{day_revision}}"
+        }
+      }
+    },
+    {
+      "note": "the history shows the corrected values",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/habits/summary",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "days": 1,
+          "until": "2026-12-16"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "days": [
+            {
+              "date": "2026-12-16",
+              "habits": {
+                "exercise": 45,
+                "alcohol": 0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "note": "a form opened before that save can no longer write over it",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/habits/day/render",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "date": "2026-12-16",
+          "base_revision": "819cf5f124602a2b2c74ef0577ef16de7cb625c0daf66950cc73b4ddaa991b17",
+          "fields": {
+            "values": {
+              "exercise": 45,
+              "alcohol": 0
+            },
+            "sleep_hours": 7,
+            "day": 6
+          }
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "revision_mismatch",
+          "current_revision": "{{day_revision}}"
+        }
+      }
+    },
+    {
+      "note": "the replaced day note was kept",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/history/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Areas/Habits/2026-12/2026-12-16-day.md"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 1,
+          "versions": [
+            {
+              "origin": "replaced",
+              "path": "Areas/Habits/2026-12/2026-12-16-day.md",
+              "revision_prefix": "819cf5f12460"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "note": "signed out, nothing answers",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/habits/summary",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "unauthorized"
+        }
+      }
+    }
+  ]
+}

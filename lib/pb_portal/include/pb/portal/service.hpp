@@ -11,6 +11,12 @@
 //   POST /portal/api/v1/notes/read     one note and its revision
 //   POST /portal/api/v1/notes/write    create, or replace the revision that was read
 //   POST /portal/api/v1/import/check   would this note be accepted? (writes nothing)
+//   POST /portal/api/v1/notes/delete   move the revision that was read to the trash
+//   POST /portal/api/v1/habits/summary Pocket Habit's history by day (numbers only)
+//   POST /portal/api/v1/habits/day     the notes that make up one day, the day note as fields
+//   POST /portal/api/v1/habits/day/render  fields -> the day note's text (writes nothing)
+//   POST /portal/api/v1/history/list   the versions the portal set aside
+//   POST /portal/api/v1/history/read   one of them
 // Note paths travel in the JSON body, never in the URL: the device logs the
 // method, the path and the status of each request, and nothing else.
 //
@@ -18,6 +24,10 @@
 // token opens nothing here; and a portal session opens nothing on /mcp. It is
 // the only network door that may replace a note (the MCP engine holds no
 // NoteReplacer, D-032), and only for the revision the client read.
+//
+// The portal never erases. A replace first copies the replaced version to the
+// history folder; a delete first copies the note to the trash folder. Both are
+// outside the notebook, and the portal can list, read and so restore them.
 #pragma once
 
 #include <cstddef>
@@ -46,6 +56,8 @@ inline constexpr std::string_view kCsrfHeader = "x-pb-csrf";
 inline constexpr std::size_t kMaxPortalBodyBytes = 2 * kMaxPortalNoteBytes + 1024;
 inline constexpr std::size_t kListPageDefault = 500;
 inline constexpr std::size_t kListPageMax = 1000;
+// The most kept versions one history/list answers.
+inline constexpr std::size_t kHistoryListMax = 1000;
 
 // The page. The firmware gives one gzip file kept in flash; tests give text.
 struct PortalPage {
@@ -59,11 +71,21 @@ struct PortalPage {
 // by its SHA-256: any other script or style on the page does not run.
 PortalPage page_from_html(std::string html);
 
-// Told about each note the portal wrote, so the search index follows.
+// Told about each note the portal wrote or removed, so the search index follows.
 class NoteIndexer {
  public:
   virtual ~NoteIndexer() = default;
   virtual void note_written(std::string_view path, std::string_view text) = 0;
+  virtual void note_removed(std::string_view path) { (void)path; }
+};
+
+// Takes a note off the card. Kept apart from NoteStore, like NoteReplacer: the
+// MCP engine holds a NoteStore, so no agent request can reach this. The portal
+// calls it only after the note was copied to the trash folder.
+class NoteRemover {
+ public:
+  virtual ~NoteRemover() = default;
+  virtual pb::memory::StoreStatus remove(std::string_view path) = 0;
 };
 
 struct PortalConfig {
@@ -73,6 +95,8 @@ struct PortalConfig {
   // Where the note a write replaces is kept first ("" = nowhere). It is outside
   // the PARA folders, so no search and no agent ever reaches it.
   std::string history_folder = ".pocketbrain/history";
+  // Where a deleted note is kept. Also outside the PARA folders.
+  std::string trash_folder = ".pocketbrain/trash";
 };
 
 class PortalService {
@@ -92,6 +116,8 @@ class PortalService {
   // Optional: backs off an address that keeps sending wrong login codes.
   void set_rate_limiter(pb::mcp::AuthRateLimiter* limiter) { limiter_ = limiter; }
   void set_indexer(NoteIndexer* indexer) { indexer_ = indexer; }
+  // Optional: without it notes/delete answers 501 and the session does not list "delete".
+  void set_remover(NoteRemover* remover) { remover_ = remover; }
   // Optional: the server's idle stop. A sign-in and every request of the session
   // count as activity; a look at the session status and a refused request do not.
   void set_idle_stop(IdleStop* idle) { idle_ = idle; }
@@ -114,6 +140,12 @@ class PortalService {
   pb::mcp::HttpResponse read_note(std::string_view body);
   pb::mcp::HttpResponse write_note(std::string_view body);
   pb::mcp::HttpResponse check_import(std::string_view body);
+  pb::mcp::HttpResponse delete_note(std::string_view body);
+  pb::mcp::HttpResponse habit_summary(std::string_view body);
+  pb::mcp::HttpResponse habit_day(std::string_view body);
+  pb::mcp::HttpResponse render_habit_day(std::string_view body);
+  pb::mcp::HttpResponse list_history(std::string_view body);
+  pb::mcp::HttpResponse read_history(std::string_view body);
 
   PortalAuth& auth_;
   pb::memory::NoteStore& store_;
@@ -122,6 +154,7 @@ class PortalService {
   PortalPage page_;
   pb::mcp::AuthRateLimiter* limiter_ = nullptr;
   NoteIndexer* indexer_ = nullptr;
+  NoteRemover* remover_ = nullptr;
   IdleStop* idle_ = nullptr;
   LocalClock local_clock_;
 };
