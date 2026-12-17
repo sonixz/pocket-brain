@@ -2,7 +2,7 @@
   "schemaVersion": "loop0.report/1",
   "projectId": "pocket-brain",
   "loopId": "loop-015",
-  "summary": "Pocket Hub's page is rebuilt as a dashboard in the look of the reader: six sections by address (Home, Device, Firmware, Backups, Assistant, Settings), a strip that says SIMULATION and « Real device: none » in every section, status cards, first steps that tick from the journal, empty and error states, disabled « later » controls with their reason, English and French, light and dark, its own typeface, nothing stored in the browser and no request to another host. What the Hub can do is unchanged: simulated readers, dry run only, no path to hardware. Built on the head of pull request #9 (87856f7) in a separate branch and worktree; commit 0989091 was pushed on the owner's go and is open as draft pull request #11 on top of #9, not merged; a follow-up commit (a fix to three browser tests and corrections to this report) is local. Checked on WSL (69 Python tests, 27 logic tests in Node, 14 tests in headless Chromium, `make hub` used as written), on native Windows (83 tests, the logic tests skipped for want of Node) and in CI (six checks green on 0989091). NOT RUN: any browser but Chromium, a screen reader. The look (D-038) and the two languages are proposals the owner has not seen; the owner's mission message was taken as the go, he was not asked a second time.",
+  "summary": "Pocket Hub's page is rebuilt as a dashboard in the look of the reader: six sections by address (Home, Device, Firmware, Backups, Assistant, Settings), a strip that says SIMULATION and « Real device: none » in every section, status cards, first steps that tick from the journal, empty and error states, disabled « later » controls with their reason, English and French, light and dark, its own typeface, nothing stored in the browser and no request to another host. What the Hub can do is unchanged: simulated readers, dry run only, no path to hardware. Built on the head of pull request #9 (87856f7) in a separate branch and worktree; the work is pushed, each time on the owner's go, and is open as draft pull request #11 on top of #9, not merged. Checked on WSL (69 Python tests, 27 logic tests in Node, 14 tests in headless Chromium, `make hub` used as written), on native Windows (83 tests, the logic tests skipped for want of Node) and in CI (six checks green on 0989091). NOT RUN: any browser but Chromium, a screen reader. The owner confirmed the style on 2026-12-17 from the screenshots and wants the display worked on further; he had not run the page himself yet. The two languages are still an assumption. The owner's mission message was taken as the go, he was not asked a second time. The loop is not marked accepted: only he can say so.",
   "delivered": [
     "A new page (hub/pocket_hub/web): index.html with six sections reachable at #/home, #/device, #/firmware, #/backups, #/assistant, #/settings; a sidebar with the Pocket Brain mark and the name Pocket Hub; on a phone a row of section pills that scrolls.",
     "The mode strip, outside the sections so that it is in every one and stays at the top while scrolling: « SIMULATION · Hardware actions are disabled in this version. » and « REAL DEVICE · None. This version never looks at USB. ». One function (core.sourceMode) answers simulation only when the Hub reports a simulated source and disabled hardware actions; anything else is « Unknown state », every device « Unverified », rehearsals off. The page has no word for « real ».",
@@ -71,10 +71,11 @@
   "decisions": [
     "D-036 · The page is a dashboard with six sections that can say « simulation » or « unknown », never « real ». Decided by the owner (his words of 2026-12-17): the six sections, the explicit SIMULATION versus REAL DEVICE display, no pretended detection, no invented USB or AI integration, disabled or « coming » controls. Proposed by this loop: the strip, the single mode function, first steps ticked from the journal, the Hub as only judge, no timer.",
     "D-037 · No build step and no dependency, the typeface served by the Hub, choices kept in the address, English and French, three layers of tests, version 0.2.0. Proposed; the two languages are an assumption (the owner speaks French, the repository is in English).",
-    "D-038 · The look: the reader's ink and paper, a checkerboard for what is simulated, a dashed line for what is not built. Proposed; the mark, colours, typeface and drawn reader are D-033's, the rest is not an official identity and the owner has not seen it.",
+    "D-038 · The look: the reader's ink and paper, a checkerboard for what is simulated, a dashed line for what is not built. The mark, colours, typeface and drawn reader are D-033's; the rest was proposed by this loop. Confirmed by the owner on 2026-12-17, after the screenshots were sent to him: « J'aime le style, c'est bon. […] On va travailler un peu son affichage, tout, mais le style est là, tout est là. » The display is to be worked on further; none of it is an official mark.",
     "Assumption, to be confirmed: the method asks for a « Go? » after the mission. The owner's message asked for the work in automatic mode (« AUTO local »), so it was taken as the go and he was not asked again.",
     "Coordination: loop number 015 and decision numbers D-036 to D-038 were taken because 013 is pull request #9 (agent A), 014 and D-040 to D-045 are the reader's portal (agent B, pull request #10). The branch was fast-forwarded to the head of pull request #9 (87856f7) before any change; agent A's session was idle and its worktree clean.",
     "Publication: commit 0989091 was pushed and opened as draft pull request #11 on top of #9 on the owner's go of 2026-12-17 (« pousser ta branche et ouvrir une PR brouillon basée sur PR #9 … sans fusion »). No merge, nothing on main; nothing under firmware/ or lib/ touched; no device command of any kind; the Hub's expiry logic (agent A's operations.py) left as it is although a weakness was found in it.",
+    "Second publication: asked whether to push the follow-up commit and correct the pull request's description, the owner answered on 2026-12-17 « Oh ouais, pouce, commit ça, j'adore le dashboard » (dictated; taken as yes to both). The follow-up commits were then pushed to the same branch. Still no merge, nothing on main.",
     "Correction: the first version of this report said the development machine had no Python on its Windows side. That was wrong when it was written: Python 3.13 from the Microsoft Store and Playwright 1.58.0 are there. Found while checking the Windows path for the owner; the native Windows run was then done and is reported below."
   ],
   "tests": [
@@ -171,7 +172,7 @@
     {
       "command": "CI on draft pull request #11, commit 0989091 (GitHub Actions run 50151354140)",
       "result": "passed",
-      "notes": "Six checks, all green: Pocket Hub on ubuntu-24.04 and on windows-2025 (Python 3.12, Node 20.20.2: 13 files already formatted, ruff clean, mypy strict clean, Ran 69 tests, OK, skipped=1 for the browser tests), format-lint-test-scan, the two firmware builds (built, never uploaded), gitleaks. The follow-up commit is not pushed and has not run in CI."
+      "notes": "Six checks, all green: Pocket Hub on ubuntu-24.04 and on windows-2025 (Python 3.12, Node 20.20.2: 13 files already formatted, ruff clean, mypy strict clean, Ran 69 tests, OK, skipped=1 for the browser tests), format-lint-test-scan, the two firmware builds (built, never uploaded), gitleaks. The later commits were pushed after this result; their CI runs on pull request #11 and is not recorded in this file."
     },
     {
       "command": "Firefox, Safari, a screen reader, the owner's own screen",
@@ -190,12 +191,12 @@
     }
   ],
   "blockers": [
-    "None for the work itself. The go covered one publication only (« uniquement cette publication »), so the follow-up commit stays local until the owner says to push it.",
+    "None for the work itself.",
     "When the branches meet: DECISIONS.md, STATUS.md, BACKLOG.md, ARCHITECTURE.md, loops/TRACKER.md, devlog/index.html and .github/workflows/ci.yml are also changed by pull request #10 (the reader's portal). The changes are in different sections, but the merge must be done by hand, not by taking one side."
   ],
   "remainingWork": [
-    "Owner: look at the page on his own screen; confirm or change D-036 (what is proposed in it), D-037 (two languages) and D-038 (the look).",
-    "Owner: say whether to push the follow-up commit to the same branch; it updates draft pull request #11 and starts CI again.",
+    "Owner: try the page on his own screen (he has seen the screenshots only) and say what to change in its display; the style is confirmed. Still his to confirm or change: what this loop proposed in D-036, and the two languages of D-037.",
+    "Owner: say whether Loop 015 is accepted. His praise of the dashboard was not taken as an acceptance.",
     "Open the page in Firefox; listen to it with a screen reader (NVDA or Orca); install Node.js on the Windows side so that the page's logic tests run there too.",
     "The browser tests are not in CI: a regression in what only a browser shows can pass CI.",
     "Found, not fixed (agent A's code): the Hub measures a plan's five minutes and a backup's age with the time of day; on this machine that clock jumps by 62 s and back every 5 s, so a plan can expire a minute early or late. BACKLOG item 15.",
@@ -204,12 +205,12 @@
     "Still not built, as before this loop: a real USB listing, real backups and restores, a real flash, the assistant, a journal on disk."
   ],
   "recommendedNextSteps": [
-    "Show the page to the owner (make hub, or the devlog pictures) and record his choices on the look and the languages.",
-    "On his word: push the follow-up commit. When #9 is merged, point pull request #11 at the branch #9 went into, and merge the shared documents by hand with #10.",
+    "The owner tries the page (on Windows: python -m pocket_hub serve --port 8795 in the hub folder, beside the Hub of pull request #9 on 8780), then a display loop on what he asks.",
+    "When #9 is merged, point pull request #11 at the branch #9 went into, and merge the shared documents by hand with #10. No merge without the owner's go.",
     "Next Hub loop as planned in D-034: backup, restore and flash against a fake flasher (M7), with the expiry on a steady clock and the journal on disk.",
     "When a real, read-only USB listing arrives: change core.sourceMode, the strip and D-036 on purpose, and decide whether the page asks the Hub on a timer."
   ],
-  "reportedAt": "2026-12-17T16:05:00-05:00",
+  "reportedAt": "2026-12-17T18:00:00-05:00",
   "submittedBy": "Claude Code (Fable 5.2), Agent Manager session « Pocket Brain — Pocket Hub UX & Branding — Fable 5.2 » — AUTO",
   "cost": {
     "durationSeconds": null,

@@ -103,7 +103,7 @@ Screens are shown inside a line drawing of a reader: a rounded body, a screen an
 
 ## Pocket Hub (proposed, Loop 015)
 
-Pocket Hub is the page on the owner's computer ([hub/README.md](../hub/README.md)). It takes the identity above as it is, and adds what a dashboard needs and the identity did not have. **Everything in this section is a proposal of Loop 015 (D-038): the owner has not chosen it, and none of it is an official mark.**
+Pocket Hub is the page on the owner's computer ([hub/README.md](../hub/README.md)). It takes the identity above as it is, and adds what a dashboard needs and the identity did not have. **Everything in this section was proposed in Loop 015 (D-038). The owner confirmed the style on 2026-12-17 (« j'aime le style, c'est bon ») and wants its display worked on further; none of it is an official mark.**
 
 ![Pocket Hub's Home section in the light theme](../devlog/img/loop-015/home-1280.png)
 
@@ -115,7 +115,7 @@ Pocket Hub is the page on the owner's computer ([hub/README.md](../hub/README.md
 | The reader drawn in lines | [The drawn reader](#the-drawn-reader) |
 | The voice | [Voice](#voice): « you », short sentences, the state said plainly |
 
-| Proposed for the Hub | What it is |
+| Added for the Hub (D-038) | What it is |
 |---|---|
 | The lockup | The mark, « Pocket Hub » in bold, and « Pocket Brain, on your computer » under it. Set in type: it is not a wordmark, and Pocket Brain still has none. |
 | Three signs, no colour | **Checkerboard = simulated.** **Dashed line = not built.** **Solid ink = real and working.** The checkerboard is the grey an e-ink screen makes out of ink and paper, so the sign for « this is not a real reader » is the reader's own texture. |

@@ -376,7 +376,7 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - The browser tests are not run in CI: they need a Chromium of about 150 MB. They ran on the developer's machine for this loop; a regression in what only a browser shows can pass CI.
   - `index.html` is 45 KB, `app.js` 37 KB, `strings.mjs` 34 KB, `style.css` 27 KB, `core.mjs` 13 KB: all read by hand, none minified.
 
-## D-038 · Pocket Hub's look: the reader's ink and paper, a checkerboard for what is simulated, a dashed line for what is not built — proposed (2026-12-17), built in Loop 015; not an official identity beyond what D-033 already decided
+## D-038 · Pocket Hub's look: the reader's ink and paper, a checkerboard for what is simulated, a dashed line for what is not built — proposed and built in Loop 015; **the style confirmed by the owner on 2026-12-17**, its display still to be worked on; not an official identity beyond what D-033 already decided
 - **Context:** the owner asked for an « identité graphique Pocket Brain (logo/wordmark si assets déjà présents, sinon proposition originale sans prétendre qu'elle est officielle) », « en harmonie avec le site et le produit Pocket Habit ». D-033 gives a mark (the sprout face), five colours with no accent colour, the Ubuntu typeface, a drawn reader and the screen's checkerboard grey. It gives no wordmark and no icons.
 - **Taken from D-033, unchanged:** the mark, with the same numbers as `docs/brand/mark-light.svg` (a test compares them); the colours and their dark counterparts from the site; the typeface; the reader drawn in lines; the voice (short sentences, « you », honest about the state, no hype).
 - **Proposed here, and marked as proposed in [docs/brand.md](docs/brand.md):**
@@ -392,4 +392,5 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
 - **Consequences:**
   - States are told apart by shape, pattern and words. Text contrast, computed from the colour tokens and measured on every text shown in a browser: at least 6.4 to 1 in the light theme and 6.7 to 1 in the dark one (WCAG AA asks 4.5).
   - The face is now drawn in three places with the same numbers: the reader's code, `tools/brand/mark.py` and the Hub's page. The page's copy of the mark is checked against the brand's file; the three moods are not.
-  - The owner has not seen it on his own screen yet. Everything listed as proposed can change without touching the logic.
+  - **Confirmed by the owner (2026-12-17),** after the loop's screenshots were sent to him: « J'aime le style, c'est bon. […] On va travailler un peu son affichage, tout, mais le style est là, tout est là. » He had not run the page himself yet (he asked when it could be tried). What he wants changed in the display is his to say; it can change without touching the logic.
+  - His confirmation is about the Hub's page. It does not turn the lockup into a wordmark or anything here into an official mark: D-033 stays the identity.
