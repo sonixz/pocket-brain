@@ -144,7 +144,7 @@ GitHub has no categories for a repository: the topics are its tags, and the desc
 |---|---|---|
 | Front page | The old README: `main` was 21 commits behind | **The new front page.** Pull requests #3 to #7 are merged |
 | Description | « Open-source local-first E Ink knowledge device for humans and AI agents » | **Applied** |
-| Topics | None | **Still none.** GitHub answered every attempt with a server error (500), through both of its interfaces. To try again, or to add by hand in the About box |
+| Topics | None | **Applied:** the 16 above. GitHub first answered with a server error (500), through both of its interfaces; the same request went through a few minutes later |
 | Website | None | Not set yet |
 | Link preview | GitHub's automatic card | Not uploaded yet |
 | Site | Not online: GitHub Pages was off | **Online** at `https://sonixz.github.io/pocket-brain/` |
@@ -157,7 +157,7 @@ GitHub has no categories for a repository: the topics are its tags, and the desc
 Each one is the owner's decision.
 
 1. **Merge pull requests #3 to #7.** Done on 2026-12-17, one merge commit each.
-2. **Description and topics.** The description is applied. The topics are not: see the table.
+2. **Description and topics.** Done on 2026-12-17.
 3. **The site.** Done on 2026-12-17: GitHub Pages is on and the workflow ran once ([site.md](site.md)).
 4. **Website.** The README links to the site. To do: put the address in the About box.
 5. **Social preview.** To do: upload the image by hand in the settings page.
