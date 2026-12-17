@@ -190,3 +190,40 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - a permission-free design: rejected, sleep, pain or alcohol data must not reach every agent that reads notes.
 - **Who decided:** the owner (« Ok go »), on the agent's proposal, 2026-12-16.
 - **Next, after a two-week personal trial:** +1 habits during the day, 7/30/90-day graphs, then the personal avatar.
+
+## D-030 · The next Pocket Habit interface is designed in a browser simulator first, in English first — accepted (2026-12-16)
+- **Context:**
+  - RC4's Pocket Habit screen works on the X4 Pro. The owner asked for much more: « il faut que ça soit un dashboard de vie », and a clearer way to log habits.
+  - Each try on the device needs an install, with the owner present and an explicit go.
+- **Decision:**
+  - The interface is drawn and tried in `tools/pbmock`, one HTML file that keeps the reader's limits: 480 × 800 pixels in one bit, dithered greys, the reader's fonts, rectangular tap zones.
+  - The simulator is the reference for the design. Screenshots are regenerated from it by a script.
+  - The interface is bilingual. English is the primary language and French is available.
+  - A morning routine and an evening routine ask one question per screen, with context, in a companion's voice.
+  - Deep work and unwinding are logged as timed sessions. A deep work session ends with one satisfaction question.
+- **Why:** the owner can try a design in minutes and correct it before any firmware is written. A wrong design costs an afternoon, not a release candidate.
+- **Alternatives:**
+  - iterate on the device: slow, and every write needs an authorisation;
+  - static drawings: they cannot be tried;
+  - extend `pbsim`: it is a terminal program with no screen.
+- **Limits:** the simulator proves neither the refresh speed nor the touch-target sizes. Both are estimates until RC5.
+- **Who decided:** the owner, 2026-12-16: « j'aime la maquette [...] On pourrait simuler, ça c'est intéressant » ; « bilingue, mais que l'anglais soit primary ». The routines and the sessions are his requests.
+
+## D-031 · The indicators Pocket Habit records — proposed (2026-12-16), waiting for the owner
+- **Context:** the owner asked which indicators to record, from research on human well-being, « sans tomber dans la complexité ».
+- **Proposal** (details and sources in [docs/pocket-habit-indicators.md](docs/pocket-habit-indicators.md)):
+  - **Morning, how I feel:** hours slept, then five gauges from 1 to 10: sleep, energy, mood, body and calm. Then alcohol the night before when it was not logged, and the priority of the day.
+  - **During the day, what I did:** deep work (minutes, and whether the session was satisfying), unwinding, exercise, reading, time outside, alcohol.
+  - **Evening, closing the day:** a rating of the day, a real moment with someone (yes or no), and only the habits with no entry.
+  - **Computed:** readiness as in D-029, weekly totals next to a reference point from public guidance, the share of satisfying deep work sessions.
+- **What it changes in D-029:** the five gauges were energy, sleep and recovery, mood, physical comfort and motivation. Two are reworded (sleep, body). **Motivation is replaced by calm.**
+- **Why:**
+  - The WHO-5 index and the single-item wellness measures used in sport both ask about sleep, energy, mood and stress. Neither asks about motivation.
+  - Each added indicator has one published reason and takes one tap.
+  - Reference points are shown as context. They are never goals, scores or streaks, as the owner's notes ask.
+- **Alternatives:**
+  - keep motivation and add calm as a sixth gauge: one more question each morning;
+  - keep the RC4 set: it has no stress, no sleep duration, no social connection and no look back at the day;
+  - a validated questionnaire as it is (WHO-5): it covers two weeks, and its score is used for clinical screening. Pocket Habit is a journal.
+- **Also to confirm:** Trends shows a neutral mark against the previous period. Loop 009 chose no arrows.
+- **Who decides:** the owner. Proposed by the agent in Loop 010.

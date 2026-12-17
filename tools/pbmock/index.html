@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pocket Habit simulator</title>
+<meta name="claude:search" content="A clickable simulator of the Pocket Habit screens for a 480 by 800 pixel e-ink reader. Tap habit tiles to log minutes, counts and yes/no habits, fill in a five-gauge check-in, browse trends over 7, 30 and 90 days, read a journal and preview the sleep screen. The screen is drawn in one-bit black and white with dithered greys inside a device frame, with example data only. Also called a UI mockup, prototype or device emulator.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;700&display=swap">
+<style>
+/* One bench, one device: the reader sits on a cool grey desk, its controls in a card beside it. */
+@font-face { font-family: "PB UI"; font-weight: 400; src: local("Ubuntu Regular"), local("Ubuntu-Regular"), local("Ubuntu"); }
+@font-face { font-family: "PB UI"; font-weight: 700; src: local("Ubuntu Bold"), local("Ubuntu-Bold"); }
+:root {
+  --desk: #dfe3e6;
+  --card: #ffffff;
+  --ink: #14171a;
+  --muted: #566069;
+  --line: #c3cad0;
+  --accent: #0f5fd7;
+  --bezel: #24272b;
+  --font: "PB UI", "Ubuntu", "Segoe UI", Roboto, system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--desk); color: var(--ink); font: 16px/1.5 var(--font); }
+.bench { display: flex; flex-wrap: wrap; gap: 32px; justify-content: center; align-items: flex-start; padding: 24px 16px 40px; }
+.device { background: var(--bezel); border-radius: 30px; padding: 22px 22px 14px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 18px 40px rgba(20, 23, 26, .28); }
+#screen { display: block; width: min(480px, calc(100vw - 76px)); height: auto; border-radius: 3px; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+#screen:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.keys { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.keys button { background: #3a3f45; color: #e7eaed; border: 1px solid #4b5158; border-radius: 999px; padding: 8px 14px; font: 700 13px/1 var(--font); min-height: 36px; cursor: pointer; }
+.keys button:hover { background: #474d54; }
+.keys button:focus-visible, .panel button:focus-visible, .panel input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.panel { flex: 1 1 300px; max-width: 400px; background: var(--card); border-radius: 14px; padding: 22px 22px 18px; display: flex; flex-direction: column; gap: 18px; }
+.panel h1 { margin: 0; font-size: 24px; line-height: 1.2; text-wrap: balance; }
+.panel h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.panel p { margin: 0; color: var(--muted); }
+.panel ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.panel button { background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font: 400 14px/1.2 var(--font); min-height: 40px; cursor: pointer; }
+.panel button:hover { border-color: var(--ink); }
+.panel button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.opts { display: flex; flex-direction: column; gap: 10px; }
+.opts label { display: flex; gap: 10px; align-items: center; min-height: 32px; }
+.opts input { width: 18px; height: 18px; accent-color: var(--ink); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#stats { font-variant-numeric: tabular-nums; font-size: 14px; }
+#err { color: #a4161a; font-weight: 700; }
+.shot .bench { padding: 0; gap: 0; display: block; }
+.shot .device { padding: 0; border-radius: 0; box-shadow: none; background: none; }
+.shot #screen { width: 480px; border-radius: 0; }
+.shot .keys, .shot .panel { display: none; }
+#sheet { display: grid; grid-template-columns: repeat(6, 480px); gap: 28px 24px; padding: 32px; width: max-content; }
+#sheet figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+#sheet canvas { display: block; }
+#sheet figcaption { font: 700 20px/1.2 var(--font); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="bench" id="bench">
+  <section class="device" aria-label="Reader">
+    <canvas id="screen" width="480" height="800" tabindex="0" role="img" aria-label="Simulated 480 by 800 e-ink screen"></canvas>
+    <div class="keys">
+      <button type="button" id="k-left" data-i18n="kLeft">Side key ◀</button>
+      <button type="button" id="k-home" data-i18n="kHome">Home</button>
+      <button type="button" id="k-right" data-i18n="kRight">Side key ▶</button>
+      <button type="button" id="k-power" data-i18n="kPower">Power</button>
+    </div>
+  </section>
+  <aside class="panel">
+    <h1 data-i18n="pTitle">Pocket Habit simulator</h1>
+    <p data-i18n="pIntro">Click the screen as you would touch the reader. Everything shown is example data.</p>
+    <div>
+      <h2 data-i18n="pScreens">Jump to a screen</h2>
+      <div class="chips" id="scenes"></div>
+    </div>
+    <div>
+      <h2 data-i18n="pSettings">Settings</h2>
+      <div class="opts">
+        <div class="row">
+          <button type="button" id="lang-en" aria-pressed="false">English</button>
+          <button type="button" id="lang-fr" aria-pressed="false">Français</button>
+        </div>
+        <label for="opt-delay"><input type="checkbox" id="opt-delay"><span data-i18n="pDelay">Simulate the e-ink refresh delay</span></label>
+        <label for="opt-avatar"><input type="checkbox" id="opt-avatar"><span data-i18n="pAvatar">Show the companion</span></label>
+        <div class="row"><button type="button" id="reset" data-i18n="pReset">Start the day again</button></div>
+      </div>
+    </div>
+    <div>
+      <h2 data-i18n="pFacts">What is simulated</h2>
+      <ul>
+        <li data-i18n="pFact1">480 × 800 pixels, one bit per pixel. Greys are 4 × 4 dither patterns, as on the reader.</li>
+        <li data-i18n="pFact2">Three text sizes for the interface, one larger size for the big numbers.</li>
+        <li data-i18n="pFact3">The refresh delay (0.4 s) is an estimate. A running session advances one minute per second.</li>
+        <li data-i18n="pFact4">Keyboard: left and right arrows are the side keys, Escape is Home, P is Power.</li>
+      </ul>
+    </div>
+    <p id="stats"></p>
+    <p id="err" hidden></p>
+  </aside>
+</main>
+<div id="sheet" hidden></div>
+<script>
+(() => {
+'use strict';
+
+// ---------------------------------------------------------------------------------------------
+// Pocket Habit UI simulator.
+// The screen is drawn with primitives that mirror the reader's renderer (filled and outlined
+// rectangles, rounded rectangles, lines, text in fixed fonts), in device pixels, then reduced to
+// one bit per pixel. All data is synthetic and generated from a fixed seed.
+// ---------------------------------------------------------------------------------------------
+
+const W = 480, H = 800;
+const qs = new URLSearchParams(location.search);
+const SHOT = qs.has('shot');
+const SHEET = qs.has('sheet');
+const $ = (id) => document.getElementById(id);
+
+window.addEventListener('error', (e) => {
+  const el = $('err');
+  el.hidden = false;
+  el.textContent = 'Simulator error: ' + e.message;
+  document.body.dataset.error = e.message;
+});
+
+// ---- Strings ---------------------------------------------------------------------------------
+
+const STR = {
+  en: {
+    today: 'Today', trends: 'Trends', journal: 'Journal', readiness: 'Readiness',
+    g_sleep: 'Sleep', g_energy: 'Energy', g_mood: 'Mood', g_body: 'Body', g_calm: 'Calm',
+    a_sleep: ['very badly', 'very well'], a_energy: ['drained', 'full of energy'], a_mood: ['low', 'great'],
+    a_body: ['in pain', 'at ease'], a_calm: ['very stressed', 'very calm'], a_day: ['not at all', 'fully'],
+    vsAvg: 'vs 30-day avg ({0})', checkinAt: 'Check-in {0}', checkinsToday: '{0} check-ins today',
+    habits: 'Habits', weekOf: 'week of {0}', done: 'Done', min: 'min', dShort: 'd',
+    barHint: 'Tap a tile to log. Undo shows up here.', undo: 'Undo', removed: 'Removed: {0}',
+    autoInfo: '{0} logs itself from your reading sessions.', already: 'Already logged today: {0}.',
+    todayTotal: 'Today: {0}', afterAdd: 'Total after adding: {0}', clear: 'Clear',
+    close: 'Close', cancel: 'Cancel', save: 'Save', saveAmount: 'Save +{0}',
+    timerBusy: 'A session is already running: {0}.', discard: 'Discard',
+    startSession: 'Start a session', open: 'Open', orAdd: 'or add time already done', since: 'since {0}',
+    focusCalm: 'Think of nothing.', focusWork: 'One thing at a time.', endSession: 'End the session',
+    keepRunning: 'Keep running', targetDone: 'Done: {0}.', targetLeft: '{0} of {1}', blockHint: 'One square is 5 minutes.',
+    q_satisfied: 'Are you satisfied with this session?', sat3: 'Yes, I moved forward', sat2: 'So-so', sat1: 'Not really',
+    satTag3: 'satisfying', satTag2: 'so-so', satTag1: 'not really', sessions: 'Sessions', satisfying: 'Satisfying',
+    checkin: 'Check-in', checkinIntro: 'How are you, from 1 to 10? A line can stay empty.',
+    needMore: '{0} more answers for a readiness score', needOne: '1 more answer for a readiness score',
+    checkinSaved: 'Check-in saved', p7: '7 d', p30: '30 d', p90: '90 d',
+    trendsLine: 'Check-ins {0}/{1} · arrows: vs the {1} days before', tapRow: 'Tap a line for details.',
+    average: 'Average', lowest: 'Lowest', highest: 'Highest', total: 'Total', daysWith: 'Days with',
+    daysLogged: 'Days logged', daysDone: 'Days done', daysNo: 'Days without',
+    calLegend: 'Empty box: zero logged. Dot: nothing logged.', attention: 'Lower: {0}',
+    q_pain: 'Where does it hurt?', painLabel: 'Pain', ctxPain: 'Optional. It helps to see what comes back.',
+    painOpts: ['Head', 'Back', 'Neck or shoulders', 'Joints', 'Somewhere else'], avgShort: 'avg',
+    weeklyReview: 'WEEKLY REVIEW', byClaude: 'by Claude', viaClaude: 'via Claude',
+    journalHint: 'To write: tell Claude "add to my journal".',
+    review: 'A steady week: {0} check-ins, average readiness {1} ({2} vs the week before). Deep work: {3} in {4} sessions, {5} of them satisfying. Reading on {6} days out of 7. To try next week: an evening check-in, to compare with the mornings.',
+    morningRoutine: 'Morning routine', eveningRoutine: 'Evening routine', quick: 'Quick',
+    hello_m: 'Good morning!', hello_e: 'Good evening!', routineInfo: '{0} questions, about a minute',
+    q_hours: 'How many hours did you sleep?', hoursUnit: 'hours', ctxHours: 'Reference: 7 hours or more a night.',
+    q_energy_m: 'How is your energy this morning?', q_sleep: 'How well did you sleep?', q_mood: 'How is your mood?',
+    q_body: 'How does your body feel?', q_calm: 'How calm do you feel?',
+    q_focus: 'What is your priority today?', q_day: 'How satisfied are you with your day?',
+    tFeel: 'How I feel', tDid: 'What I did', refLabel: 'Reference:',
+    ctxScale: 'Yesterday: {0} · 30-day average: {1}', ctxAvg: '30-day average: {0}',
+    ctxNothingY: 'Nothing logged for last night ({0}).', ctxFocus: 'It will be marked on the Today page.',
+    ctxAlready: 'Already logged today: {0}. Add more?', ctxNone: 'Nothing logged today.',
+    no: 'No', yes: 'Yes', nothing: 'Nothing', noFocus: 'No priority', skip: 'Skip', finish: 'Finish', summary: 'Summary',
+    goodDay: 'Have a good day!', goodNight: 'Good night!', savedMorning: 'Morning routine saved',
+    savedEvening: 'Evening routine saved', focusTag: 'priority', focusLabel: 'Priority',
+    insightUp: '{0} is above your 30-day average ({1}).', insightDown: '{0} is below your 30-day average ({1}).',
+    insightAfter: '{0}: {1}, logged for {2}', tapToEdit: 'Tap a line to change it.',
+    asOf: 'As of {0}', wake: 'Press Power to wake', asleep: 'z z',
+    weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], letters: 'MTWTFSS',
+    months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    sc_today: 'Today', sc_morning: 'Morning, before the routine', sc_routine: 'Morning routine', sc_question: 'Question about last night',
+    sc_summary: 'Routine summary', sc_evening: 'Evening', sc_eveningq: 'Evening routine', sc_minutes: 'Start or add a session', sc_timer: 'Deep work in progress',
+    sc_unwind: 'Unwinding', sc_rate: 'End of a session',
+    sc_checkin: 'Quick check-in', sc_trends: 'Trends: how I feel', sc_habits: 'Trends: what I did', sc_detail: 'One habit in detail', sc_journal: 'Journal',
+    sc_entry: 'Journal entry', sc_sleep: 'Sleep screen',
+    kLeft: 'Side key ◀', kHome: 'Home', kRight: 'Side key ▶', kPower: 'Power',
+    pTitle: 'Pocket Habit simulator',
+    pIntro: 'Click the screen as you would touch the reader. Everything shown is example data.',
+    pScreens: 'Jump to a screen', pSettings: 'Settings', pDelay: 'Simulate the e-ink refresh delay',
+    pAvatar: 'Show the companion', pReset: 'Start the day again', pFacts: 'What is simulated',
+    pFact1: '480 × 800 pixels, one bit per pixel. Greys are 4 × 4 dither patterns, as on the reader.',
+    pFact2: 'Three text sizes for the interface, one larger size for the big numbers.',
+    pFact3: 'The refresh delay (0.4 s) is an estimate. A running session advances one minute per second.',
+    pFact4: 'Keyboard: left and right arrows are the side keys, Escape is Home, P is Power.',
+    pStats: 'Screen refreshes so far: {0}',
+  },
+  fr: {
+    today: "Aujourd'hui", trends: 'Tendances', journal: 'Journal', readiness: 'Forme',
+    g_sleep: 'Sommeil', g_energy: 'Énergie', g_mood: 'Humeur', g_body: 'Corps', g_calm: 'Calme',
+    a_sleep: ['très mal', 'très bien'], a_energy: ['vidé', "plein d'énergie"], a_mood: ['à plat', 'au top'],
+    a_body: ['douleurs', "à l'aise"], a_calm: ['très stressé', 'très calme'], a_day: ['pas du tout', 'pleinement'],
+    vsAvg: 'vs moyenne 30 j ({0})', checkinAt: 'Check-in {0}', checkinsToday: "{0} check-ins aujourd'hui",
+    habits: 'Habitudes', weekOf: 'semaine du {0}', done: 'Fait', min: 'min', dShort: 'j',
+    barHint: 'Touche une tuile pour noter. Annuler apparaît ici.', undo: 'Annuler', removed: 'Retiré : {0}',
+    autoInfo: "{0} : noté automatiquement d'après tes lectures.", already: "Déjà noté aujourd'hui : {0}.",
+    todayTotal: "Aujourd'hui : {0}", afterAdd: 'Total après ajout : {0}', clear: 'Effacer',
+    close: 'Fermer', cancel: 'Annuler', save: 'Enregistrer', saveAmount: 'Enregistrer +{0}',
+    timerBusy: 'Une session tourne déjà : {0}.', discard: 'Abandonner',
+    startSession: 'Démarrer une session', open: 'Libre', orAdd: 'ou ajouter du temps déjà fait', since: 'depuis {0}',
+    focusCalm: 'On ne pense à rien.', focusWork: 'Une seule chose à la fois.', endSession: 'Terminer la session',
+    keepRunning: 'Laisser tourner', targetDone: "C'est fait : {0}.", targetLeft: '{0} sur {1}', blockHint: 'Un carré = 5 minutes.',
+    q_satisfied: 'Es-tu satisfait de cette session ?', sat3: "Oui, j'ai avancé", sat2: 'Moyen', sat1: 'Pas vraiment',
+    satTag3: 'satisfaisante', satTag2: 'moyenne', satTag1: 'pas vraiment', sessions: 'Sessions', satisfying: 'Satisfaisantes',
+    checkin: 'Check-in', checkinIntro: 'Comment ça va, de 1 à 10 ? Une ligne peut rester vide.',
+    needMore: 'Encore {0} réponses pour calculer la Forme', needOne: 'Encore 1 réponse pour calculer la Forme',
+    checkinSaved: 'Check-in enregistré', p7: '7 j', p30: '30 j', p90: '90 j',
+    trendsLine: "Check-ins {0}/{1} · flèches : vs les {1} j d'avant", tapRow: 'Touche une ligne pour le détail.',
+    average: 'Moyenne', lowest: 'Plus bas', highest: 'Plus haut', total: 'Total', daysWith: 'Jours avec',
+    daysLogged: 'Jours notés', daysDone: 'Jours faits', daysNo: 'Jours sans',
+    calLegend: 'Case vide : zéro noté. Point : rien de noté.', attention: 'Plus bas : {0}',
+    q_pain: 'Où as-tu mal ?', painLabel: 'Douleur', ctxPain: 'Facultatif. Ça aide à voir ce qui revient.',
+    painOpts: ['Tête', 'Dos', 'Cou ou épaules', 'Articulations', 'Ailleurs'], avgShort: 'moy.',
+    weeklyReview: 'REVUE DE LA SEMAINE', byClaude: 'par Claude', viaClaude: 'via Claude',
+    journalHint: 'Pour écrire : dis à Claude "ajoute à mon journal".',
+    review: "Semaine régulière : {0} check-ins, Forme moyenne {1} ({2} vs la semaine d'avant). Deep work : {3} en {4} sessions, dont {5} satisfaisantes. Lecture {6} jours sur 7. À essayer la semaine prochaine : un check-in le soir, pour comparer avec les matins.",
+    morningRoutine: 'Routine du matin', eveningRoutine: 'Routine du soir', quick: 'Rapide',
+    hello_m: 'Bon matin !', hello_e: 'Bonsoir !', routineInfo: '{0} questions, environ une minute',
+    q_hours: "Combien d'heures as-tu dormi ?", hoursUnit: 'heures', ctxHours: 'Repère : 7 heures ou plus par nuit.',
+    q_energy_m: 'Comment est ton énergie ce matin ?', q_sleep: 'As-tu bien dormi ?', q_mood: 'Comment est ton humeur ?',
+    q_body: 'Comment se sent ton corps ?', q_calm: 'Te sens-tu calme ?',
+    q_focus: "Quelle est ta priorité aujourd'hui ?", q_day: 'Es-tu satisfait de ta journée ?',
+    tFeel: 'Mon état', tDid: 'Mes habitudes', refLabel: 'Repère :',
+    ctxScale: 'Hier : {0} · moyenne 30 j : {1}', ctxAvg: 'Moyenne 30 j : {0}',
+    ctxNothingY: 'Rien de noté pour hier soir ({0}).', ctxFocus: "Elle sera marquée sur la page Aujourd'hui.",
+    ctxAlready: "Déjà noté aujourd'hui : {0}. En ajouter ?", ctxNone: "Rien de noté aujourd'hui.",
+    no: 'Non', yes: 'Oui', nothing: 'Rien', noFocus: 'Pas de priorité', skip: 'Passer', finish: 'Terminer', summary: 'Résumé',
+    goodDay: 'Bonne journée !', goodNight: 'Bonne nuit !', savedMorning: 'Routine du matin enregistrée',
+    savedEvening: 'Routine du soir enregistrée', focusTag: 'priorité', focusLabel: 'Priorité',
+    insightUp: '{0} est au-dessus de ta moyenne 30 j ({1}).', insightDown: '{0} est sous ta moyenne 30 j ({1}).',
+    insightAfter: '{0} : {1}, noté au {2}', tapToEdit: 'Touche une ligne pour la modifier.',
+    asOf: 'État au {0}', wake: 'Appuie sur Power pour reprendre', asleep: 'z z',
+    weekdays: ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'], letters: 'LMMJVSD',
+    months: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
+    sc_today: "Aujourd'hui", sc_morning: 'Matin, avant la routine', sc_routine: 'Routine du matin', sc_question: 'Question sur hier soir',
+    sc_summary: 'Résumé de la routine', sc_evening: 'Soir', sc_eveningq: 'Routine du soir', sc_minutes: 'Démarrer ou ajouter une session', sc_timer: 'Deep work en cours',
+    sc_unwind: 'Décrocher', sc_rate: "Fin d'une session",
+    sc_checkin: 'Check-in rapide', sc_trends: 'Tendances : mon état', sc_habits: 'Tendances : mes habitudes', sc_detail: 'Une habitude en détail', sc_journal: 'Journal',
+    sc_entry: 'Entrée du journal', sc_sleep: 'Écran de veille',
+    kLeft: 'Touche côté ◀', kHome: 'Home', kRight: 'Touche côté ▶', kPower: 'Power',
+    pTitle: 'Simulateur Pocket Habit',
+    pIntro: "Clique sur l'écran comme tu toucherais la liseuse. Toutes les données sont des exemples.",
+    pScreens: 'Aller à un écran', pSettings: 'Réglages', pDelay: "Simuler le délai de rafraîchissement e-ink",
+    pAvatar: 'Afficher le compagnon', pReset: 'Recommencer la journée', pFacts: 'Ce qui est simulé',
+    pFact1: '480 × 800 pixels, un bit par pixel. Les gris sont des trames 4 × 4, comme sur la liseuse.',
+    pFact2: "Trois tailles de texte pour l'interface, une plus grande pour les gros chiffres.",
+    pFact3: 'Le délai de rafraîchissement (0,4 s) est une estimation. Une session en cours avance d\'une minute par seconde.',
+    pFact4: 'Clavier : flèches gauche et droite pour les touches de côté, Échap pour Home, P pour Power.',
+    pStats: "Rafraîchissements d'écran jusqu'ici : {0}",
+  },
+};
+
+// The indicators besides the five morning gauges.
+// unit: min, count, yn (yes or no), hours, rating (1 to 10). tile: false keeps it off the Today page
+// (it is asked in a routine). ask: the evening question. askAfter: asked the next morning when the
+// day before was not logged. session: started with a timer. rate: the session ends with a
+// satisfaction question. presets: target lengths in minutes. hidden: kept off the sleep screen.
+// watch: something to keep an eye on, not to encourage. ref: a published reference point, shown
+// for context and never as a goal.
+const HABITS = [
+  { key: 'sleephours', unit: 'hours', tile: false, name: { en: 'Sleep (h)', fr: 'Sommeil (h)' },
+    ref: { en: 'AASM, SRS: 7 hours or more a night', fr: 'AASM, SRS : 7 heures ou plus par nuit' } },
+  { key: 'day', unit: 'rating', tile: false, name: { en: 'Day rating', fr: 'Ma journée' } },
+  { key: 'deepwork', unit: 'min', session: true, rate: true, name: { en: 'Deep work', fr: 'Deep work' },
+    ask: { en: 'Any deep work today?', fr: "Du deep work aujourd'hui ?" },
+    ref: { en: 'Progress on meaningful work lifts the day', fr: 'Avancer sur ce qui compte porte la journée' } },
+  { key: 'unwind', unit: 'min', session: true, presets: [10, 15], name: { en: 'Unwind', fr: 'Décrocher' },
+    ask: { en: 'Did you take time to unwind?', fr: 'As-tu pris le temps de décrocher ?' },
+    ref: { en: 'Short breaks lift energy (2022 review)', fr: "Courtes pauses : plus d'énergie (revue 2022)" } },
+  { key: 'exercise', unit: 'min', session: true, name: { en: 'Exercise', fr: 'Exercice' },
+    ask: { en: 'Did you move today?', fr: "As-tu bougé aujourd'hui ?" },
+    ref: { en: 'WHO: 150 to 300 min a week, moderate', fr: 'OMS : 150 à 300 min par semaine, modéré' } },
+  { key: 'reading', unit: 'min', auto: true, name: { en: 'Reading', fr: 'Lecture' } },
+  { key: 'outside', unit: 'yn', name: { en: 'Outside', fr: 'Dehors' },
+    ask: { en: 'Did you spend time outside today?', fr: "As-tu passé du temps dehors aujourd'hui ?" },
+    ref: { en: '2 h a week in nature goes with better health', fr: 'Nature, 2 h/sem. : liée à une meilleure santé' } },
+  { key: 'connection', unit: 'yn', tile: false, name: { en: 'Connection', fr: 'Lien social' },
+    ask: { en: 'Did you have a real moment with someone today?', fr: "As-tu eu un vrai moment avec quelqu'un aujourd'hui ?" },
+    ref: { en: 'Social connection protects health (US, 2023)', fr: 'Le lien social protège la santé (É.-U., 2023)' } },
+  { key: 'alcohol', unit: 'count', hidden: true, watch: true, name: { en: 'Alcohol', fr: 'Alcool' },
+    ask: { en: 'Any alcohol today?', fr: "As-tu bu de l'alcool aujourd'hui ?" },
+    askAfter: { en: 'Did you drink alcohol last night?', fr: "As-tu bu de l'alcool hier soir ?" },
+    ref: { en: 'Canada 2023: low risk at 2 drinks a week', fr: 'Canada 2023 : risque faible à 2 verres/sem.' } },
+];
+const TILES = HABITS.filter((h) => h.tile !== false);
+const RATED = ['score', 'gauge', 'hours', 'rating']; // Summarised by an average, not a total.
+// The five morning gauges, 1 to 10. They follow the short wellness questionnaires used in sport:
+// sleep quality, fatigue (energy), mood, soreness (body) and stress (calm).
+const GAUGES = ['sleep', 'energy', 'mood', 'body', 'calm'];
+const MIN_ANSWERS = 3;
+
+const JOURNAL = [
+  { back: 1, time: '21:10', vals: [['deepwork', 60]], text: {
+    en: 'Good deep work session on the side project: the sync screen finally works. Stopped after an hour to keep some energy for tomorrow.',
+    fr: "Bonne session de deep work sur le projet perso : l'écran de synchro marche enfin. Arrêt après une heure pour garder de l'énergie demain." } },
+  { back: 2, time: '07:50', vals: [], text: {
+    en: 'Slept badly, legs heavy after the long run on Sunday. Keeping today light: a walk at lunch, no gym.',
+    fr: 'Mal dormi, jambes lourdes après la longue course de dimanche. Journée légère : marche le midi, pas de gym.' } },
+  { back: 4, time: '22:30', vals: [['alcohol', 2]], text: {
+    en: 'Dinner with friends, two glasses of wine. Felt good, went to bed late.',
+    fr: 'Souper avec des amis, deux verres de vin. Bonne soirée, couché tard.' } },
+  { back: 6, time: '20:05', vals: [['reading', 40]], text: {
+    en: 'Read for forty minutes instead of scrolling. Calmer evening, fell asleep faster.',
+    fr: "Quarante minutes de lecture au lieu de l'écran. Soirée plus calme, endormi plus vite." } },
+];
+const REVIEW_BACK = 3; // Written on the Sunday before the simulated day.
+
+// ---- Synthetic data --------------------------------------------------------------------------
+
+const DAYS = 180;          // Two full 90-day periods, so every trend has a previous period.
+const T = DAYS - 1;        // Index of the simulated day.
+const BASE = Date.UTC(2026, 11, 16);
+let G = [];                // Per day: five gauge values, or null when there was no check-in.
+let HV = {};               // Per habit: one value per day.
+let SN = {}, SO = {};       // Per habit and day: sessions done, and how many were satisfying.
+let HK = {};               // Per habit: whether the day was logged at all. A logged zero is not a missing day.
+
+function rng(seed) {
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let v = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    v = (v + Math.imul(v ^ (v >>> 7), 61 | v)) ^ v;
+    return ((v ^ (v >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const dateOf = (i) => new Date(BASE - (T - i) * 864e5);
+const dow = (i) => (dateOf(i).getUTCDay() + 6) % 7; // 0 is Monday.
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+const sum = (a) => a.reduce((s, v) => s + v, 0);
+
+function buildData() {
+  const r = rng(20261216);
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  G = [];
+  HABITS.forEach((h) => { HV[h.key] = []; HK[h.key] = []; SN[h.key] = []; SO[h.key] = []; });
+  const offset = [0.2, -0.3, 0.5, 0.1, 0];
+  for (let i = 0; i < DAYS; i++) {
+    const wd = dow(i);
+    HABITS.forEach((h) => { SN[h.key].push(0); SO[h.key].push(0); });
+    HV.sleephours.push(pick([5, 6, 6, 7, 7, 7, 7, 8, 8, 9]));
+    let deep = 0;
+    const blocks = r() < (wd < 5 ? 0.8 : 0.25) ? 1 + (r() < 0.45 ? 1 : 0) : 0;
+    for (let k = 0; k < blocks; k++) { deep += pick([45, 60, 90, 120]); SN.deepwork[i]++; if (r() < 0.65) SO.deepwork[i]++; }
+    HV.deepwork.push(deep);
+    const breaks = r() < 0.5 ? 1 + (r() < 0.3 ? 1 : 0) : 0;
+    let calm = 0;
+    for (let k = 0; k < breaks; k++) { calm += pick([10, 10, 15]); SN.unwind[i]++; }
+    HV.unwind.push(calm);
+    const moved = r() < 0.48;
+    HV.exercise.push(moved ? pick([20, 30, 30, 45, 60]) : 0);
+    HV.reading.push(r() < 0.85 ? pick([10, 15, 20, 25, 30, 40, 55]) : 0);
+    HV.outside.push(r() < 0.55 ? 1 : 0);
+    HV.connection.push(r() < 0.6 ? 1 : 0);
+    HV.alcohol.push(wd === 4 || wd === 5 ? (r() < 0.6 ? 1 + Math.floor(r() * 3) : 0) : (r() < 0.1 ? 1 : 0));
+    const wave = 5.3 + 1.1 * Math.sin(i / 8) + 0.7 * (i / T) + (moved ? 0.4 : 0) + (HV.sleephours[i] - 7) * 0.3;
+    const row = offset.map((o) => clamp(Math.round(wave + o + (r() - 0.5) * 3), 1, 10));
+    G.push(r() > 0.14 ? row : null);
+    HV.day.push(clamp(Math.round(wave + 0.6 + (r() - 0.5) * 3), 1, 10));
+    HABITS.forEach((h) => { HK[h.key].push(!!h.auto || (!RATED.includes(h.unit) && HV[h.key][i] > 0) || r() < 0.86); });
+  }
+  // Days the journal refers to.
+  HV.deepwork[T - 1] = 150; SN.deepwork[T - 1] = 2; SO.deepwork[T - 1] = 1; HK.deepwork[T - 1] = true;
+  HV.alcohol[T - 1] = 0; HK.alcohol[T - 1] = false;
+  HV.alcohol[T - 4] = 2; HK.alcohol[T - 4] = true;
+  HV.reading[T - 6] = 40;
+}
+
+// ---- State -----------------------------------------------------------------------------------
+
+const state = {
+  lang: 'en', screen: 'today', period: 30, detail: 'deepwork', entry: 0, sheet: null,
+  draft: [null, null, null, null, null], checkins: [], undo: [], bar: null, chrono: null,
+  clock: 14 * 60 + 32, delays: true, avatar: true, refreshes: 0,
+  routine: null, focus: null, done: { morning: false, evening: false }, rating: null, trendPage: 'feel',
+};
+
+function startDay(kind) {
+  buildData();
+  HABITS.forEach((h) => { HV[h.key][T] = 0; HK[h.key][T] = !!h.auto; SN[h.key][T] = 0; SO[h.key][T] = 0; });
+  state.rating = null;
+  state.undo = []; state.bar = null; state.chrono = null; state.sheet = null;
+  state.draft = [null, null, null, null, null];
+  state.routine = null; state.focus = null; state.done = { morning: false, evening: false };
+  if (kind === 'morning') {
+    state.checkins = [];
+    state.clock = 7 * 60 + 38;
+  } else {
+    state.checkins = [{ time: 7 * 60 + 42, g: [5, 7, 8, 7, 8] }];
+    HV.sleephours[T] = 6; HK.sleephours[T] = true;
+    state.done.morning = true; state.focus = 'deepwork';
+    state.clock = kind === 'evening' ? 21 * 60 + 5 : 14 * 60 + 32;
+    const late = kind === 'evening';
+    HV.deepwork[T] = late ? 210 : 90; SN.deepwork[T] = late ? 2 : 1; SO.deepwork[T] = 1; HK.deepwork[T] = true;
+    HV.unwind[T] = late ? 25 : 10; SN.unwind[T] = late ? 2 : 1; HK.unwind[T] = true;
+    HV.reading[T] = late ? 35 : 20;
+  }
+  recomputeToday();
+}
+
+function recomputeToday() {
+  if (!state.checkins.length) { G[T] = null; return; }
+  G[T] = GAUGES.map((_, k) => {
+    const a = state.checkins.map((c) => c.g[k]).filter((v) => v != null);
+    return a.length ? mean(a) : null;
+  });
+}
+
+function readinessOf(row) {
+  if (!row) return null;
+  const a = row.filter((v) => v != null);
+  if (a.length < MIN_ANSWERS) return null;
+  return Math.round(((mean(a) - 1) / 9) * 100);
+}
+
+// ---- Text helpers ----------------------------------------------------------------------------
+
+const t = (key, ...args) => {
+  let s = STR[state.lang][key];
+  if (typeof s !== 'string') return s;
+  args.forEach((a, i) => { s = s.split('{' + i + '}').join(String(a)); });
+  return s;
+};
+const hname = (h) => h.name[state.lang];
+const habit = (key) => HABITS.find((h) => h.key === key);
+const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const num1 = (v) => (state.lang === 'fr' ? v.toFixed(1).replace('.', ',') : v.toFixed(1));
+const signed = (v) => (v > 0 ? '+' + v : String(v));
+function fmtMin(m) {
+  m = Math.round(m);
+  if (m < 60) return m + ' ' + t('min');
+  const h = Math.floor(m / 60), r = m % 60;
+  return r ? h + ' h ' + String(r).padStart(2, '0') : h + ' h';
+}
+const dayMonth = (i) => { const d = dateOf(i); return d.getUTCDate() + ' ' + t('months')[d.getUTCMonth()]; };
+const dateShort = (i) => t('weekdays')[dow(i)] + ' ' + dayMonth(i);
+const clockText = () => dateShort(T) + ' · ' + hhmm(state.clock);
+function deltaText(h, delta) {
+  if (h.unit === 'min') return '+' + fmtMin(delta);
+  if (h.unit === 'count') return '+' + delta;
+  return t('done').toLowerCase();
+}
+
+// ---- Renderer --------------------------------------------------------------------------------
+// Two layers: shapes (opaque) and ink (text and icons). Both become one bit per pixel in
+// compose(): flat greys turn into 4 x 4 ordered dither, everything else is thresholded.
+
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+const PAPER = [224, 222, 214], INK = [32, 32, 30];
+const COL = { W: '#ffffff', K: '#000000', LG: '#b0b0b0', DG: '#606060' };
+const STACK = '"PB UI", "Ubuntu", "Segoe UI", Roboto, system-ui, sans-serif';
+const FONT = {
+  S: { css: '400 17px ' + STACK, asc: 16, lh: 20, cap: 12 },   // SMALL_FONT_ID (Ubuntu 8)
+  M: { css: '400 21px ' + STACK, asc: 20, lh: 25, cap: 15 },   // UI_10_FONT_ID
+  Mb: { css: '700 21px ' + STACK, asc: 20, lh: 25, cap: 15 },
+  L: { css: '400 26px ' + STACK, asc: 24, lh: 30, cap: 18 },   // UI_12_FONT_ID
+  Lb: { css: '700 26px ' + STACK, asc: 24, lh: 30, cap: 18 },
+  XL: { css: '700 39px ' + STACK, asc: 36, lh: 47, cap: 27 },  // Stands for NOTOSANS_18 bold.
+};
+function layer() {
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  return c.getContext('2d', { willReadFrequently: true });
+}
+const sh = layer(), ink = layer();
+const zones = [];
+let veil = 0; // Rows above this line are greyed out (a sheet is open).
+
+function clear() {
+  sh.fillStyle = '#fff'; sh.fillRect(0, 0, W, H);
+  ink.clearRect(0, 0, W, H);
+  zones.length = 0; veil = 0;
+}
+function rect(x, y, w, h, c = 'K') { sh.fillStyle = COL[c]; sh.fillRect(x, y, w, h); ink.clearRect(x, y, w, h); }
+function rrect(x, y, w, h, r, c = 'K') {
+  sh.fillStyle = COL[c]; sh.beginPath(); sh.roundRect(x, y, w, h, r); sh.fill();
+  ink.clearRect(x, y, w, h);
+}
+function frame(x, y, w, h, r = 0, lw = 2) {
+  sh.strokeStyle = '#000'; sh.lineWidth = lw; sh.beginPath();
+  sh.roundRect(x + lw / 2, y + lw / 2, w - lw, h - lw, Math.max(0, r - lw / 2)); sh.stroke();
+}
+function tw(s, f) { ink.font = FONT[f].css; return Math.ceil(ink.measureText(s).width); }
+function text(s, x, y, f = 'M', c = 'K', align = 'l') {
+  ink.font = FONT[f].css; ink.fillStyle = COL[c]; ink.textBaseline = 'alphabetic';
+  ink.textAlign = align === 'r' ? 'right' : align === 'c' ? 'center' : 'left';
+  ink.fillText(s, x, y + FONT[f].asc);
+}
+// Text centred on a box, by cap height.
+function ctext(s, cx, top, h, f, c = 'K') { text(s, cx, Math.round(top + h / 2 + FONT[f].cap / 2 - FONT[f].asc), f, c, 'c'); }
+function fit(s, f, max) {
+  if (tw(s, f) <= max) return s;
+  while (s.length > 1 && tw(s + '…', f) > max) s = s.slice(0, -1);
+  return s.trimEnd() + '…';
+}
+function wrap(s, f, max) {
+  const out = []; let cur = '';
+  s.split(' ').forEach((w) => {
+    const next = cur ? cur + ' ' + w : w;
+    if (tw(next, f) <= max) cur = next; else { if (cur) out.push(cur); cur = w; }
+  });
+  if (cur) out.push(cur);
+  return out;
+}
+function zone(x, y, w, h, fn) { zones.push({ x, y, w, h, fn }); }
+
+function iconCheck(cx, cy, s, c) {
+  ink.strokeStyle = COL[c]; ink.lineWidth = Math.max(3, s / 5); ink.lineCap = 'round'; ink.lineJoin = 'round';
+  ink.beginPath(); ink.moveTo(cx - s * 0.45, cy + s * 0.02); ink.lineTo(cx - s * 0.12, cy + s * 0.34);
+  ink.lineTo(cx + s * 0.48, cy - s * 0.34); ink.stroke();
+}
+function iconPlay(cx, cy, s, c) {
+  ink.fillStyle = COL[c]; ink.beginPath(); ink.moveTo(cx - s * 0.35, cy - s * 0.45);
+  ink.lineTo(cx + s * 0.5, cy); ink.lineTo(cx - s * 0.35, cy + s * 0.45); ink.closePath(); ink.fill();
+}
+function iconStop(cx, cy, s, c) { ink.fillStyle = COL[c]; ink.fillRect(cx - s * 0.4, cy - s * 0.4, s * 0.8, s * 0.8); }
+function iconTrend(cx, cy, s, dir) {
+  ink.fillStyle = '#000';
+  if (dir === 0) { ink.fillRect(cx - s / 2, cy - 1, s, 3); return; }
+  const k = dir > 0 ? -1 : 1;
+  ink.beginPath(); ink.moveTo(cx, cy + k * s * 0.5); ink.lineTo(cx + s * 0.55, cy - k * s * 0.45);
+  ink.lineTo(cx - s * 0.55, cy - k * s * 0.45); ink.closePath(); ink.fill();
+}
+function iconBack(cx, cy, s) {
+  ink.strokeStyle = '#000'; ink.lineWidth = 3; ink.lineCap = 'round'; ink.lineJoin = 'round';
+  ink.beginPath(); ink.moveTo(cx + s * 0.25, cy - s * 0.5); ink.lineTo(cx - s * 0.25, cy);
+  ink.lineTo(cx + s * 0.25, cy + s * 0.5); ink.stroke();
+}
+
+function button(x, y, w, h, label, o = {}, fn) {
+  const f = o.f || 'Mb';
+  const solid = o.primary && !o.disabled;
+  if (solid) rrect(x, y, w, h, 10, 'K');
+  else { rrect(x, y, w, h, 10, 'W'); frame(x, y, w, h, 10, o.disabled ? 1 : 2); }
+  const c = solid ? 'W' : 'K';
+  if (o.icon) {
+    const lw = tw(label, f), total = lw + 30, x0 = x + (w - total) / 2;
+    o.icon(x0 + 9, y + h / 2, 20, c);
+    text(label, x0 + 30, Math.round(y + h / 2 + FONT[f].cap / 2 - FONT[f].asc), f, c);
+  } else {
+    ctext(label, x + w / 2, y, h, f, c);
+  }
+  if (fn && !o.disabled) zone(x, y, w, h, fn);
+}
+
+// The companion: a round face with a two-leaf sprout. The leaves lift with readiness.
+function avatar(cx, cy, r, mood) {
+  const closed = mood === 'sleep' || mood === 'calm';
+  const lift = mood === 'up' ? -0.95 : mood === 'mid' || mood === 'calm' ? -0.4 : 0.4;
+  const top = cy - r - r * 0.26;
+  sh.strokeStyle = '#000'; sh.fillStyle = '#000'; sh.lineWidth = 3; sh.lineCap = 'round';
+  sh.beginPath(); sh.moveTo(cx, cy - r + 2); sh.lineTo(cx, top); sh.stroke();
+  const rx = r * 0.3, ry = r * 0.13;
+  [1, -1].forEach((side) => {
+    sh.beginPath();
+    sh.ellipse(cx + side * rx * Math.cos(lift), top + rx * Math.sin(lift), rx, ry, side * lift, 0, Math.PI * 2);
+    sh.fill();
+  });
+  sh.beginPath(); sh.arc(cx, cy, r, 0, Math.PI * 2); sh.fill();
+  sh.fillStyle = '#fff'; sh.beginPath(); sh.arc(cx, cy, r - 3, 0, Math.PI * 2); sh.fill();
+  sh.fillStyle = '#000';
+  const ex = r * 0.36, ey = cy - r * 0.1;
+  [1, -1].forEach((side) => {
+    sh.beginPath();
+    if (closed) { sh.arc(cx + side * ex, ey - r * 0.06, r * 0.15, 0.15 * Math.PI, 0.85 * Math.PI); sh.stroke(); }
+    else { sh.arc(cx + side * ex, ey, Math.max(3, r * 0.09), 0, Math.PI * 2); sh.fill(); }
+  });
+  const my = cy + r * 0.3, half = mood === 'sleep' ? r * 0.14 : r * 0.34;
+  const bend = mood === 'up' ? r * 0.36 : mood === 'mid' || mood === 'calm' ? r * 0.14 : mood === 'low' ? -r * 0.05 : 0;
+  sh.beginPath(); sh.moveTo(cx - half, my); sh.quadraticCurveTo(cx, my + bend, cx + half, my); sh.stroke();
+  if (mood === 'sleep') text(t('asleep'), cx + r * 0.7, cy - r - 26, 'S');
+}
+const sumRange = (arr, a, b) => { let n = 0; for (let i = Math.max(0, a); i <= b; i++) n += arr[i]; return n; };
+const moodOf = (rd) => (rd == null ? 'sleep' : rd >= 66 ? 'up' : rd >= 45 ? 'mid' : 'low');
+
+// ---- Metrics ---------------------------------------------------------------------------------
+
+function metrics(page) {
+  const gauges = [{ key: 'readiness', kind: 'score', max: 100 }]
+    .concat(GAUGES.map((k, i) => ({ key: k, kind: 'gauge', gi: i, max: 10 })));
+  const rest = HABITS.map((h) => ({ key: h.key, kind: h.unit, habit: h, max: RATED.includes(h.unit) ? 10 : undefined }));
+  const feel = gauges.concat(rest.filter((m) => RATED.includes(m.kind)));
+  const did = rest.filter((m) => !RATED.includes(m.kind));
+  return page === 'feel' ? feel : page === 'did' ? did : feel.concat(did);
+}
+function mval(m, i) {
+  if (i < 0 || i > T) return null;
+  if (m.kind === 'score') return readinessOf(G[i]);
+  if (m.kind === 'gauge') return G[i] && G[i][m.gi] != null ? G[i][m.gi] : null;
+  return HK[m.key][i] ? HV[m.key][i] : null;
+}
+const mlabel = (m) => (m.kind === 'score' ? t('readiness') : m.kind === 'gauge' ? t('g_' + m.key) : hname(m.habit));
+function agg(m, a, b) {
+  const vs = [];
+  for (let i = a; i <= b; i++) { const v = mval(m, i); if (v != null) vs.push(v); }
+  const rated = RATED.includes(m.kind);
+  return { n: vs.length, active: vs.filter((v) => v > 0).length, vs, value: vs.length ? (rated ? mean(vs) : sum(vs)) : null };
+}
+function aggText(m, A) {
+  if (A.value == null) return '—';
+  if (m.kind === 'score') return String(Math.round(A.value));
+  if (m.kind === 'gauge' || m.kind === 'rating') return num1(A.value);
+  if (m.kind === 'hours') return num1(A.value) + ' h';
+  if (m.kind === 'min') return fmtMin(A.value);
+  if (m.kind === 'count') return String(A.value);
+  return A.value + ' ' + t('dShort');
+}
+function trendDir(m, P) {
+  const now = agg(m, T - P + 1, T).value, was = agg(m, T - 2 * P + 1, T - P).value;
+  if (now == null || was == null || was === 0) return 0;
+  const change = (now - was) / was;
+  return change > 0.03 ? 1 : change < -0.03 ? -1 : 0;
+}
+
+// ---- Screens ---------------------------------------------------------------------------------
+
+function header(title, right) {
+  text(title, 16, 13, 'Lb');
+  if (right) text(right, 464, 19, 'S', 'K', 'r');
+  rect(0, 54, W, 2);
+}
+function backHeader(title, target) {
+  iconBack(26, 28, 20);
+  zone(0, 0, 60, 56, () => go(target));
+  text(fit(title, 'Lb', 230), 52, 13, 'Lb');
+  rect(0, 54, W, 2);
+}
+function tabs(active) {
+  rect(0, 736, W, 2);
+  ['today', 'trends', 'journal'].forEach((n, i) => {
+    const x = i * 160, on = n === active;
+    if (on) rect(x, 738, 160, 62, 'K');
+    ctext(t(n), x + 80, 738, 62, on ? 'Mb' : 'M', on ? 'W' : 'K');
+    zone(x, 736, 160, 64, () => go(n));
+  });
+  if (active === 'journal') rect(160, 750, 1, 38);
+  if (active === 'today') rect(320, 750, 1, 38);
+}
+function periodControl(x, y) {
+  [7, 30, 90].forEach((p, i) => {
+    const bx = x + i * 56, on = state.period === p;
+    if (on) rrect(bx, y, 52, 38, 8, 'K'); else frame(bx, y, 52, 38, 8, 1);
+    ctext(t('p' + p), bx + 26, y, 38, on ? 'Mb' : 'M', on ? 'W' : 'K');
+    zone(bx - 2, 0, 56, 56, () => { state.period = p; refresh(); });
+  });
+}
+
+function drawToday() {
+  header(t('today'), clockText());
+  const row = G[T], rd = readinessOf(row);
+  frame(16, 68, 448, 160, 12, 2);
+  if (!row) {
+    if (state.avatar) avatar(72, 156, 36, 'sleep');
+    const x = state.avatar ? 136 : 32;
+    text(t('hello_m'), x, 82, 'Lb');
+    text(fit(t('routineInfo', buildSteps('morning').length), 'S', 448 - x), x, 118, 'S');
+    button(x, 152, 448 - x - 112, 56, t('morningRoutine'), { primary: true }, () => startRoutine('morning'));
+    button(448 - 104, 152, 104, 56, t('quick'), {}, openCheckin);
+  } else {
+    zone(16, 68, 448, 160, openCheckin);
+    let x = 32;
+    const evening = state.clock >= 18 * 60 && !state.done.evening;
+    if (state.avatar) { if (evening) avatar(66, 124, 28, moodOf(rd)); else avatar(70, 136, 34, moodOf(rd)); x = 122; }
+    text(rd == null ? '—' : String(rd), x, 78, 'XL');
+    text(t('readiness'), x, 124, 'M');
+    const past = agg({ kind: 'score' }, T - 30, T - 1).value;
+    if (rd != null && past != null && !evening) {
+      const d = rd - Math.round(past);
+      iconTrend(40, 184, 14, Math.sign(d));
+      text(fit(signed(d) + ' ' + t('vsAvg', Math.round(past)), 'S', 190), 54, 174, 'S');
+    }
+    const n = state.checkins.length;
+    if (evening) button(28, 166, 204, 50, t('eveningRoutine'), { primary: true }, () => startRoutine('evening'));
+    else {
+      let low = null;
+      GAUGES.forEach((k, i) => {
+        const avg = agg({ kind: 'gauge', gi: i }, T - 30, T - 1).value;
+        if (row[i] == null || avg == null || row[i] - avg > -0.8) return;
+        if (!low || row[i] - avg < low.d) low = { k, d: row[i] - avg };
+      });
+      const line = low ? t('attention', t('g_' + low.k)) : n > 1 ? t('checkinsToday', n) : t('checkinAt', hhmm(state.checkins[n - 1].time));
+      text(fit(line, 'S', 200), 32, 198, 'S');
+    }
+    rect(242, 84, 1, 128);
+    GAUGES.forEach((k, i) => {
+      const y = 82 + i * 27, v = row[i];
+      text(t('g_' + k), 254, y, 'S');
+      rect(342, y + 6, 90, 10, 'LG');
+      if (v != null) rect(342, y + 6, Math.round(v * 9), 10, 'K');
+      text(v == null ? '—' : String(Math.round(v)), 452, y, 'S', 'K', 'r');
+    });
+  }
+  text(t('habits'), 16, 238, 'Mb');
+  text(t('weekOf', dayMonth(T - dow(T))), 464, 242, 'S', 'K', 'r');
+  TILES.forEach((h, i) => tile(h, 16 + (i % 2) * 228, 270 + Math.floor(i / 2) * 132, 220, 124));
+  drawBar();
+  tabs('today');
+}
+
+function tile(h, x, y, w, hh) {
+  const v = HV[h.key][T];
+  const running = state.chrono && state.chrono.key === h.key;
+  const focus = state.focus === h.key;
+  frame(x, y, w, hh, 12, focus ? 4 : 2);
+  text(fit(hname(h), 'Mb', h.auto || focus ? w - 96 : w - 24), x + 12, y + 9, 'Mb');
+  if (h.auto || focus) text(focus ? t('focusTag') : 'auto', x + w - 12, y + 12, 'S', 'K', 'r');
+  let val;
+  if (running) val = fmtMin(state.clock - state.chrono.start);
+  else if (!HK[h.key][T]) val = '—';
+  else if (h.unit === 'min') val = fmtMin(v);
+  else if (h.unit === 'count') val = String(v);
+  else val = v ? t('done') : t('no');
+  if (running) { iconPlay(x + 22, y + 56, 18, 'K'); text(val, x + 40, y + 41, 'Lb'); }
+  else text(val, x + 12, y + 41, 'Lb');
+  const bx = x + w - 76, by = y + 38;
+  if (!h.auto) {
+    if (h.unit === 'yn' && !v) { rrect(bx, by, 64, 44, 10, 'W'); frame(bx, by, 64, 44, 10, 2); }
+    else rrect(bx, by, 64, 44, 10, 'K');
+    if (running) iconStop(bx + 32, by + 22, 20, 'W');
+    else if (h.session) iconPlay(bx + 32, by + 22, 20, 'W');
+    else if (h.unit === 'min') ctext('+', bx + 32, by - 1, 44, 'Lb', 'W');
+    else if (h.unit === 'count') ctext('+1', bx + 32, by, 44, 'Lb', 'W');
+    else if (v) iconCheck(bx + 32, by + 22, 22, 'W');
+  }
+  const monday = T - dow(T);
+  let week = 0, days = 0;
+  for (let d = 0; d < 7; d++) {
+    const i = monday + d, sx = x + 12 + d * 22, sy = y + 94;
+    if (i > T) continue;
+    if (HV[h.key][i] > 0) { rect(sx, sy, 16, 16); week += HV[h.key][i]; days++; }
+    else if (HK[h.key][i]) frame(sx, sy, 16, 16, 0, 1);
+    else rect(sx + 6, sy + 6, 4, 4);
+    if (i === T) rect(sx, sy + 19, 16, 3);
+  }
+  const wk = h.unit === 'min' ? fmtMin(week) : h.unit === 'count' ? String(week) : days + '/7';
+  text(wk, x + w - 12, y + 92, 'S', 'K', 'r');
+  zone(x, y, w, hh, () => tapTile(h));
+}
+
+function drawBar() {
+  const top = state.undo[state.undo.length - 1];
+  frame(16, 672, 448, 52, 10, 1);
+  if (state.bar) { text(fit(state.bar, 'S', 424), 28, 688, 'S'); return; }
+  if (!top) { text(fit(t('barHint'), 'S', 424), 28, 688, 'S'); return; }
+  const h = habit(top.key);
+  text(fit(hname(h) + ' ' + deltaText(h, top.delta) + ' · ' + (top.sat ? t('satTag' + top.sat) : hhmm(top.time)), 'M', 304), 28, 685, 'M');
+  button(340, 678, 118, 40, t('undo'), {}, undoLast);
+}
+
+function drawSheet() {
+  const s = state.sheet, h = habit(s.key), y0 = 340, v = HV[s.key][T], n = SN[s.key][T];
+  veil = y0;
+  zone(0, 0, W, H, closeSheet);
+  rrect(0, y0, W, H - y0 + 30, 20, 'K');
+  rrect(0, y0 + 3, W, H - y0 + 30, 18, 'W');
+  zone(0, y0, W, H - y0, () => {});
+  text(hname(h), 24, y0 + 18, 'Lb');
+  text(t('todayTotal', fmtMin(v)) + (n ? ' · ' + n + (n > 1 ? ' sessions' : ' session') : ''), 456, y0 + 24, 'S', 'K', 'r');
+  rect(24, y0 + 58, 432, 1);
+  const busy = !!state.chrono;
+  const begin = (target) => { state.chrono = { key: s.key, start: state.clock, target }; go('focus'); };
+  if (h.presets) {
+    h.presets.concat([0]).forEach((m, i) => {
+      button(22 + i * 148, y0 + 70, 140, 64, m ? m + ' ' + t('min') : t('open'), { primary: true, icon: iconPlay, disabled: busy }, () => begin(m));
+    });
+  } else {
+    button(22, y0 + 70, 436, 64, t('startSession'), { primary: true, f: 'Lb', icon: iconPlay, disabled: busy }, () => begin(0));
+  }
+  text(fit(busy ? t('timerBusy', hname(habit(state.chrono.key))) : t('orAdd'), 'S', 436), 240, y0 + 144, 'S', 'K', 'c');
+  text('+' + fmtMin(s.pending), 240, y0 + 164, 'XL', 'K', 'c');
+  text(t('afterAdd', fmtMin(v + s.pending)), 240, y0 + 214, 'S', 'K', 'c');
+  [5, 15, 30, 60].forEach((m, i) => {
+    button(22 + i * 112, y0 + 244, 100, 64, '+' + m, { f: 'Lb' }, () => { s.pending = Math.min(1440 - v, s.pending + m); refresh(); });
+  });
+  button(22, y0 + 318, 100, 48, '-5', { disabled: s.pending < 5 }, () => { s.pending = Math.max(0, s.pending - 5); refresh(); });
+  button(134, y0 + 318, 100, 48, t('clear'), { disabled: !s.pending }, () => { s.pending = 0; refresh(); });
+  button(22, 720, 150, 60, t('close'), {}, closeSheet);
+  button(184, 720, 274, 60, s.pending ? t('saveAmount', fmtMin(s.pending)) : t('save'), { primary: true, disabled: !s.pending }, () => {
+    const min = s.pending;
+    state.sheet = null;
+    if (h.rate) { state.rating = { key: s.key, min }; go('rate'); } else logHabit(s.key, min);
+  });
+}
+
+// A running session: a calm screen that changes once a minute.
+function drawFocus() {
+  const c = state.chrono, h = habit(c.key), el = Math.max(0, state.clock - c.start);
+  text(hname(h), 240, 84, 'Lb', 'K', 'c');
+  text(t('since', hhmm(c.start)), 240, 120, 'S', 'K', 'c');
+  if (state.avatar) avatar(240, 240, 52, h.presets ? 'calm' : 'mid');
+  text(fmtMin(el), 240, 322, 'XL', 'K', 'c');
+  let below;
+  if (c.target) {
+    const bw = Math.floor((448 - (c.target - 1) * 6) / c.target), x0 = 16 + Math.floor((448 - (c.target * (bw + 6) - 6)) / 2);
+    for (let i = 0; i < c.target; i++) { if (i < el) rect(x0 + i * (bw + 6), 420, bw, 30); else frame(x0 + i * (bw + 6), 420, bw, 30, 0, 1); }
+    below = 462;
+    text(el >= c.target ? t('targetDone', fmtMin(c.target)) : t('targetLeft', el, fmtMin(c.target)), 240, below, 'S', 'K', 'c');
+  } else {
+    const done = Math.floor(el / 5), rows = clamp(Math.ceil((done + 1) / 12), 1, 5);
+    for (let i = 0; i < rows * 12; i++) {
+      const x = 20 + (i % 12) * 37, y = 420 + Math.floor(i / 12) * 28;
+      if (i < done) rect(x, y, 32, 22); else frame(x, y, 32, 22, 0, 1);
+    }
+    below = 420 + rows * 28 + 6;
+    text(t('blockHint'), 240, below, 'S', 'K', 'c');
+  }
+  text(t(h.presets ? 'focusCalm' : 'focusWork'), 240, below + 40, 'M', 'K', 'c');
+  button(16, 636, 448, 72, t('endSession'), { primary: true, f: 'Lb', icon: iconStop }, endSession);
+  button(16, 724, 216, 60, t('discard'), {}, () => { state.chrono = null; go('today'); });
+  button(248, 724, 216, 60, t('keepRunning'), {}, () => go('today'));
+}
+
+// After a session that asks for it: one question, three answers.
+function drawRate() {
+  const r = state.rating, h = habit(r.key);
+  text(hname(h) + ' · ' + fmtMin(r.min), 240, 84, 'Lb', 'K', 'c');
+  if (state.avatar) avatar(240, 204, 44, 'mid');
+  wrap(t('q_satisfied'), 'Lb', 440).forEach((ln, i) => text(ln, 240, 270 + i * 32, 'Lb', 'K', 'c'));
+  [3, 2, 1].forEach((v, i) => choice(16, 366 + i * 100, 448, 88, t('sat' + v), 'Lb', false, () => finishRating(v)));
+  button(16, 724, 448, 60, t('skip'), {}, () => finishRating(null));
+}
+
+function drawCheckin() {
+  header(t('checkin'), clockText());
+  text(fit(t('checkinIntro'), 'S', 448), 16, 62, 'S');
+  GAUGES.forEach((k, i) => {
+    const y = 90 + i * 112, v = state.draft[i];
+    text(t('g_' + k), 16, y, 'Mb');
+    text(v == null ? '—' : v + ' / 10', 464, y, 'Mb', 'K', 'r');
+    for (let n = 1; n <= 10; n++) {
+      const x = 16 + (n - 1) * 45, on = v != null && n <= v;
+      if (on) rect(x, y + 30, 42, 52, 'K'); else frame(x, y + 30, 42, 52, 0, 1);
+      ctext(String(n), x + 21, y + 30, 52, 'S', on ? 'W' : 'K');
+    }
+    zone(0, y + 22, W, 68, (px) => {
+      const n = clamp(Math.floor((px - 16) / 45) + 1, 1, 10);
+      state.draft[i] = state.draft[i] === n ? null : n;
+      refresh();
+    });
+    const a = t('a_' + k);
+    text(a[0], 16, y + 86, 'S');
+    text(a[1], 464, y + 86, 'S', 'K', 'r');
+  });
+  rect(0, 656, W, 2);
+  const answered = state.draft.filter((v) => v != null).length;
+  const rd = readinessOf(state.draft);
+  if (rd != null) {
+    text(t('readiness'), 16, 678, 'M');
+    text(String(rd), 16 + tw(t('readiness'), 'M') + 12, 664, 'XL');
+  } else {
+    const left = MIN_ANSWERS - answered;
+    text(left === 1 ? t('needOne') : t('needMore', left), 16, 678, 'S');
+  }
+  button(16, 724, 150, 60, t('cancel'), {}, () => go('today'));
+  button(178, 724, 286, 60, t('save'), { primary: true, disabled: !answered }, saveCheckin);
+}
+
+// ---- Guided routines: one question per screen ------------------------------------------------
+
+function buildSteps(id) {
+  const steps = [];
+  if (id === 'morning') {
+    steps.push({ type: 'hours', habit: 'sleephours', day: 0, q: 'q_hours' });
+    steps.push({ type: 'scale', gauge: 0, q: 'q_sleep', a: 'a_sleep' });
+    steps.push({ type: 'scale', gauge: 1, q: 'q_energy_m', a: 'a_energy' });
+    steps.push({ type: 'scale', gauge: 2, q: 'q_mood', a: 'a_mood' });
+    steps.push({ type: 'scale', gauge: 3, q: 'q_body', a: 'a_body' });
+    steps.push({ type: 'scale', gauge: 4, q: 'q_calm', a: 'a_calm' });
+    HABITS.filter((h) => h.askAfter && !HK[h.key][T - 1]).forEach((h) => steps.push({ type: 'count', habit: h.key, day: -1 }));
+    steps.push({ type: 'focus', q: 'q_focus' });
+  } else {
+    // The evening closes the day: one look back, then only what was not logged yet.
+    steps.push({ type: 'rating', habit: 'day', day: 0, q: 'q_day', a: 'a_day' });
+    HABITS.filter((h) => h.ask && !HK[h.key][T]).forEach((h) => {
+      steps.push({ type: h.unit === 'min' ? 'minutes' : h.unit === 'count' ? 'count' : 'yn', habit: h.key, day: 0 });
+    });
+  }
+  return steps;
+}
+function makeRoutine(id, step, answers) {
+  const steps = buildSteps(id);
+  return { id, step, steps, answers: steps.map((_, i) => (answers && answers[i] != null ? answers[i] : null)) };
+}
+function startRoutine(id) {
+  state.routine = makeRoutine(id, 0);
+  state.screen = 'routine'; state.sheet = null; state.bar = null;
+  refresh();
+}
+function routineGauges(R) {
+  const g = [null, null, null, null, null];
+  R.steps.forEach((st, i) => { if (st.type === 'scale' && R.answers[i] != null) g[st.gauge] = R.answers[i]; });
+  return g;
+}
+function stepQuestion(st) {
+  if (st.q) return t(st.q);
+  const h = habit(st.habit);
+  return (st.day < 0 ? h.askAfter : h.ask)[state.lang];
+}
+function stepContext(st) {
+  if (st.type === 'scale') {
+    const m = { kind: 'gauge', gi: st.gauge }, avg = agg(m, T - 30, T - 1).value, y = mval(m, T - 1);
+    if (avg == null) return '';
+    return y == null ? t('ctxAvg', num1(avg)) : t('ctxScale', y, num1(avg));
+  }
+  if (st.type === 'focus') return t('ctxFocus');
+  if (st.type === 'pick') return t('ctxPain');
+  if (st.type === 'hours') return t('ctxHours');
+  if (st.type === 'rating') { const avg = agg({ kind: 'rating', key: st.habit }, T - 30, T - 1).value; return avg == null ? '' : t('ctxAvg', num1(avg)); }
+  if (st.day < 0) return t('ctxNothingY', dateShort(T - 1));
+  const h = habit(st.habit), v = HV[st.habit][T];
+  return v ? t('ctxAlready', h.unit === 'min' ? fmtMin(v) : v) : t('ctxNone');
+}
+function stepLabel(st) {
+  if (st.type === 'scale') return t('g_' + GAUGES[st.gauge]);
+  if (st.type === 'focus') return t('focusLabel');
+  if (st.type === 'pick') return t('painLabel');
+  return hname(habit(st.habit)) + (st.day < 0 ? ' (' + dayMonth(T - 1) + ')' : '');
+}
+function answerText(st, a) {
+  if (a == null) return '—';
+  if (st.type === 'scale' || st.type === 'rating') return a + ' / 10';
+  if (st.type === 'hours') return (a === 5 ? '<6' : a === 9 ? '9+' : a) + ' h';
+  if (st.type === 'focus') return a === 'none' ? '—' : hname(habit(a));
+  if (st.type === 'pick') return t('painOpts')[a];
+  if (st.type === 'yn') return a ? t('yes') : t('no');
+  if (!a) return st.day === 0 && HV[st.habit][T] ? t('nothing') : t('no');
+  return st.type === 'minutes' ? '+' + fmtMin(a) : (st.day < 0 ? String(a) : '+' + a);
+}
+function routineAnswer(v) {
+  const R = state.routine, st = R.steps[R.step];
+  R.answers[R.step] = v;
+  if (st.type === 'scale' && st.gauge === 3) {
+    // A low body score brings one optional follow-up question.
+    const next = R.steps[R.step + 1], has = !!next && next.type === 'pick';
+    if (v != null && v <= 4 && !has) { R.steps.splice(R.step + 1, 0, { type: 'pick', q: 'q_pain' }); R.answers.splice(R.step + 1, 0, null); }
+    if ((v == null || v > 4) && has) { R.steps.splice(R.step + 1, 1); R.answers.splice(R.step + 1, 1); }
+  }
+  R.step++;
+  refresh();
+}
+function routineBack() {
+  const R = state.routine;
+  if (R.step > 0) { R.step--; refresh(); } else { state.routine = null; go('today'); }
+}
+function choice(x, y, w, h, label, f, on, fn) {
+  if (on) rrect(x, y, w, h, 12, 'K'); else frame(x, y, w, h, 12, 2);
+  ctext(label, x + w / 2, y, h, f, on ? 'W' : 'K');
+  zone(x, y, w, h, fn);
+}
+function drawRoutine() {
+  const R = state.routine, n = R.steps.length;
+  if (R.step >= n) { drawRoutineSummary(); return; }
+  const st = R.steps[R.step], ans = R.answers[R.step];
+  iconBack(26, 28, 20);
+  zone(0, 0, 60, 56, routineBack);
+  text(t(R.id === 'morning' ? 'morningRoutine' : 'eveningRoutine'), 52, 15, 'Mb');
+  text((R.step + 1) + '/' + n, 464, 15, 'Mb', 'K', 'r');
+  const sw = Math.floor((448 - (n - 1) * 4) / n);
+  for (let i = 0; i < n; i++) rect(16 + i * (sw + 4), 58, sw, 6, i <= R.step ? 'K' : 'LG');
+  let qy = 120;
+  if (state.avatar) {
+    const rd = readinessOf(routineGauges(R));
+    avatar(240, 152, 44, rd == null ? 'mid' : moodOf(rd));
+    qy = 214;
+  }
+  const hello = R.step === 0 ? t(R.id === 'morning' ? 'hello_m' : 'hello_e') + ' ' : '';
+  wrap(hello + stepQuestion(st), 'Lb', 440).slice(0, 3).forEach((ln, i) => text(ln, 240, qy + i * 32, 'Lb', 'K', 'c'));
+  text(fit(stepContext(st), 'S', 448), 240, 320, 'S', 'K', 'c');
+  const ay = 356;
+  if (st.type === 'hours') {
+    [5, 6, 7, 8, 9].forEach((v, i) => choice(16 + i * 91, ay, 84, 96, v === 5 ? '<6' : v === 9 ? '9+' : String(v), 'XL', ans === v, () => routineAnswer(v)));
+    text(t('hoursUnit'), 240, ay + 106, 'S', 'K', 'c');
+  } else if (st.type === 'scale' || st.type === 'rating') {
+    for (let v = 1; v <= 10; v++) {
+      choice(16 + ((v - 1) % 5) * 91, ay + Math.floor((v - 1) / 5) * 104, 84, 96, String(v), 'XL', ans === v, () => routineAnswer(v));
+    }
+    const a = t(st.a);
+    text('1 : ' + a[0], 16, ay + 210, 'S');
+    text('10 : ' + a[1], 464, ay + 210, 'S', 'K', 'r');
+  } else if (st.type === 'count') {
+    const zero = st.day === 0 && HV[st.habit][T] ? t('nothing') : t('no');
+    [0, 1, 2, 3, 4].forEach((v, i) => {
+      choice(16 + i * 91, ay, 84, 96, v === 0 ? zero : v === 4 ? '4+' : (st.day === 0 && HV[st.habit][T] ? '+' : '') + v, v === 0 ? 'Mb' : 'XL', ans === v, () => routineAnswer(v));
+    });
+  } else if (st.type === 'minutes') {
+    const zero = HV[st.habit][T] ? t('nothing') : t('no');
+    [0, 15, 30, 45, 60, 90].forEach((v, i) => {
+      choice(16 + (i % 3) * 152, ay + Math.floor(i / 3) * 104, 144, 96, v ? '+' + fmtMin(v) : zero, 'Lb', ans === v, () => routineAnswer(v));
+    });
+  } else if (st.type === 'yn') {
+    choice(16, ay, 220, 130, t('yes'), 'XL', ans === 1, () => routineAnswer(1));
+    choice(244, ay, 220, 130, t('no'), 'XL', ans === 0, () => routineAnswer(0));
+  } else if (st.type === 'pick') {
+    t('painOpts').forEach((label, i) => choice(16, ay + i * 58, 448, 50, label, 'Mb', ans === i, () => routineAnswer(i)));
+  } else {
+    const opts = TILES.filter((h) => !h.hidden).map((h) => [h.key, hname(h)]).concat([['none', t('noFocus')]]);
+    opts.forEach(([key, label], i) => choice(16, ay + i * 58, 448, 50, label, 'Mb', ans === key, () => routineAnswer(key)));
+  }
+  button(16, 724, 216, 60, t('skip'), {}, () => routineAnswer(ans == null ? null : ans));
+  button(248, 724, 216, 60, t('finish'), {}, () => { R.step = n; refresh(); });
+}
+function routineInsights(R) {
+  const out = [];
+  R.steps.forEach((st, i) => {
+    const a = R.answers[i];
+    if (a == null) return;
+    if (st.type === 'scale' && st.gauge === 1) {
+      const avg = agg({ kind: 'gauge', gi: 1 }, T - 30, T - 1).value;
+      if (avg != null && Math.abs(a - avg) >= 1) out.push(t(a > avg ? 'insightUp' : 'insightDown', t('g_energy'), num1(avg)));
+    }
+    if (st.habit && st.day < 0 && a > 0) out.push(t('insightAfter', hname(habit(st.habit)), a, dateShort(T - 1)));
+  });
+  return out;
+}
+function drawRoutineSummary() {
+  const R = state.routine, n = R.steps.length, morning = R.id === 'morning';
+  iconBack(26, 28, 20);
+  zone(0, 0, 60, 56, () => { R.step = n - 1; refresh(); });
+  text(t(morning ? 'morningRoutine' : 'eveningRoutine'), 52, 15, 'Mb');
+  text(t('summary'), 464, 15, 'Mb', 'K', 'r');
+  rect(16, 58, 448, 6);
+  const rd = readinessOf(routineGauges(R));
+  let x = 16;
+  if (state.avatar) { avatar(58, 136, 32, morning ? (rd == null ? 'mid' : moodOf(rd)) : 'sleep'); x = 112; }
+  text(t(morning ? 'goodDay' : 'goodNight'), x, 84, 'Lb');
+  if (rd != null) {
+    text(t('readiness'), x, 134, 'M');
+    text(String(rd), x + tw(t('readiness'), 'M') + 12, 120, 'XL');
+  }
+  R.steps.forEach((st, i) => {
+    const y = 188 + i * 44;
+    rect(16, y, 448, 1);
+    text(fit(stepLabel(st), 'M', 280), 16, y + 10, 'M');
+    text(answerText(st, R.answers[i]), 464, y + 10, 'Mb', 'K', 'r');
+    zone(0, y, W, 44, () => { R.step = i; refresh(); });
+  });
+  const end = 188 + n * 44;
+  rect(16, end, 448, 1);
+  routineInsights(R).slice(0, 2).forEach((ln, i) => text(fit(ln, 'S', 448), 16, end + 12 + i * 24, 'S'));
+  text(t('tapToEdit'), 16, 692, 'S');
+  button(16, 724, 448, 60, t('save'), { primary: true }, saveRoutine);
+}
+function saveRoutine() {
+  const R = state.routine, g = routineGauges(R), rd = readinessOf(g);
+  if (g.some((v) => v != null)) { state.checkins.push({ time: state.clock, g }); recomputeToday(); }
+  R.steps.forEach((st, i) => {
+    const a = R.answers[i];
+    if (a == null) return;
+    if (st.habit) {
+      HK[st.habit][T + st.day] = true;
+      if (st.type === 'hours' || st.type === 'rating') HV[st.habit][T + st.day] = a; else HV[st.habit][T + st.day] += a;
+    }
+    if (st.type === 'focus') state.focus = a === 'none' ? null : a;
+  });
+  state.done[R.id] = true;
+  state.bar = t(R.id === 'morning' ? 'savedMorning' : 'savedEvening') + (rd == null ? '' : ' · ' + t('readiness') + ' ' + rd);
+  state.routine = null; state.undo = [];
+  state.screen = 'today';
+  refresh();
+}
+
+function chart(m, a, b, x, y, w, h, big) {
+  const n = b - a + 1;
+  const vals = [];
+  for (let i = a; i <= b; i++) vals.push(mval(m, i));
+  const max = m.max || Math.max(1, ...vals.filter((v) => v != null));
+  const step = Math.floor(w / n);
+  const gap = big ? (n <= 7 ? 12 : n <= 30 ? 4 : 1) : (n <= 7 ? 6 : n <= 30 ? 2 : 0);
+  const bw = Math.max(1, step - gap), x0 = x + w - step * n + gap;
+  vals.forEach((v, k) => {
+    if (v == null) return;
+    rect(x0 + k * step, y + h - 1, bw, 1);
+    if (v <= 0) return;
+    const bh = Math.max(2, Math.round((v / max) * (h - 2)));
+    rect(x0 + k * step, y + h - 1 - bh, bw, bh);
+  });
+  return { max };
+}
+
+function drawTrends() {
+  header(t('trends'));
+  periodControl(300, 8);
+  const P = state.period, page = state.trendPage === 'did' ? 'did' : 'feel', list = metrics(page);
+  ['feel', 'did'].forEach((id, i) => {
+    const x = 16 + i * 228, on = id === page;
+    if (on) rrect(x, 66, 220, 40, 8, 'K'); else frame(x, 66, 220, 40, 8, 1);
+    ctext(t(id === 'feel' ? 'tFeel' : 'tDid'), x + 110, 66, 40, on ? 'Mb' : 'M', on ? 'W' : 'K');
+    zone(x, 58, 220, 54, () => { state.trendPage = id; refresh(); });
+  });
+  text(fit(t('trendsLine', agg({ kind: 'score' }, T - P + 1, T).n, P), 'S', 448), 16, 114, 'S');
+  const watch = list.findIndex((x) => x.habit && x.habit.watch);
+  list.forEach((m, i) => {
+    const y = 142 + i * 64, f = m.kind === 'score' ? 'Mb' : 'M';
+    if (i === 0 || i === watch || (page === 'feel' && (i === 1 || i === 6))) rect(16, y - 1, 448, 1);
+    text(fit(mlabel(m), f, 140), 16, y + 19, f);
+    chart(m, T - P + 1, T, 164, y + 8, 182, 46, false);
+    text(aggText(m, agg(m, T - P + 1, T)), 440, y + 19, 'Mb', 'K', 'r');
+    iconTrend(455, y + 32, 12, trendDir(m, P));
+    zone(0, y, W, 64, () => { state.detail = m.key; go('detail'); });
+  });
+  text(t('tapRow'), 16, 704, 'S');
+  tabs('trends');
+}
+
+function drawDetail() {
+  const m = metrics().find((x) => x.key === state.detail) || metrics()[0];
+  const P = state.period, a = T - P + 1;
+  backHeader(mlabel(m), 'trends');
+  periodControl(300, 8);
+  const A = agg(m, a, T);
+  const { max } = chart(m, a, T, 16, 84, 448, 150, true);
+  const rated = RATED.includes(m.kind);
+  const topLabel = m.kind === 'min' ? fmtMin(max) : m.kind === 'yn' ? '' : String(max);
+  text(topLabel, 16, 62, 'S');
+  if (A.n && m.kind !== 'yn') {
+    const avg = rated ? A.value : A.value / A.n;
+    const ay = 84 + 149 - Math.round((avg / max) * 148);
+    for (let x = 16; x < 464; x += 10) { sh.fillStyle = '#fff'; sh.fillRect(x, ay - 1, 6, 3); sh.fillStyle = '#000'; sh.fillRect(x, ay, 6, 1); }
+    const lab = t('avgShort') + ' ' + (m.kind === 'min' ? fmtMin(avg) : m.kind === 'score' ? Math.round(avg) : m.kind === 'hours' ? num1(avg) + ' h' : num1(avg));
+    text(lab, 464, 62, 'S', 'K', 'r');
+  }
+  text(dayMonth(a), 16, 238, 'S');
+  text(dayMonth(T), 464, 238, 'S', 'K', 'r');
+  let boxes;
+  if (rated) boxes = [[t('average'), aggText(m, A)], [t('lowest'), A.n ? aggText(m, { value: Math.min(...A.vs) }) : '—'], [t('highest'), A.n ? aggText(m, { value: Math.max(...A.vs) }) : '—']];
+  else if (m.kind === 'yn') boxes = [[t('daysDone'), A.active + '/' + P], [t('daysNo'), (A.n - A.active) + '/' + P], [t('daysLogged'), A.n + '/' + P]];
+  else if (m.habit.rate) boxes = [[t('total'), aggText(m, A)], [t('sessions'), String(sumRange(SN[m.key], a, T))], [t('satisfying'), sumRange(SO[m.key], a, T) + '/' + sumRange(SN[m.key], a, T)]];
+  else boxes = [[t('total'), aggText(m, A)], [t('daysWith'), A.active + '/' + P], [t('daysLogged'), A.n + '/' + P]];
+  boxes.forEach((b, i) => {
+    const x = 16 + i * 152;
+    frame(x, 266, 144, 62, 8, 1);
+    text(fit(b[0], 'S', 126), x + 10, 272, 'S');
+    text(fit(b[1], 'Lb', 126), x + 10, 294, 'Lb');
+  });
+  if (m.habit && m.habit.ref) text(fit(t('refLabel') + ' ' + m.habit.ref[state.lang], 'S', 448), 16, 336, 'S');
+  // Calendar: one row per week, Monday first, darker for higher values.
+  const first = a - dow(a), weeks = Math.ceil((T - first + 1) / 7);
+  const pitch = weeks > 6 ? 22 : 44, ch = pitch - 4, gy = 392;
+  for (let d = 0; d < 7; d++) text(t('letters')[d], 92 + d * 48 + 22, 366, 'S', 'K', 'c');
+  const calMax = m.max || max;
+  for (let wk = 0; wk < weeks; wk++) {
+    const y = gy + wk * pitch;
+    text(dayMonth(first + wk * 7), 16, y + Math.round((ch - 20) / 2), 'S');
+    for (let d = 0; d < 7; d++) {
+      const i = first + wk * 7 + d, x = 92 + d * 48;
+      if (i > T) continue;
+      const v = mval(m, i);
+      if (v == null) { rect(x + 20, y + Math.round(ch / 2) - 2, 4, 4); continue; }
+      if (v <= 0) { frame(x, y, 44, ch, 0, 1); continue; }
+      const ratio = v / calMax;
+      rect(x, y, 44, ch, m.kind === 'yn' || ratio > 0.67 ? 'K' : ratio > 0.34 ? 'DG' : 'LG');
+    }
+  }
+  text(fit(rated ? t('daysLogged') + (state.lang === 'fr' ? ' : ' : ': ') + A.n + '/' + P : t('calLegend'), 'S', 372), 16, 708, 'S');
+  frame(396, 710, 14, 14, 0, 1); rect(414, 710, 14, 14, 'LG'); rect(432, 710, 14, 14, 'DG'); rect(450, 710, 14, 14, 'K');
+  tabs('trends');
+}
+
+function reviewText() {
+  const sunday = T - REVIEW_BACK, monday = sunday - 6;
+  const score = { kind: 'score' };
+  const now = agg(score, monday, sunday), was = agg(score, monday - 7, sunday - 7);
+  const deep = agg({ kind: 'min', key: 'deepwork' }, monday, sunday);
+  const rd = agg({ kind: 'min', key: 'reading' }, monday, sunday);
+  const d = now.value != null && was.value != null ? signed(Math.round(now.value) - Math.round(was.value)) : '=';
+  return t('review', now.n, now.value == null ? '—' : Math.round(now.value), d, fmtMin(deep.value || 0), sumRange(SN.deepwork, monday, sunday), sumRange(SO.deepwork, monday, sunday), rd.active);
+}
+function drawJournal() {
+  header(t('journal'), clockText());
+  frame(16, 68, 448, 206, 12, 2);
+  text(t('weeklyReview') + ' · ' + t('byClaude') + ' · ' + dateShort(T - REVIEW_BACK), 28, 78, 'S');
+  rect(28, 102, 424, 1);
+  const lines = wrap(reviewText(), 'M', 424);
+  lines.slice(0, 6).forEach((ln, i) => text(i === 5 && lines.length > 6 ? fit(ln + ' …', 'M', 424) : ln, 28, 110 + i * 26, 'M'));
+  zone(16, 68, 448, 206, () => { state.entry = -1; go('entry'); });
+  JOURNAL.forEach((e, i) => {
+    const y = 288 + i * 96;
+    text(dateShort(T - e.back) + ' · ' + e.time + ' · ' + t('viaClaude'), 16, y, 'S');
+    const ls = wrap(e.text[state.lang], 'M', 448);
+    text(ls[0], 16, y + 23, 'M');
+    if (ls[1]) text(ls.length > 2 ? fit(ls[1] + ' ' + ls[2], 'M', 448) : ls[1], 16, y + 49, 'M');
+    if (i < JOURNAL.length - 1) rect(16, y + 84, 448, 1);
+    zone(0, y - 6, W, 92, () => { state.entry = i; go('entry'); });
+  });
+  text(fit(t('journalHint'), 'S', 448), 16, 704, 'S');
+  tabs('journal');
+}
+function drawEntry() {
+  const review = state.entry === -1;
+  const e = review ? null : JOURNAL[state.entry] || JOURNAL[0];
+  backHeader(dateShort(T - (review ? REVIEW_BACK : e.back)), 'journal');
+  text(review ? t('weeklyReview') + ' · ' + t('byClaude') : e.time + ' · ' + t('viaClaude'), 16, 68, 'S');
+  const lines = wrap(review ? reviewText() : e.text[state.lang], 'M', 448);
+  lines.forEach((ln, i) => text(ln, 16, 104 + i * 29, 'M'));
+  let x = 16;
+  const y = 104 + lines.length * 29 + 16;
+  (review ? [] : e.vals).forEach(([key, val]) => {
+    const h = habit(key), label = hname(h) + ' ' + deltaText(h, val), w = tw(label, 'S') + 24;
+    frame(x, y, w, 34, 17, 1);
+    text(label, x + 12, y + 7, 'S');
+    x += w + 8;
+  });
+  tabs('journal');
+}
+
+function drawSleep() {
+  const rd = readinessOf(G[T]);
+  zone(0, 0, W, H, wake);
+  avatar(240, 168, 62, 'sleep');
+  text(t('readiness'), 240, 258, 'M', 'K', 'c');
+  text(rd == null ? '—' : String(rd), 240, 284, 'XL', 'K', 'c');
+  const monday = T - dow(T), rows = [{ kind: 'score', label: t('readiness') }]
+    .concat(TILES.filter((h) => !h.hidden).map((h) => ({ kind: h.unit, key: h.key, label: hname(h) })));
+  for (let d = 0; d < 7; d++) text(t('letters')[d], 210 + d * 36, 366, 'S', 'K', 'c');
+  rows.forEach((m, r) => {
+    const y = 394 + r * 46;
+    text(fit(m.label, 'M', 150), 36, y + 2, 'M');
+    for (let d = 0; d < 7; d++) {
+      const i = monday + d, x = 196 + d * 36;
+      if (i > T) continue;
+      const v = mval(m, i);
+      if (m.kind === 'score') {
+        rect(x, y + 27, 28, 1);
+        if (v != null) { const bh = Math.max(3, Math.round(v / 100 * 26)); rect(x + 4, y + 27 - bh, 20, bh); }
+      } else if (v > 0) rect(x, y, 28, 28); else if (v === 0) frame(x, y, 28, 28, 0, 1); else rect(x + 12, y + 12, 4, 4);
+    }
+  });
+  text(t('asOf', dateShort(T) + ', ' + hhmm(state.clock)), 240, 716, 'S', 'K', 'c');
+  text(t('wake'), 240, 744, 'S', 'K', 'c');
+}
+
+const SCREENS = { today: drawToday, routine: drawRoutine, focus: drawFocus, rate: drawRate, checkin: drawCheckin, trends: drawTrends, detail: drawDetail, journal: drawJournal, entry: drawEntry, sleep: drawSleep };
+function draw() {
+  clear();
+  if (state.screen === 'routine' && !state.routine) state.screen = 'today';
+  if (state.screen === 'focus' && !state.chrono) state.screen = 'today';
+  if (state.screen === 'rate' && !state.rating) state.screen = 'today';
+  (SCREENS[state.screen] || drawToday)();
+  if (state.sheet && state.screen === 'today') drawSheet();
+}
+
+function compose(target) {
+  const a = sh.getImageData(0, 0, W, H).data, b = ink.getImageData(0, 0, W, H).data;
+  const img = target.createImageData(W, H), o = img.data;
+  for (let y = 0, p = 0; y < H; y++) {
+    const br = BAYER[y & 3];
+    for (let x = 0; x < W; x++, p += 4) {
+      const v = a[p];
+      let on;
+      if (v > 0xa8 && v < 0xb8) on = br[x & 3] < 5;        // LightGray: 5 of 16 pixels inked.
+      else if (v > 0x58 && v < 0x68) on = br[x & 3] < 10;  // DarkGray: 10 of 16.
+      else on = v < 128;
+      if (b[p + 3] > 110) on = b[p] < 128;
+      if (!on && y < veil) on = br[x & 3] < 3;
+      const c = on ? INK : PAPER;
+      o[p] = c[0]; o[p + 1] = c[1]; o[p + 2] = c[2]; o[p + 3] = 255;
+    }
+  }
+  target.putImageData(img, 0, 0);
+}
+
+// ---- Actions ---------------------------------------------------------------------------------
+
+function go(screen) {
+  state.screen = screen; state.sheet = null;
+  if (screen !== 'today') state.bar = null;
+  refresh(screen === 'sleep' ? 'half' : 'fast');
+}
+function openCheckin() { state.draft = [null, null, null, null, null]; go('checkin'); }
+function saveCheckin() {
+  state.checkins.push({ time: state.clock, g: state.draft.slice() });
+  recomputeToday();
+  const rd = readinessOf(state.draft);
+  state.bar = t('checkinSaved') + (rd == null ? '' : ' · ' + t('readiness') + ' ' + rd);
+  state.screen = 'today';
+  refresh();
+}
+function tapTile(h) {
+  state.bar = null;
+  if (h.auto) { state.bar = t('autoInfo', hname(h)); refresh(); return; }
+  if (state.chrono && state.chrono.key === h.key) { go('focus'); return; }
+  if (h.unit === 'min') { state.sheet = { key: h.key, pending: 0 }; refresh(); return; }
+  if (h.unit === 'yn') {
+    if (HV[h.key][T]) {
+      const top = state.undo[state.undo.length - 1];
+      if (top && top.key === h.key) undoLast(); else { state.bar = t('already', hname(h)); refresh(); }
+      return;
+    }
+    logHabit(h.key, 1);
+    return;
+  }
+  logHabit(h.key, 1);
+}
+function logHabit(key, delta, extra) {
+  if (delta <= 0) return;
+  state.undo.push(Object.assign({ key, delta, time: state.clock, known: HK[key][T] }, extra));
+  HV[key][T] += delta; HK[key][T] = true;
+  state.bar = null;
+  refresh();
+}
+function undoLast() {
+  const e = state.undo.pop();
+  if (!e) return;
+  HV[e.key][T] = Math.max(0, HV[e.key][T] - e.delta); HK[e.key][T] = e.known;
+  if (e.session) { SN[e.key][T]--; if (e.sat === 3) SO[e.key][T]--; }
+  const h = habit(e.key);
+  state.bar = t('removed', hname(h) + ' ' + deltaText(h, e.delta));
+  refresh();
+}
+function closeSheet() { state.sheet = null; refresh(); }
+function logSession(key, min, sat) {
+  SN[key][T]++;
+  if (sat === 3) SO[key][T]++;
+  state.screen = 'today';
+  logHabit(key, min, { session: true, sat });
+}
+function endSession() {
+  const c = state.chrono, min = Math.max(1, state.clock - c.start);
+  state.chrono = null;
+  if (habit(c.key).rate) { state.rating = { key: c.key, min }; go('rate'); } else logSession(c.key, min, null);
+}
+function finishRating(sat) {
+  const r = state.rating;
+  state.rating = null;
+  logSession(r.key, r.min, sat);
+}
+function wake() { state.screen = 'today'; refresh('half'); }
+function sideKey(dir) {
+  if (state.screen === 'routine') {
+    const R = state.routine;
+    if (dir < 0) routineBack(); else if (R.step < R.steps.length) routineAnswer(R.answers[R.step] == null ? null : R.answers[R.step]);
+    return;
+  }
+  const order = ['today', 'trends', 'journal'];
+  const at = order.indexOf(state.screen === 'detail' ? 'trends' : state.screen === 'entry' ? 'journal' : state.screen);
+  if (at < 0 || state.sheet) return;
+  go(order[(at + dir + 3) % 3]);
+}
+function homeKey() {
+  if (state.sheet) { closeSheet(); return; }
+  if (state.screen === 'rate') { finishRating(null); return; }
+  state.routine = null;
+  if (state.screen === 'detail') go('trends');
+  else if (state.screen === 'entry') go('journal');
+  else if (state.screen === 'sleep') wake();
+  else go('today');
+}
+function powerKey() { if (state.screen === 'sleep') wake(); else go('sleep'); }
+
+// Named situations, for the "jump to a screen" buttons, the hash, and screenshots.
+const SCENES = {
+  today: () => { startDay('day'); state.screen = 'today'; },
+  morning: () => { startDay('morning'); state.screen = 'today'; },
+  routine: () => { startDay('morning'); state.routine = makeRoutine('morning', 0); state.screen = 'routine'; },
+  question: () => { startDay('morning'); state.routine = makeRoutine('morning', 6, [6, 5, 7, 8, 7, 8]); state.screen = 'routine'; },
+  summary: () => { startDay('morning'); state.routine = makeRoutine('morning', 8, [6, 5, 7, 8, 7, 8, 2, 'deepwork']); state.screen = 'routine'; },
+  evening: () => { startDay('evening'); state.screen = 'today'; },
+  eveningq: () => { startDay('evening'); state.routine = makeRoutine('evening', 2, [8, 30]); state.screen = 'routine'; },
+  minutes: () => { startDay('day'); state.screen = 'today'; state.sheet = { key: 'deepwork', pending: 30 }; },
+  timer: () => { startDay('day'); state.chrono = { key: 'deepwork', start: state.clock - 47, target: 0 }; state.screen = 'focus'; },
+  unwind: () => { startDay('day'); state.chrono = { key: 'unwind', start: state.clock - 6, target: 10 }; state.screen = 'focus'; },
+  rate: () => { startDay('day'); state.rating = { key: 'deepwork', min: 112 }; state.screen = 'rate'; },
+  checkin: () => { startDay('morning'); state.screen = 'checkin'; state.draft = [7, 6, 8, null, null]; },
+  trends: () => { startDay('day'); state.screen = 'trends'; state.trendPage = 'feel'; },
+  habits: () => { startDay('day'); state.screen = 'trends'; state.trendPage = 'did'; },
+  detail: () => { startDay('day'); state.screen = 'detail'; state.detail = 'deepwork'; },
+  journal: () => { startDay('day'); state.screen = 'journal'; },
+  entry: () => { startDay('day'); state.screen = 'entry'; state.entry = 0; },
+  sleep: () => { startDay('day'); state.screen = 'sleep'; },
+};
+
+// ---- Display ---------------------------------------------------------------------------------
+
+const view = $('screen').getContext('2d');
+let timer = null, mode = null;
+function show() {
+  compose(view);
+  state.refreshes++;
+  $('stats').textContent = t('pStats', state.refreshes);
+}
+function refresh(kind = 'fast') {
+  draw();
+  if (SHOT || SHEET || !state.delays) { show(); return; }
+  mode = kind === 'half' || mode === 'half' ? 'half' : 'fast';
+  if (timer) return;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (mode === 'half' && !calm) {
+    view.globalCompositeOperation = 'difference';
+    view.fillStyle = '#fff'; view.fillRect(0, 0, W, H);
+    view.globalCompositeOperation = 'source-over';
+  }
+  timer = setTimeout(() => { timer = null; mode = null; show(); }, mode === 'half' ? 900 : 400);
+}
+function toScreen(ev) {
+  const r = $('screen').getBoundingClientRect();
+  return [(ev.clientX - r.left) * W / r.width, (ev.clientY - r.top) * H / r.height];
+}
+function tap(x, y) {
+  for (let i = zones.length - 1; i >= 0; i--) {
+    const z = zones[i];
+    if (x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) { z.fn(x, y); return true; }
+  }
+  return false;
+}
+
+function applyLang() {
+  document.documentElement.lang = state.lang;
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  $('lang-en').setAttribute('aria-pressed', String(state.lang === 'en'));
+  $('lang-fr').setAttribute('aria-pressed', String(state.lang === 'fr'));
+  document.title = t('pTitle');
+  const box = $('scenes');
+  box.textContent = '';
+  Object.keys(SCENES).forEach((id) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = t('sc_' + id);
+    b.addEventListener('click', () => { SCENES[id](); refresh(); });
+    box.appendChild(b);
+  });
+}
+
+function wire() {
+  const el = $('screen');
+  let down = null;
+  el.addEventListener('pointerdown', (ev) => { down = toScreen(ev); });
+  el.addEventListener('pointerup', (ev) => {
+    if (!down) return;
+    const up = toScreen(ev), dx = up[0] - down[0], dy = up[1] - down[1];
+    if (Math.abs(dx) > 90 && Math.abs(dy) < 60 && !state.sheet && state.screen !== 'checkin' && state.screen !== 'routine') sideKey(dx < 0 ? 1 : -1);
+    else tap(down[0], down[1]);
+    down = null;
+  });
+  $('k-left').addEventListener('click', () => sideKey(-1));
+  $('k-right').addEventListener('click', () => sideKey(1));
+  $('k-home').addEventListener('click', homeKey);
+  $('k-power').addEventListener('click', powerKey);
+  document.addEventListener('keydown', (ev) => {
+    if (ev.target instanceof HTMLInputElement) return;
+    if (ev.key === 'ArrowLeft') sideKey(-1);
+    else if (ev.key === 'ArrowRight') sideKey(1);
+    else if (ev.key === 'Escape') homeKey();
+    else if (ev.key === 'p' || ev.key === 'P') powerKey();
+  });
+  $('lang-en').addEventListener('click', () => { state.lang = 'en'; applyLang(); refresh(); });
+  $('lang-fr').addEventListener('click', () => { state.lang = 'fr'; applyLang(); refresh(); });
+  $('opt-delay').addEventListener('change', (ev) => { state.delays = ev.target.checked; });
+  $('opt-avatar').addEventListener('change', (ev) => { state.avatar = ev.target.checked; refresh(); });
+  $('reset').addEventListener('click', () => { SCENES.today(); state.refreshes = 0; refresh(); });
+  // One simulated minute per real second while a timer runs.
+  setInterval(() => {
+    if (!state.chrono) return;
+    state.clock = Math.min(23 * 60 + 59, state.clock + 1);
+    refresh();
+  }, 1000);
+}
+
+function renderSheet() {
+  $('bench').hidden = true;
+  const host = $('sheet');
+  host.hidden = false;
+  Object.keys(SCENES).forEach((id) => {
+    SCENES[id]();
+    draw();
+    const fig = document.createElement('figure'), c = document.createElement('canvas'), cap = document.createElement('figcaption');
+    c.width = W; c.height = H;
+    compose(c.getContext('2d'));
+    cap.textContent = t('sc_' + id);
+    fig.appendChild(c); fig.appendChild(cap); host.appendChild(fig);
+  });
+}
+
+function start(saved) {
+  const hot = window.claude && window.claude.hot;
+  const asked = qs.get('lang') || document.documentElement.dataset.lang;
+  state.lang = asked === 'fr' ? 'fr' : 'en';
+  const scene = qs.get('screen') || location.hash.slice(1);
+  (SCENES[scene] || SCENES.today)();
+  if (saved && saved.ui && !qs.get('screen')) {
+    try {
+      Object.assign(state, saved.ui);
+      HABITS.forEach((h) => { const d = saved.day && saved.day[h.key]; if (d) { HV[h.key][T] = d[0]; HK[h.key][T] = d[1]; SN[h.key][T] = d[2]; SO[h.key][T] = d[3]; } });
+      recomputeToday();
+    } catch (e) { SCENES.today(); }
+  }
+  if (qs.get('period')) state.period = [7, 30, 90].includes(Number(qs.get('period'))) ? Number(qs.get('period')) : 30;
+  if (qs.get('detail')) state.detail = qs.get('detail');
+  if (SHOT) document.body.classList.add('shot');
+  $('opt-delay').checked = state.delays;
+  $('opt-avatar').checked = state.avatar;
+  applyLang();
+  if (SHEET) { renderSheet(); return; }
+  wire();
+  draw();
+  show();
+  // Scripted taps for screenshots: ?tap=x,y;x,y
+  (qs.get('tap') || '').split(';').filter(Boolean).forEach((p) => { const [x, y] = p.split(',').map(Number); tap(x, y); });
+  if (hot && hot.snapshot) {
+    hot.snapshot(() => {
+      const day = {};
+      HABITS.forEach((h) => { day[h.key] = [HV[h.key][T], HK[h.key][T], SN[h.key][T], SO[h.key][T]]; });
+      return { ui: JSON.parse(JSON.stringify(state)), day };
+    });
+  }
+}
+
+function boot() {
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+}
+const wanted = ['S', 'Mb', 'Lb', 'XL'].map((f) => document.fonts.load(FONT[f].css));
+Promise.race([Promise.all(wanted), new Promise((r) => setTimeout(r, 1500))]).then(boot, boot);
+})();
+</script>
+</body>
+</html>

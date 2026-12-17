@@ -112,3 +112,4 @@ Readiness: 61/100 (4 of 5 recorded). Subjective, not a medical measure.
 - **Not encrypted.** The card is not encrypted, and flash encryption is off (D-007). Anyone holding the card can read the check-ins.
 - **Trends are shown, not judged.** The dashboard has no arrows, no goals and no streaks. Comparisons and goals wait for the personal trial.
 - **Not yet built:** the personal avatar, and settings for the five check-in questions.
+- **Next design.** Loop 010 redraws these screens in a browser simulator and proposes a new set of indicators. See [pocket-habit-ui.md](pocket-habit-ui.md) and [pocket-habit-indicators.md](pocket-habit-indicators.md). None of it is on the device.
