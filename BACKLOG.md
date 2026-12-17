@@ -12,3 +12,9 @@ In order. Items need the owner's go before they start. Device writes need a new 
 8. `C:\Backup` closed to other local accounts (recommended, owner).
 9. V2: compact semantic index on microSD; embeddings and PARA classification by a remote API or the Second Brain archivist.
 10. EPUB and Calibre (CrossPoint already reads EPUB); BLE keyboard.
+11. **Pocket Habit on the device (RC5, then RC6):** port the Loop 010 design ([docs/pocket-habit-ui.md](docs/pocket-habit-ui.md)). RC5 is what logs: the Today page, tap to log with undo, both routines with pain, timed sessions and the storage format. RC6 is what reads: Trends (bars and dots), the detail page and the Guide. The install needs its own authorisation.
+12. **Context for an unusual period** (the owner agreed to plan it on 2026-12-16): an agent records, after the fact and through MCP, why a period was unusual: a start, an end and a reason, such as an illness or a trip. The device shows it as a mark on the trends.
+    - No pause button and no recurring question: the owner refused both.
+    - Today `pb_habit_log` can already save a journal text on a past date; it covers one day and the device does not show it on the trends.
+    - Open: whether the marked days leave the 30-day average.
+13. **Work priorities** (proposed on 2026-12-16, waits for the owner): in the morning, pick up to three work fronts from a short list set through MCP; in the evening, answer yes, partly or no for each; a deep work session belongs to a front. It is not a task list, and nothing is typed on the device.
