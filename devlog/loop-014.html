@@ -44,7 +44,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px
   <li><strong><code>lib/pb_portal</code></strong>, the portal's core as plain C++ with no hardware in it: the sign-in code and the single session, the idle stop, the check that a request really comes from the reader's own page, the check of a note before it is written, and the routes for the session, the notes (list, read, write) and the import check.</li>
   <li><strong>The simulator serves it.</strong> <code>tools/pbsim</code> answers the portal over HTTPS on 127.0.0.1; typing <code>portal</code> in its terminal shows a sign-in code, as the reader's screen would.</li>
   <li><strong>A contract the Desktop Hub can replay</strong>: six files of exchanges in <code>test/fixtures/portal-api/</code>, with no token in them. The tests replay them against the real service; a client in any language can replay them too.</li>
-  <li><strong>Six decisions, all proposed</strong>: D-040 to D-045 in <a href="../DECISIONS.md">DECISIONS.md</a>.</li>
+  <li><strong>Six decisions, proposed in this loop</strong>: D-040 to D-045 in <a href="../DECISIONS.md">DECISIONS.md</a>. The owner confirmed them after the report; his answers are below.</li>
 </ul>
 <p>Not built: the real page (only a small test page exists), the portal's screen on the reader, anything in <code>firmware/</code>. The routes for a habit summary, search, trash and move are specified, not built.</p>
 
@@ -178,9 +178,19 @@ ok   no session token in the device log</pre>
   <li><strong>One session, one API.</strong> Recommended: one session at a time (a new sign-in ends the earlier one), and the Desktop Hub uses the same routes as the browser.</li>
 </ol>
 
+<h2>The owner's answers, 2026-12-17</h2>
+<p>Given in chat after this report, by dictation. D-040 to D-045 are now confirmed in <a href="../DECISIONS.md">DECISIONS.md</a>. The answers confirm the design: nothing was built, installed or sent to the reader because of them.</p>
+<ol>
+  <li>« Oui, parfait pour l'avertissement du navigateur. »</li>
+  <li>« Pour la page dans le firmware, ça me convient. »</li>
+  <li>« Pour le point 3, vas-y avec tes recommandations, c'est parfait. »</li>
+  <li>« 15 minutes d'inactivité, c'est parfait. » The 8 hours and the 2-minute code were in the same question and come under his closing words.</li>
+  <li>« Une seule session à la fois, même en pays, je recommande. Vas-y avec tes recommandations. » The words « même en pays » are read as « même API », the second half of the question.</li>
+</ol>
+
 <h2>What is left</h2>
 <ul>
-  <li>The owner's answers to the five questions and to D-040 to D-045.</li>
+  <li>A go for each next step. The answers above are not read as a go for the page, the firmware or the reader.</li>
   <li>The portal's real page, against the simulator: notes, editor, import with its summary, export built in the browser, Pocket Habit history and correction.</li>
   <li>The routes that are specified and not built; fuzzing of the note check and of the request path; a way to empty and restore the kept versions.</li>
   <li>The firmware part, built only: routing, four more request headers, the header limit, the screen with its code, the idle stop. Then, on the reader and each with its own authorisation: memory, time per request, real browsers.</li>

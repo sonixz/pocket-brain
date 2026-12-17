@@ -2,7 +2,7 @@
 
 > Loop 014 · Last reviewed: 2026-12-17
 > How the portal keeps the notes to their owner. The controls in sections 3 to 9 are built in `lib/pb_portal` and tested on the host; **none of this runs on the reader yet**.
-> Each claim is marked **Established** (tested or read in the code, with its source), **Proposed** (waiting for the owner), **Hypothesis** (believed, not checked) or **Risk** (known and not removed).
+> Each claim is marked **Established** (tested or read in the code, with its source), **Decided** (a design choice the owner confirmed on 2026-12-17, D-040 to D-045 in [DECISIONS.md](../DECISIONS.md); it may not be built yet), **Proposed** (waiting for the owner), **Hypothesis** (believed, not checked) or **Risk** (known and not removed).
 > No independent security review was made. The tests are unit tests under ASan and UBSan, curl against the simulator and one headless browser; there was no fuzzing and no test on the reader.
 
 Overview: [web-portal.md](web-portal.md) · API: [web-portal-api.md](web-portal-api.md) · data: [web-portal-data.md](web-portal-data.md) · the existing agent door: [security-tls-secrets.md](security-tls-secrets.md).
@@ -41,7 +41,7 @@ What that costs: on the visit where the owner clicks through, a device in the mi
 | **D. Install the reader's certificate** | exports the certificate once and adds it to the computer's or phone's trusted list | full, no warning | several steps per device; an expert's path |
 | **E. A public certificate for a public name** | nothing | full | needs a domain, a certificate authority and a service on the internet that the reader depends on. **Rejected**: it breaks "no cloud" |
 
-**Proposed** (owner decision Q1): **A as the baseline**, with the reader's screen showing the certificate's fingerprint so that a careful owner can compare it with what the browser shows; **C as the recommended path on a computer**; **D documented** for those who want no warning. The owner's home Wi-Fi is the stated place of use; the portal should say plainly on its screen that it is not meant for a public network.
+**Decided** by the owner on 2026-12-17 (D-041): **A as the baseline**, with the reader's screen showing the certificate's fingerprint so that a careful owner can compare it with what the browser shows; **C as the recommended path on a computer**; **D documented** for those who want no warning. The owner's home Wi-Fi is the stated place of use; the portal should say plainly on its screen that it is not meant for a public network.
 
 Two smaller points, both **Hypothesis** until tried: the certificate names `pocketbrain.local`, so opening the reader by its IP address adds a name mismatch to the same warning; and not every phone resolves `.local` names, which is why the reader's screen should show the IP address too.
 
@@ -66,9 +66,9 @@ Two smaller points, both **Hypothesis** until tried: the certificate names `pock
 | Token | `pbs_` + 32 random bytes in base64url. The reader keeps only its SHA-256, in RAM, never in NVS: a restart ends every session | **Established** `auth.cpp` |
 | In a browser | cookie `__Host-pb_session`, `Secure; HttpOnly; SameSite=Strict; Path=/`, no `Domain`, no lifetime (it goes when the browser closes). The token is never in a response body or in the page's reach | **Established**: unit test, curl e2e step 4, and in Chromium: cookie kept, flags as set, `document.cookie` empty |
 | In a program | `Authorization: Bearer`, the token returned once at login | **Established** fixture 02 |
-| One at a time | a new login ends the earlier session. Two browsers cannot be signed in together | **Established**; **Proposed** as the rule (owner decision Q5) |
-| Idle end | 15 minutes without a request. Asking for the status does not count, so a page left open cannot keep itself alive | **Established** `test_auth`, fixture 06; the value is **Proposed** (owner decision Q4) |
-| Absolute end | 8 hours | **Established**; value **Proposed** |
+| One at a time | a new login ends the earlier session. Two browsers cannot be signed in together | **Established**; **Decided** as the rule (D-042) |
+| Idle end | 15 minutes without a request. Asking for the status does not count, so a page left open cannot keep itself alive | **Established** `test_auth`, fixture 06; the value is **Decided** (D-042) |
+| Absolute end | 8 hours | **Established**; value **Decided** (D-042) |
 | Ends with the screen | leaving the portal on the reader, or "disconnect", ends the session at once | **Established** in the library and the simulator; the screen itself is not built |
 
 ## 5. Requests from other sites
@@ -123,7 +123,7 @@ A note can be written by an AI agent. Its text must never become code in the own
 | It holds in a browser | in Chromium the page's own script ran, a script added to the page afterwards did not, `eval` was refused, and the page could not be framed | **Established** `portal_browser_probe.py` |
 | Notes are data | a note only ever leaves the reader as a JSON string, with `nosniff`. No route serves a file from the card with a type a browser would render or run | **Established** by the list of routes |
 | No outside requests | the policy blocks images and anything else from other hosts, so a note cannot make the page call out (no tracking image, no leak through a URL) | **Established** by the policy |
-| The page is not on the card | **Proposed** (overview §5): an agent with write permission cannot replace it |
+| The page is not on the card | **Decided** (D-044, overview §5): an agent with write permission cannot replace it |
 | Rule for the real page | show note text with `textContent`, or with a Markdown renderer that emits no raw HTML and no `javascript:` link. The policy is the second line, not the first | **Proposed**: the page is not written yet |
 
 ## 8. Two doors that do not open each other
@@ -134,7 +134,7 @@ A note can be written by an AI agent. Its text must never become code in the own
 | A portal session token (`pbs_…`) sent to `/mcp` is not an agent token: `401` | **Established**, same tests |
 | `/mcp` still refuses every request that carries an `Origin`, the portal page's included. The page cannot call MCP | **Established**, same tests |
 | Signing in to the portal creates no agent token and changes nothing in NVS | **Established** `test_isolation` |
-| The portal can replace a note; the agent door cannot (D-032). The portal does it only for the owner in person, only for the revision that was read, and keeps the replaced version first | **Established** `test_service_notes`; whether the portal may write Pocket Habit notes at all is **Proposed** (owner decision Q3) |
+| The portal can replace a note; the agent door cannot (D-032). The portal does it only for the owner in person, only for the revision that was read, and keeps the replaced version first | **Established** `test_service_notes`; that the portal may write Pocket Habit notes is **Decided** (D-043) |
 | The kept versions live under `.pocketbrain/history/`, which neither door can list or read | **Established** `test_service_notes` |
 
 ## 9. Logs, limits and staying awake
@@ -158,4 +158,4 @@ A note can be written by an AI agent. Its text must never become code in the own
 
 ## 11. Decisions this document proposes
 
-Recorded as D-040 to D-045 in [DECISIONS.md](../DECISIONS.md), all **proposed**; the owner's questions are listed in `loops/014-report.json`.
+Recorded as D-040 to D-045 in [DECISIONS.md](../DECISIONS.md). They were proposed in Loop 014 and **confirmed by the owner on 2026-12-17**, after its report; his answers are quoted there. The five questions he answered are listed in `loops/014-report.json`.

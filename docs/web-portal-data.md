@@ -2,7 +2,7 @@
 
 > Loop 014 · Last reviewed: 2026-12-17
 > What the portal reads and writes on the card, and what it refuses. The portal adds **no new format**: a note is the same plain file whether the reader's screen, an agent or the portal wrote it. The checks of sections 2 to 5 are built in `lib/pb_portal` (`note_check.cpp`, `service.cpp`) and tested on the host; **nothing here runs on the reader yet**.
-> Claims are marked **Established**, **Proposed**, **Hypothesis** or **Unknown** where they are not plain descriptions of the tested code.
+> Claims are marked **Established**, **Decided** (confirmed by the owner on 2026-12-17, D-040 to D-045 in [DECISIONS.md](../DECISIONS.md); it may not be built yet), **Proposed**, **Hypothesis** or **Unknown** where they are not plain descriptions of the tested code.
 
 Overview: [web-portal.md](web-portal.md) · API: [web-portal-api.md](web-portal-api.md) · security: [web-portal-security.md](web-portal-security.md) · Pocket Habit's notes in full: [pocket-habit.md](pocket-habit.md).
 
@@ -121,7 +121,7 @@ The rules follow how the reader itself reads these notes (`build_history`):
 
 The parsers are Pocket Habit's own (`parse_checkin`, `parse_day_note`, `parse_habit_log`, `parse_habit_config` in `lib/pb_memory`); the portal adds no second reading of the format. **Established** `test_note_check`, fixture 04.
 
-What this allows, and it is the point: **correcting an entry typed wrong on the reader**. The owner opens the day note in the browser, changes `exercise: 30` to `exercise: 45`, saves; the note is checked, the old version is kept, and the Pocket Habit screen shows 45 the next time it opens. **Established** on the host (fixture 04, `test_service_notes`); **Proposed** as a feature (owner decision Q3), because it makes the portal a second writer of a note D-032 gave to the screen alone.
+What this allows, and it is the point: **correcting an entry typed wrong on the reader**. The owner opens the day note in the browser, changes `exercise: 30` to `exercise: 45`, saves; the note is checked, the old version is kept, and the Pocket Habit screen shows 45 the next time it opens. **Established** on the host (fixture 04, `test_service_notes`); **Decided** as a feature (D-043), although it makes the portal a second writer of a note D-032 gave to the screen alone.
 
 Limits to know:
 
@@ -132,7 +132,7 @@ Limits to know:
 
 ## 7. Export and backup
 
-**Proposed**; no route is needed and none is built. A client lists the notebook and reads the notes one by one, then builds a ZIP archive itself (the page in the browser, or the Desktop Hub on the computer). The reader never assembles an archive.
+**Decided** (D-044); no route is needed and none is built. A client lists the notebook and reads the notes one by one, then builds a ZIP archive itself (the page in the browser, or the Desktop Hub on the computer). The reader never assembles an archive.
 
 Layout of the archive:
 

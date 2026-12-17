@@ -305,7 +305,7 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - **Done the same day:** the five pull requests merged, one merge commit each; the description and the 16 topics applied; GitHub Pages on and the site online and checked ([docs/site.md](docs/site.md)).
   - **Still proposed, not answered:** the neutral habit label on the public pages and images, the website field and the link-preview image of the About box, the line for VISION.md.
 
-## D-040 · The web portal is a third door on the reader's own HTTPS server, apart from MCP — proposed (2026-12-17), core built and host-tested in Loop 014, not on the reader
+## D-040 · The web portal is a third door on the reader's own HTTPS server, apart from MCP — confirmed by the owner (2026-12-17), core built and host-tested in Loop 014, not on the reader
 
 D-036 to D-039 are left free for the Desktop Hub work stream, which runs in parallel.
 
@@ -322,12 +322,12 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
   - the portal as an MCP client in the page: gives a web page an agent token, and MCP has no session a person can end;
   - REST with the note path in the URL: the path would be logged.
 - **Costs:** the firmware must route `/portal` and pass four more request headers; the request header limit should be raised from 1,024 to 2,048 bytes ([docs/web-portal.md](docs/web-portal.md) §4.2).
-- **Who decides:** the owner. Proposed and built by the agent of Loop 014 within the mission he allowed.
+- **Who decided:** proposed and built by the agent of Loop 014 within the mission the owner allowed. It was not one of the five questions put to him; the five answers below all rest on it, and he closed them on 2026-12-17 with « Vas-y avec tes recommandations ». Taken as confirmed unless he says otherwise.
 
-## D-041 · A browser reaches the reader over HTTPS with the self-signed certificate, warning included; the Desktop Hub is the verified path — proposed (2026-12-17), waits for the owner
+## D-041 · A browser reaches the reader over HTTPS with the self-signed certificate, warning included; the Desktop Hub is the verified path — confirmed by the owner (2026-12-17); nothing of it is on the reader
 
 - **Context:** agents pin the reader's certificate from the pairing QR code (D-020). A browser cannot be given a pin: it shows a warning for a certificate no authority signed, and on the visit where the owner clicks through, a device in the middle of the Wi-Fi could stand in for the reader.
-- **Choice (proposed):**
+- **Choice:**
   - HTTPS only, with the certificate the reader already has. The owner accepts the browser's warning once per browser. The reader's screen shows the certificate's fingerprint for those who want to compare.
   - On a computer, the recommended path is the Desktop Hub, which can pin like an agent.
   - Installing the reader's certificate in a computer or phone is documented for those who want no warning.
@@ -335,9 +335,9 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
   - plain HTTP: the code, the session and the notes would be readable by any device on the network, and browsers refuse `Secure` cookies on it;
   - a public certificate for a public name: it needs a domain and a service on the internet that the reader depends on, against « no cloud ».
 - **Costs:** the first visit in a browser is not protected against a device in the middle. This risk is stated, not removed ([docs/web-portal-security.md](docs/web-portal-security.md) §2).
-- **Who decides:** the owner (question 1 of the Loop 014 report).
+- **Who decided:** proposed by the agent of Loop 014 (question 1 of its report, which stated the cost above). Confirmed by the owner on 2026-12-17: « Oui, parfait pour l'avertissement du navigateur. »
 
-## D-042 · Signing in to the portal: a code shown on the reader, one session at a time, ended by 15 quiet minutes — proposed (2026-12-17), built and host-tested in Loop 014
+## D-042 · Signing in to the portal: a code shown on the reader, one session at a time, ended by 15 quiet minutes — confirmed by the owner (2026-12-17), built and host-tested in Loop 014
 
 - **Context:** the owner asked for a login by a temporary code and an automatic stop after inactivity, « about 15 minutes, to evaluate ».
 - **Choice:**
@@ -350,9 +350,9 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
 - **Why:** nothing to remember or to store; a lost phone holds no lasting secret; a page left open cannot keep the reader awake.
 - **Alternatives:** a password kept in NVS (one more secret to protect and to forget); approval on the reader for each sign-in as for agents (one more tap, and the code already proves presence); several sessions (each open TLS connection is RAM the reader does not have, and « who is signed in » stays simple with one).
 - **Costs:** the owner types a code at each session; two browsers cannot be signed in together.
-- **Who decides:** the owner (questions 4 and 5 of the report): the 15 minutes, the 8 hours and the single session are proposals.
+- **Who decided:** proposed by the agent of Loop 014 (questions 4 and 5 of its report). Confirmed by the owner on 2026-12-17: « 15 minutes d'inactivité, c'est parfait. » and « Une seule session à la fois ». He named the 15 minutes; the 8 hours and the 2-minute code were in the same question and come under his closing « Vas-y avec tes recommandations ».
 
-## D-043 · The portal may replace a note, for the revision that was read, keeping the replaced version — proposed (2026-12-17), built and host-tested in Loop 014; amends D-032
+## D-043 · The portal may replace a note, for the revision that was read, keeping the replaced version — confirmed by the owner (2026-12-17), built and host-tested in Loop 014; amends D-032
 
 - **Context:** D-032 lets only the Pocket Habit screen rewrite a note, and only the day note; agents can only add. The owner wants to edit notes from a browser, and asked for a way to correct a habit entry typed wrong on the reader.
 - **Choice:**
@@ -364,21 +364,21 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
 - **Why:** a content hash needs no clock and no counter, both unreliable on this reader and its FAT card; it is checkable by anyone with `sha256sum`. Keeping the replaced version is the answer to « a wrong edit destroys a note » on a card with no atomic replace.
 - **Alternatives:** one write lock shared by the screen, MCP and the web (the scoping session's first idea): it stops two writers at the same instant, not a stale edit made minutes later, which is the real case with a page; file dates as versions: FAT stores them to 2 seconds and the clock may be wrong; no replace at all in the portal: then it cannot edit, nor correct a day.
 - **Costs:** the history folder grows until it is emptied (no route for that yet); the portal becomes a second writer of the day note, mitigated by the revision check and by the fact that Pocket Habit and the server are never open together.
-- **Who decides:** the owner (question 3 of the report), above all for Pocket Habit notes.
+- **Who decided:** proposed by the agent of Loop 014 (question 3 of its report, which named Pocket Habit notes). Confirmed by the owner on 2026-12-17: « Pour le point 3, vas-y avec tes recommandations, c'est parfait. »
 
-## D-044 · A thin reader and a capable client: the page is one file in the firmware, and exports are built by the client — proposed (2026-12-17); the test page of Loop 014 is not the product page
+## D-044 · A thin reader and a capable client: the page is one file in the firmware, and exports are built by the client — confirmed by the owner (2026-12-17); the test page of Loop 014 is not the product page
 
 - **Context:** the owner leaned toward serving the web files from the card, because the application slot is 87.6 % full. Measured in Loop 014: 815 KB are left under the size gate, the portal's code compiles to 47 KB for the ESP32-S3, and a page fits in a 64 KB budget.
-- **Choice (proposed):**
+- **Choice:**
   - The page is **one HTML file** (script and style inline), kept in the firmware and served with a policy that names its script and style by their SHA-256. One file because the reader serves one connection at a time.
   - A copy on the card is a developer option only, accepted if its hash is one the firmware knows.
   - The reader sends notes and numbers. Charts, ZIP archives and CSV files are built by the client (the page, or the Desktop Hub); no export route exists.
 - **Why:** a page on the card can be changed by whoever can write the card, and it runs in the owner's browser with the owner's session; the flash it would save is not needed. Building archives on the reader would hold them in RAM.
 - **Alternatives:** the page on the card (the owner's lean): free flash, weaker trust; several files (HTML, CSS, script): several connections against a server that has one.
 - **Costs:** changing the page needs a new firmware; about 111 KB of flash in all (estimate until a firmware build).
-- **Who decides:** the owner (question 2 of the report).
+- **Who decided:** proposed by the agent of Loop 014 (question 2 of its report), against the owner's first lean toward the card. Confirmed by the owner on 2026-12-17: « Pour la page dans le firmware, ça me convient. »
 
-## D-045 · One portal API for the browser and for the Desktop Hub, defined by documents and replayable exchanges — proposed (2026-12-17), built in Loop 014
+## D-045 · One portal API for the browser and for the Desktop Hub, defined by documents and replayable exchanges — confirmed by the owner (2026-12-17), built in Loop 014
 
 - **Context:** two work streams run side by side in separate worktrees: the Desktop Hub (Loop 013 and after) and the portal. They must not edit each other's files, and need one contract.
 - **Choice:**
@@ -387,4 +387,4 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
   - The version is in the path (`/portal/api/v1/`); fields may be added within a version, a change of meaning makes a new one.
 - **Alternatives:** an OpenAPI file (the scoping session's idea): a good addition later, generated from the same routes, but a description is not a test, and the fixtures are; a separate API for the Hub: two things to keep right.
 - **Costs:** the fixtures must be kept in step with the document by hand.
-- **Who decides:** the owner; the Desktop Hub's work stream is the other party to the contract.
+- **Who decided:** proposed by the agent of Loop 014 (question 5 of its report); the Desktop Hub's work stream is the other party to the contract. Confirmed by the owner on 2026-12-17, in a dictated answer: « Une seule session à la fois, même en pays, je recommande. Vas-y avec tes recommandations. » The words « même en pays » are read as « même API », the second half of the question. Taken as his agreement unless he says otherwise.

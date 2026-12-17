@@ -2,7 +2,7 @@
 
 > Loop 014 · Last reviewed: 2026-12-17
 > A specification and a host-tested core. **Nothing here runs on the reader yet**: no firmware file changed in this loop, and no command was sent to the device.
-> Each claim is marked **Established** (measured or read in the code, with its source), **Proposed** (a design choice waiting for the owner), **Hypothesis** (believed, not checked) or **Unknown**.
+> Each claim is marked **Established** (measured or read in the code, with its source), **Decided** (a design choice the owner confirmed on 2026-12-17, D-040 to D-045 in [DECISIONS.md](../DECISIONS.md); it may not be built yet), **Proposed** (a design choice waiting for the owner), **Hypothesis** (believed, not checked) or **Unknown**.
 
 Companion documents: [API contract](web-portal-api.md) · [security](web-portal-security.md) · [data contract](web-portal-data.md).
 
@@ -36,7 +36,7 @@ flowchart LR
 
 The diagram shows one server with two separate doors. An agent's token opens only `/mcp`; a portal session opens only `/portal`. The Desktop Hub (Loop 013, another work stream) can use either door: MCP as a paired agent, or the portal API as a program signed in with the same kind of code. Both doors end at the same files.
 
-## 2. How a session goes (proposed)
+## 2. How a session goes (decided; the reader's screen and the page are not built)
 
 1. On the reader the owner opens **Pocket Brain > Web portal**. The reader joins Wi-Fi, starts the server and shows an address, a QR code and an 8-character code, valid for 2 minutes.
 2. On the phone or the computer the owner opens the address (or scans the QR code). The browser warns once that the reader's certificate is self-signed; see [security §2](web-portal-security.md#2-trusting-the-reader-the-certificate-question), this is the one real cost of the design.
@@ -91,7 +91,7 @@ The reader is an ESP32-S3 with 16 MB of flash, 8 MB of PSRAM and a microSD card.
 | Room left under the gate | 814,976 bytes | **Established**: difference of the two |
 | Portal core, compiled for the ESP32-S3 | 47,153 bytes of code in 4 object files | **Established**: `xtensa-esp-elf-g++ 14.2.0 -Os` on `lib/pb_portal/src/*.cpp`, 2026-12-17; compile only, nothing linked or sent |
 | Portal core once linked | at most about 47 KB | **Hypothesis**: the linker drops unused code and shares JSON code the firmware already has; the real figure needs a firmware build |
-| The page, gzip, kept in flash | budget of 64 KB | **Proposed** (see §5) |
+| The page, gzip, kept in flash | budget of 64 KB | in flash: **Decided** (§5, D-044); the 64 KB budget is **Proposed** |
 | Total | about 111 KB, 13.6 % of the room left | **Hypothesis** until built |
 
 The reader keeps its stock partition table (D-016), where the application slot is 0x7E0000 bytes (`docs/x4pro-flash-map.md`): the project's gate is the tighter of the two limits. The small stock `littlefs` partition (80 KB, subtype 0x83) is not ours and is not used.
@@ -129,7 +129,7 @@ What follows for the portal:
 ### 4.4 Power and the screen
 
 - Today the server runs as long as the Pocket Brain screen is open and keeps the reader awake; it has **no idle stop**. **Established** from `PocketBrainActivity.cpp`.
-- **Proposed**: one idle timer for the whole server, 15 minutes, fed by a successful sign-in, by each request of a signed-in session, by each MCP call with a valid token and by a key press on the screen; when it runs out the server and Wi-Fi stop and the reader may sleep. Unauthenticated traffic does not feed it, so a scanner on the network cannot keep the reader awake. `IdleStop` and its use by `PortalService` are built and tested; the simulator shows the behaviour (`--idle-stop-s`).
+- **Decided** (D-042; the wiring in the firmware is not built): one idle timer for the whole server, 15 minutes, fed by a successful sign-in, by each request of a signed-in session, by each MCP call with a valid token and by a key press on the screen; when it runs out the server and Wi-Fi stop and the reader may sleep. Unauthenticated traffic does not feed it, so a scanner on the network cannot keep the reader awake. `IdleStop` and its use by `PortalService` are built and tested; the simulator shows the behaviour (`--idle-stop-s`).
 - Pocket Habit and the server are never open together (they are different entries of the same menu). **Established**. So the portal cannot fight the Pocket Habit screen over the day note while both run; it can still replace a day note the screen will read later, which is the intended way to correct an entry.
 
 ## 5. Where the page lives
@@ -143,7 +143,7 @@ The page is one HTML file. Two places can hold it:
 | Cost | flash, about 64 KB | none |
 | Works with an empty or missing card | yes | no |
 
-**Proposed**: the page ships in the firmware. A card copy is accepted only as a developer option and only if its SHA-256 matches a value the firmware knows. The owner leaned toward "on the card if possible" for flash economy; the room left (815 KB) makes that economy unnecessary, and the trust difference is real. This is an **owner decision** (Q2 in the report).
+**Decided** (D-044): the page ships in the firmware. A card copy is accepted only as a developer option and only if its SHA-256 matches a value the firmware knows. The owner first leaned toward "on the card if possible" for flash economy; the room left (815 KB) makes that economy unnecessary, and the trust difference is real. Asked on 2026-12-17, he agreed: « Pour la page dans le firmware, ça me convient. »
 
 ## 6. What the firmware integration will need
 
