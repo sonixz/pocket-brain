@@ -9,7 +9,7 @@ Pocket Brain has no hosted infrastructure for the product, and will not have any
 | Environment | What runs there | Status |
 |---|---|---|
 | Developer machine (Linux/WSL 2) | `make test`, `pbcard`, PlatformIO build | In use |
-| GitHub Actions | Same host checks plus a gitleaks secret scan; firmware builds; since Loop 013 a `hub` job runs the Hub's format, lint, types and tests on Ubuntu and on Windows | Built (Loop 001); `hub` job added in Loop 013, not yet run on GitHub (branch not pushed) |
+| GitHub Actions | Same host checks plus a gitleaks secret scan; firmware builds; since Loop 013 a `hub` job runs the Hub's format, lint, types and tests on Ubuntu and on Windows | Built (Loop 001); `hub` job added in Loop 013; first run green on 2026-12-17 on Ubuntu and Windows (run 50127667682, pull request #9) |
 | GitHub Pages | The project site: landing page, simulator, devlog ([docs/site.md](docs/site.md)) | **Online since 2026-12-17** at `https://sonixz.github.io/pocket-brain/`, source GitHub Actions. The workflow starts only by hand, from `main` (Loop 012) |
 | The owner's computer (Windows or Linux) | Pocket Hub, the Desktop Hub (`hub/`): a page served on 127.0.0.1 only, started by hand with `python -m pocket_hub serve`; nothing installed, no service, no autostart | **Built (Loop 013), simulated devices only**; no hardware path |
 | The reader | Firmware | **Installed by hand on the owner's reader** (RC5 on 2026-12-17). Each install is a separate step the owner authorises; nothing deploys by itself ([docs/flash-procedure.md](docs/flash-procedure.md)) |

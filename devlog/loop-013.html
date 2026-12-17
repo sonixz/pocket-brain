@@ -56,8 +56,9 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px
   <tr><td>Real use on WSL: launch, curl, Chromium (Playwright)</td><td>passed</td><td>Transcript below; screenshots above; the page asked only <code>127.0.0.1</code>; the server log never contains the key</td></tr>
   <tr><td>Real use on native Windows: launch, PowerShell requests</td><td>passed</td><td>Listening socket <code>127.0.0.1</code> only; no key → 401; key → 200; the printed link opens the page with its banner</td></tr>
   <tr><td><code>make test</code></td><td>passed</td><td>core 55, MCP 209, memory 229, TLS 27, UI 178 checks, 0 failures under ASan/UBSan; log-secrets check; flashimg 8 tests; pbcard good and bad cards. Unchanged C++ code: run to show nothing regressed.</td></tr>
-  <tr><td><code>make scan</code></td><td>passed</td><td>287 files clean</td></tr>
-  <tr><td>CI job <code>hub</code> on GitHub (Ubuntu and Windows)</td><td>not_run</td><td>The branch is not pushed: no publication without the owner's go</td></tr>
+  <tr><td><code>make scan</code></td><td>passed</td><td>289 files clean</td></tr>
+  <tr><td>CI job <code>hub</code> on GitHub, run 50127667682 (pull request #9)</td><td>passed</td><td>Ubuntu 24.04 (CPython 3.12.16) and Windows 2025 (CPython 3.12.10): format, ruff, mypy --strict, 43 tests each</td></tr>
+  <tr><td>The rest of that run: host, firmware, CrossPoint, gitleaks</td><td>passed</td><td>6 of 6 jobs green; only a notice that Node.js 20 actions now run on Node.js 24</td></tr>
 </table>
 
 <pre>$ python -m pocket_hub serve --port 0
@@ -79,8 +80,8 @@ Server log lines: 58; token in log: False</pre>
 
 <h2>What is left</h2>
 <ul>
-  <li>The owner: confirm or change the order of the work (D-034) and the Hub's stack (D-035); merge pull request #8 (this branch is stacked on it), then decide on pushing this branch.</li>
-  <li>CI job <code>hub</code> on GitHub: not run until the branch is pushed.</li>
+  <li>The owner: confirm or change the order of the work (D-034) and the Hub's stack (D-035).</li>
+  <li>Pushed on the owner's go: <a href="https://github.com/sonixz/pocket-brain/pull/9">pull request #9</a>, based on <code>loop-012a</code> because it is stacked on #8, which is still open. Merge #8 first, then retarget #9 to <code>main</code>; neither is merged without the owner's go.</li>
   <li>Next proposed loop: backup, restore and flash in the Hub against a fake flasher; then a read-only USB listing. A real run on the reader is a separate authorisation.</li>
   <li>The journal lives in memory; it goes to disk with the real executor.</li>
   <li>RC5 anomalies (BACKLOG item 16): a firmware loop when the owner picks it. The owner decides what to do with the test entries of 17 December.</li>

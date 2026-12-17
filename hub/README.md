@@ -27,6 +27,17 @@ make hub-format-check
 
 On Windows, without make: `cd hub` then `python -m unittest discover -s tests -t .`.
 
+## What the simulated devices do not do
+
+The device list is a simulation, chosen in the page or with `--scenario`. In this version:
+
+- **It never looks at USB.** Plugging or unplugging the reader changes nothing on the page; a real reader is never listed, and no port (COM or `/dev/tty…`) is opened or even enumerated.
+- **The values are fixed.** Port names `SIM1` and `SIM2`, the USB ids `303A:1001` every ESP32-S3 reports, « Pocket Brain RC5 (0.6.0) » as firmware: none is read from a device. There is no serial number, chip revision, MAC address or flash content.
+- **Modes do not change by themselves.** A simulated reader does not reboot into download mode, time out or disconnect; only a scenario change does that.
+- **Nothing is read or written.** A backup plan produces no file; the image and backup digests you type are only checked for their form (64 hex digits) and the backup's age; no file is opened.
+- **The journal lives in memory** and is gone when the Hub stops.
+- **Run is always a dry run**, whatever the scenario.
+
 ## What it guarantees
 
 | Rule | Where it is enforced | Test |
