@@ -8,7 +8,7 @@ WARN     := -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion \
             -Wdouble-promotion -Wformat=2 -Werror
 CXXFLAGS ?= -O2 -g
 INCLUDES := -Ilib/pb_core/include -Ilib/pb_mcp/include -Ilib/pb_memory/include -Ilib/pb_memory/host \
-            -isystem third_party/ArduinoJson
+            -Ilib/pb_ui/include -isystem third_party/ArduinoJson
 BUILD    := build/host
 # mbedTLS (same library and version as ESP-IDF) for pb_tls and pbsim, fetched
 # and checked by tools/fetch-mbedtls.sh. Override MBEDTLS_DIR to share a copy.
@@ -23,17 +23,23 @@ CORE_SRC := $(wildcard lib/pb_core/src/*.cpp)
 MCP_SRC  := $(wildcard lib/pb_mcp/src/*.cpp)
 MEM_SRC  := $(wildcard lib/pb_memory/src/*.cpp) lib/pb_memory/host/folder_note_store.cpp
 TLS_SRC  := $(wildcard lib/pb_tls/src/*.cpp)
+UI_SRC   := $(wildcard lib/pb_ui/src/*.cpp)
+SHOTS_SRC := $(wildcard tools/pbshots/*.cpp)
 HEADERS  := $(wildcard lib/pb_core/include/pb/*.hpp lib/pb_mcp/include/pb/mcp/*.hpp \
-            lib/pb_memory/include/pb/memory/*.hpp lib/pb_memory/host/*.hpp \
-            lib/pb_tls/include/pb/tls/*.hpp)
-SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(HEADERS) test/host/test_main.cpp \
-            test/host/test_mcp.cpp test/host/test_memory.cpp test/host/test_tls.cpp \
+            lib/pb_memory/include/pb/memory/*.hpp lib/pb_memory/host/*.hpp lib/pb_memory/src/*.hpp \
+            lib/pb_tls/include/pb/tls/*.hpp lib/pb_ui/include/pb/ui/*.hpp lib/pb_ui/src/*.hpp)
+SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(UI_SRC) $(HEADERS) test/host/test_main.cpp \
+            test/host/test_mcp.cpp test/host/test_memory.cpp test/host/test_tls.cpp test/host/test_ui.cpp \
             tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
-            tools/pbsim/tls_stream.hpp tools/pbbench/pbbench.cpp src/main.cpp
+            tools/pbsim/tls_stream.hpp tools/pbbench/pbbench.cpp $(SHOTS_SRC) \
+            $(wildcard tools/pbshots/*.hpp) src/main.cpp
+# The reader's source tree, for its fonts (tools/pbshots only). firmware/build.sh makes it.
+CROSSPOINT_DIR ?= build/crosspoint
 
-.PHONY: all test e2e sim bench tidy lint format format-check scan clean
+.PHONY: all test e2e sim bench shots tidy lint format format-check scan clean
 
-all: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/pbcard $(BUILD)/pbsim
+all: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/test_ui \
+     $(BUILD)/pbcard $(BUILD)/pbsim
 
 $(MBEDTLS_LIBS) &:
 	bash tools/fetch-mbedtls.sh $(MBEDTLS_DIR)
@@ -53,6 +59,11 @@ $(BUILD)/test_memory: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) test/host/test_memory.cp
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) \
 	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) test/host/test_memory.cpp -o $@
 
+$(BUILD)/test_ui: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(UI_SRC) test/host/test_ui.cpp $(HEADERS)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) \
+	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(UI_SRC) test/host/test_ui.cpp -o $@
+
 $(BUILD)/test_tls: $(CORE_SRC) $(MCP_SRC) $(TLS_SRC) test/host/test_tls.cpp $(HEADERS) $(MBEDTLS_LIBS)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) $(TLS_INC) \
@@ -69,6 +80,19 @@ $(BUILD)/pbbench: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) tools/pbbench/pbbench.cpp $(
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXSTD) $(WARN) -O2 $(INCLUDES) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) tools/pbbench/pbbench.cpp -o $@
 
+# Every Pocket Habit screen as a PNG, drawn with the reader's own fonts (GPLv3 tool:
+# it compiles CrossPoint's font tables, so it needs the reader's source tree and zlib).
+$(BUILD)/pbshots: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(UI_SRC) $(SHOTS_SRC) $(HEADERS) \
+                  $(wildcard tools/pbshots/*.hpp)
+	@test -d $(CROSSPOINT_DIR)/lib/EpdFont/builtinFonts || \
+	  { echo "pbshots: no reader source in $(CROSSPOINT_DIR) (run firmware/build.sh, or set CROSSPOINT_DIR)"; exit 1; }
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) -isystem $(CROSSPOINT_DIR)/lib/EpdFont \
+	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(UI_SRC) $(SHOTS_SRC) -lz -o $@
+
+shots: $(BUILD)/pbshots
+	./$(BUILD)/pbshots build/pbshots
+
 bench: $(BUILD)/pbbench
 	./$(BUILD)/pbbench 1000 150
 	./$(BUILD)/pbbench 1000 300
@@ -77,11 +101,13 @@ $(BUILD)/pbcard: $(CORE_SRC) tools/pbcard/pbcard.cpp $(HEADERS)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(CORE_SRC) tools/pbcard/pbcard.cpp -o $@
 
-test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/pbcard
+test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/test_ui \
+      $(BUILD)/pbcard
 	./$(BUILD)/test_core
 	./$(BUILD)/test_mcp
 	./$(BUILD)/test_memory
 	./$(BUILD)/test_tls
+	./$(BUILD)/test_ui
 	bash tools/check-log-secrets.sh
 	python3 -I test/tools/test_flashimg.py
 	./$(BUILD)/pbcard check test/fixtures/card-good
@@ -90,12 +116,13 @@ test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tl
 # Lint = strict compile of every translation unit with all warnings as errors.
 lint: $(MBEDTLS_LIBS)
 	$(CXX) $(CXXSTD) $(WARN) -fsyntax-only $(INCLUDES) $(TLS_INC) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) \
-	  test/host/test_main.cpp test/host/test_mcp.cpp test/host/test_memory.cpp test/host/test_tls.cpp \
-	  tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp tools/pbbench/pbbench.cpp
+	  $(UI_SRC) test/host/test_main.cpp test/host/test_mcp.cpp test/host/test_memory.cpp test/host/test_tls.cpp \
+	  test/host/test_ui.cpp tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
+	  tools/pbbench/pbbench.cpp
 
 # Static analysis (clang-tidy 19, config in .clang-tidy) of Pocket Brain's own code.
 CLANG_TIDY ?= clang-tidy
-TIDY_SRC := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
+TIDY_SRC := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(UI_SRC) tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
             tools/pbcard/pbcard.cpp tools/pbbench/pbbench.cpp
 tidy: $(MBEDTLS_LIBS)
 	$(CLANG_TIDY) --quiet $(TIDY_SRC) -- $(CXXSTD) $(INCLUDES) $(TLS_INC)

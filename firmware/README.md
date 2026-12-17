@@ -13,7 +13,7 @@ This folder turns a pinned [CrossPoint Reader](https://github.com/crosspoint-rea
 | `patches/` | The only changes to CrossPoint files: the menu row, its dispatch, English and French strings |
 | `scripts/check-patches.sh` | Fails if a patch touches any other CrossPoint file |
 | `overlay/` | New files added to the CrossPoint tree: `PocketBrainActivity` (the screen) and `HalNoteStore` (notes on the microSD card) |
-| `build.sh` | Fetch → check → patch → overlay → copy `lib/pb_core`, `lib/pb_mcp`, `lib/pb_memory`, `lib/pb_tls` → `pio run -e x4pro` → size gate → SHA-256 |
+| `build.sh` | Fetch → check → patch → overlay → copy `lib/pb_core`, `lib/pb_mcp`, `lib/pb_memory`, `lib/pb_tls`, `lib/pb_ui` → `pio run -e x4pro` → size gate → SHA-256 |
 
 ## Build
 

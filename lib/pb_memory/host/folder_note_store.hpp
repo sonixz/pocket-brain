@@ -10,7 +10,7 @@
 
 namespace pb::memory {
 
-class FolderNoteStore : public NoteStore {
+class FolderNoteStore : public NoteStore, public NoteReplacer {
  public:
   explicit FolderNoteStore(std::filesystem::path root) : root_(std::move(root)) {}
 
@@ -18,6 +18,7 @@ class FolderNoteStore : public NoteStore {
                    std::vector<NoteInfo>& out) override;
   StoreStatus read(std::string_view path, std::size_t max_bytes, std::string& out) override;
   StoreStatus create(std::string_view path, std::string_view content) override;
+  StoreStatus replace(std::string_view path, std::string_view content) override;
 
  private:
   std::filesystem::path root_;

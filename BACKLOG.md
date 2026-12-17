@@ -12,9 +12,16 @@ In order. Items need the owner's go before they start. Device writes need a new 
 8. `C:\Backup` closed to other local accounts (recommended, owner).
 9. V2: compact semantic index on microSD; embeddings and PARA classification by a remote API or the Second Brain archivist.
 10. EPUB and Calibre (CrossPoint already reads EPUB); BLE keyboard.
-11. **Pocket Habit on the device (RC5, then RC6):** port the Loop 010 design ([docs/pocket-habit-ui.md](docs/pocket-habit-ui.md)). RC5 is what logs: the Today page, tap to log with undo, both routines with pain, timed sessions and the storage format. RC6 is what reads: Trends (bars and dots), the detail page and the Guide. The install needs its own authorisation.
+11. **Pocket Habit on the device (RC5, then RC6):** the Loop 010 design ([docs/pocket-habit-ui.md](docs/pocket-habit-ui.md)) on the reader.
+    - **RC5 is built (Loop 011), not installed.** It is what logs: the Today page, tap to log with Undo, both routines with pain, timed sessions, a plain Trends page and the storage format (D-032). The install needs the owner's go for that exact step; the steps are in [docs/pre-flash-readiness.md](docs/pre-flash-readiness.md) §15.
+    - **After the install:** the device checks listed there, then fixes.
+    - **RC6 is what reads:** the dots view and the other Trends pages, the detail page, the Guide, the journal tab and the final companion drawing.
 12. **Context for an unusual period** (the owner agreed to plan it on 2026-12-16): an agent records, after the fact and through MCP, why a period was unusual: a start, an end and a reason, such as an illness or a trip. The device shows it as a mark on the trends.
     - No pause button and no recurring question: the owner refused both.
     - Today `pb_habit_log` can already save a journal text on a past date; it covers one day and the device does not show it on the trends.
     - Open: whether the marked days leave the 30-day average.
 13. **The device works on its own** (the owner's rule, 2026-12-16): daily logging and reading never wait for an agent. An agent adds text, settings and context, and can do it later with a past date. Check each new feature against it. A list of work fronts set through an agent was proposed and refused for this reason; the priority of the day stays one of the good habits.
+14. **Documentation and site pass** (asked by the owner on 2026-12-16, after RC5): the README, the website, screenshots, and perhaps the simulator page itself on the site.
+    - Turning on GitHub Pages is a repository setting: it needs the owner.
+    - Loops 008 to 010 have a mission but no report file and no devlog page.
+    - [STATUS.md](STATUS.md) carries rows from the first loops that later rows correct; it needs a rewrite, not more rows.

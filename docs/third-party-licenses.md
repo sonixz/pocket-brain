@@ -9,7 +9,9 @@
 
 | Component | License | Status |
 |---|---|---|
-| Pocket Brain original code (`lib/pb_core`, `lib/pb_mcp`, `lib/pb_memory`, `lib/pb_tls`, `tools/`, `src/`, `test/`) | MIT | In repository |
+| Pocket Brain original code (`lib/pb_core`, `lib/pb_mcp`, `lib/pb_memory`, `lib/pb_tls`, `lib/pb_ui`, `tools/` except `tools/pbshots`, `src/`, `test/`) | MIT | In repository |
+| `tools/pbshots` (Loop 011): draws the Pocket Habit screens to images on a computer. It is built against CrossPoint's font layout header (LGPLv3, from EPDiy) and its font tables (Ubuntu Sans and Noto Sans, under the fonts' own licences) | GPL-3.0-or-later, the cautious label; the program is not published | Source in repository; CrossPoint's files are not |
+| Images in `docs/img/pocket-habit-rc5/`: screens drawn by `tools/pbshots` with made-up data. They show text set in the reader's fonts; no font file is included | Same as the documentation | In repository |
 | mbedTLS 3.6.6 for host builds, fetched and checked by `tools/fetch-mbedtls.sh` (Loop 004); on the device, the copy inside ESP-IDF | Apache-2.0 OR GPL-2.0-or-later | Build-time only, not committed |
 | `firmware/patches/` and `firmware/overlay/` (Loop 003): changes and additions to CrossPoint, only used inside the combined firmware | GPL-3.0-or-later ([firmware/LICENSE](../firmware/LICENSE)) | In repository |
 | CrossPoint Reader and the FreeInk SDK, fetched at pinned commits by `firmware/build.sh` | MIT (both), plus their third-party parts (section 3) | Build-time only, not committed |

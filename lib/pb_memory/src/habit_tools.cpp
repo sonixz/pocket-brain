@@ -73,6 +73,10 @@ void habits_json(JsonArray out, const std::vector<HabitDef>& habits) {
     item["key"] = h.key;
     item["label"] = h.label;
     item["unit"] = unit_name(h.unit);
+    item["kind"] = h.bad ? "bad" : "good";
+    if (h.step > 0) {
+      item["step"] = h.step;
+    }
   }
 }
 
@@ -109,7 +113,7 @@ ToolOutput summary_tool(MemoryEngine& engine, const LocalClock& clock, std::stri
   int checkin_days = 0;
   std::string text;
   for (const DaySummary& day : history.days) {
-    bool any = day.checkins > 0 || !day.journals.empty();
+    bool any = day.checkins > 0 || !day.journals.empty() || !day.priority.empty();
     std::string line = date_text(day.date) + ":";
     JsonObject row = rows.add<JsonObject>();
     row["date"] = date_text(day.date);
@@ -129,6 +133,35 @@ ToolOutput summary_tool(MemoryEngine& engine, const LocalClock& clock, std::stri
     if (day.readiness) {
       row["readiness"] = *day.readiness;
       line += " readiness " + std::to_string(*day.readiness);
+    }
+    // What the owner answered on the device that day (the day note).
+    const auto answer = [&](const char* key, const std::optional<int>& value) {
+      if (value) {
+        row[key] = *value;
+        line += std::string(" ") + key + " " + std::to_string(*value);
+        any = true;
+      }
+    };
+    answer("sleep_hours", day.sleep_hours);
+    if (day.pain_place) {
+      row["pain_place"] = kPainPlaces[static_cast<std::size_t>(*day.pain_place)];
+      line += " pain_place " + std::string(kPainPlaces[static_cast<std::size_t>(*day.pain_place)]);
+      any = true;
+    }
+    answer("pain", day.pain);
+    if (!day.priority.empty()) {
+      row["priority"] = day.priority;
+      line += " priority " + day.priority;
+    }
+    answer("priority_kept", day.kept);
+    answer("day_rating", day.day_rating);
+    JsonObject session_counts = row["sessions"].to<JsonObject>();
+    for (std::size_t h = 0; h < history.habits.size(); ++h) {
+      if (day.sessions[h] > 0) {
+        JsonObject item = session_counts[history.habits[h].key].to<JsonObject>();
+        item["count"] = day.sessions[h];
+        item["satisfying"] = day.satisfying[h];
+      }
     }
     JsonObject habit_values = row["habits"].to<JsonObject>();
     for (std::size_t h = 0; h < history.habits.size(); ++h) {
@@ -238,7 +271,14 @@ ToolOutput setup_tool(MemoryEngine& engine, const LocalClock& clock, std::string
     if (!unit) {
       return error("unit must be minutes, count or yes/no");
     }
-    habits.push_back(HabitDef{item["key"] | "", item["label"] | "", *unit});
+    HabitDef habit{item["key"] | "", item["label"] | "", *unit, false, 0};
+    const char* kind = item["kind"] | static_cast<const char*>(nullptr);
+    if (kind != nullptr && std::string_view(kind) != "good" && std::string_view(kind) != "bad") {
+      return error("kind must be good or bad");
+    }
+    habit.bad = kind != nullptr ? std::string_view(kind) == "bad" : default_bad(habit.key);
+    habit.step = item["step"] | default_step(habit.key, *unit);
+    habits.push_back(std::move(habit));
   }
   std::string problem;
   JsonDocument none;
@@ -272,10 +312,14 @@ void register_habit_tools(pb::mcp::McpServer& server, MemoryEngine& engine,
   summary.title = "Habit and well-being summary";
   summary.description =
       "Day by day for the last N days (default 7, at most 90): the mean of the day's check-in "
-      "gauges (energy, recovery, mood, comfort, motivation, 1-10, 10 favourable), readiness 0-100, "
-      "the habits tracked (with units) and journal entries; plus averages and totals. Days with no "
-      "data are left out of the averages, never counted as zero. Subjective self-reports: describe "
-      "trends and associations, never causes or diagnoses.";
+      "gauges (energy, recovery = sleep quality, mood, comfort = body, calm, motivation, 1-10, 10 "
+      "favourable), readiness 0-100, the habits tracked (good ones and bad ones to watch, with "
+      "units), timed sessions, journal entries, and what the owner answered on the device: "
+      "sleep_hours (5 = under 6, 9 = 9 or more), pain_place and pain (0-10), the priority of the "
+      "day and priority_kept (0 no, 1 partly, 2 yes), day_rating (1-10); plus averages and totals. "
+      "A habit at 0 is a logged zero; a habit left out was not logged. Days with no data are left "
+      "out of the averages, never counted as zero. Subjective self-reports: describe trends and "
+      "associations, never causes or diagnoses.";
   summary.input_schema_json =
       R"json({"type":"object","properties":{"days":{"type":"integer","minimum":1,"maximum":90},"until":{"type":"string","description":"Last day, YYYY-MM-DD; default today on the device"},"journal":{"type":"boolean","description":"Include journal texts (default true)"}},"additionalProperties":false})json";
   summary.required_scope = pb::mcp::kScopeHabits;
@@ -307,11 +351,14 @@ void register_habit_tools(pb::mcp::McpServer& server, MemoryEngine& engine,
   setup.name = "pb_habit_setup";
   setup.title = "Choose the habits to track";
   setup.description =
-      "Replace the list of habits the device tracks (1 to 8). Each has a key (a-z, 0-9, _), a "
+      "Replace the list of habits the device tracks (1 to 12). Each has a key (a-z, 0-9, _), a "
       "label shown on the device (up to 32 bytes, no commas) and a unit: minutes, count or "
-      "yes/no. Earlier entries are kept. Only change it when the owner asks.";
+      "yes/no. Optional: kind (good, or bad for a habit to watch) and step (minutes one tap "
+      "adds, 0 to 120). Read the current list first with pb_habit_summary and send it back "
+      "whole: the list replaces the earlier one. Earlier entries are kept. Only change it when "
+      "the owner asks.";
   setup.input_schema_json =
-      R"json({"type":"object","properties":{"habits":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"object","properties":{"key":{"type":"string"},"label":{"type":"string"},"unit":{"type":"string","enum":["minutes","count","yes/no"]}},"required":["key","label","unit"],"additionalProperties":false}}},"required":["habits"],"additionalProperties":false})json";
+      R"json({"type":"object","properties":{"habits":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"object","properties":{"key":{"type":"string"},"label":{"type":"string"},"unit":{"type":"string","enum":["minutes","count","yes/no"]},"kind":{"type":"string","enum":["good","bad"]},"step":{"type":"integer","minimum":0,"maximum":120}},"required":["key","label","unit"],"additionalProperties":false}}},"required":["habits"],"additionalProperties":false})json";
   setup.required_scope = pb::mcp::kScopeHabits;
   setup.read_only_hint = false;
   setup.run = [&engine, clock](std::string_view args, const Principal& caller) {

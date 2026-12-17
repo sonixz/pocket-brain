@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 011 — The life dashboard on the device (RC5) · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.nav{font-size:14px;color:var(--muted)}
+.shots{display:flex;flex-wrap:wrap;gap:12px}.shots figure{margin:0;width:200px}.shots img{width:200px;border:1px solid var(--line);border-radius:6px;display:block}.shots figcaption{font-size:13px;color:var(--muted);margin-top:4px}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 011 — The life dashboard on the device (RC5)</h1>
+<p class="lead">2026-12-17 · The Pocket Habit screens designed in the browser in Loop 010 are now firmware. RC5 is built and checked on a computer. <strong>It is not installed and has never run on the reader</strong>: the install is a write to the device and waits for the owner's go.</p>
+
+<h2>Why</h2>
+<blockquote>« Si on est rendu au RC5, let's go. Lance le RC5. Dis-moi quand il faut que je branche mon device. »</blockquote>
+<p>RC4, on the device, logs a habit through two lists and shows bars. The owner asked for a life dashboard: one tap to log, routines that ask the questions, sessions, and a page for the day.</p>
+
+<h2>What was built</h2>
+<ul>
+  <li><strong>A page for the day on the card.</strong> One note per day holds the habits, the sessions and the routine answers. It is the only note the device rewrites, and only the Pocket Habit screen can do it: agents still only add notes (D-032).</li>
+  <li><strong>The screens as a library, <code>lib/pb_ui</code>.</strong> It knows nothing about the reader: it draws through a small interface and receives taps as coordinates. The reader's activity is a thin host.</li>
+  <li><strong>The same screens run on a computer.</strong>
+    <ul>
+      <li><code>test_ui</code> taps through both routines, one-tap logs and Undo, sessions, midnight and a card that refuses writes: 178 checks.</li>
+      <li><code>tools/pbshots</code> draws every screen to an image with the reader's own fonts, in English and French.</li>
+    </ul>
+  </li>
+  <li><strong>RC4 notes are still read.</strong> The check-in keys are kept; calm is added as a sixth gauge.</li>
+  <li><strong>Firmware 0.6.0</strong> compiles and fits the application slot.</li>
+</ul>
+
+<h2>The screens, drawn on a computer</h2>
+<p>These images come from <code>tools/pbshots</code>: the code the firmware runs, the reader's fonts, made-up data. They are not photos of the device.</p>
+<div class="shots">
+  <figure><img src="../docs/img/pocket-habit-rc5/today.png" alt="Today page with readiness, six gauges, good habit tiles and bad habit tiles"><figcaption>Today</figcaption></figure>
+  <figure><img src="../docs/img/pocket-habit-rc5/undo.png" alt="Today page after a tap, with the entry and an Undo button in the bottom bar"><figcaption>After one tap: Undo</figcaption></figure>
+  <figure><img src="../docs/img/pocket-habit-rc5/painq.png" alt="Morning routine question: does anything hurt, with six choices"><figcaption>Morning routine</figcaption></figure>
+  <figure><img src="../docs/img/pocket-habit-rc5/summary.png" alt="Summary of the morning routine with every answer and a Save button"><figcaption>Summary before Save</figcaption></figure>
+  <figure><img src="../docs/img/pocket-habit-rc5/minutes.png" alt="Minutes sheet for deep work: start a session or add time already done"><figcaption>Minutes sheet</figcaption></figure>
+  <figure><img src="../docs/img/pocket-habit-rc5/timer.png" alt="A running deep work session showing 47 minutes"><figcaption>Session</figcaption></figure>
+  <figure><img src="../docs/img/pocket-habit-rc5/checkin.png" alt="Quick check-in with six gauges from 1 to 10"><figcaption>Quick check-in</figcaption></figure>
+  <figure><img src="../docs/img/pocket-habit-rc5/trends-30.png" alt="Trends over 30 days: one bar per day for readiness, gauges and habits"><figcaption>Trends</figcaption></figure>
+  <figure><img src="../docs/img/pocket-habit-rc5/today-fr.png" alt="The Today page in French"><figcaption>French</figcaption></figure>
+</div>
+
+<h2>What the work found</h2>
+<ul>
+  <li><strong>The reader's big font is taller than the design assumed</strong> (ascent 41, not 36), and it is stored compressed, two bits per pixel. The host tool reads it as the reader does; the firmware places text by its baseline so the design holds.</li>
+  <li><strong>The reader draws on a second task with a small stack.</strong> So drawing never reads the card: the 90-day history is read when its button is tapped.</li>
+  <li><strong>Two quick taps could hit buttons of a page that was gone.</strong> After a tap, the old buttons are dropped until the page is drawn again. Static analysis found 16 places that trusted a state to exist; each now checks.</li>
+  <li><strong>Three gaps in the simulator's logic, fixed in the library:</strong>
+    <ul>
+      <li>after an Undo, the entry before it could not be undone without logging something else;</li>
+      <li>on a day without a check-in, the evening routine could not be started;</li>
+      <li>a session was only saved after the satisfaction question. It is now saved when it ends; the answer is added afterwards.</li>
+    </ul>
+  </li>
+  <li><strong>A refused write never shows a value the card does not hold.</strong> Every change to the day note goes through one function that puts the old state back if the card says no.</li>
+</ul>
+
+<h2>Differences from the simulator</h2>
+<ul>
+  <li>An arrow at the top left leaves Pocket Habit, where the simulator had the Guide button.</li>
+  <li>Two tabs, Today and Trends. The journal tab waits for RC6.</li>
+  <li>Trends is one page of bars. The dots view, the detail page and the Guide wait for RC6.</li>
+  <li>The page behind the minutes sheet is not dimmed.</li>
+  <li>The drink-size line is not shown: alcohol is a plain count.</li>
+</ul>
+
+<h2>Real use</h2>
+<p><strong>Not run.</strong> Using RC5 the way its user will means tapping the reader, and that needs the install. What stands in for it here: the screens driven by taps in the host tests, and every screen looked at as an image next to the simulator's. What only the device can show:</p>
+<ul>
+  <li>the two greys, thin frames and ghosting on the panel;</li>
+  <li>whether each button is easy to hit;</li>
+  <li>the time to open, to log one tap and to save a check-in;</li>
+  <li>that the notes land on the card as the tests expect.</li>
+</ul>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
+  <tr><td><code>make test</code> (ASan and UBSan)</td><td>passed</td><td>698 checks in five programs, 0 failures: 55 core, 209 MCP, 229 memory and habits, 27 TLS, 178 screens; 8 tool tests</td></tr>
+  <tr><td>RC4 notes still read</td><td>passed</td><td>an RC4 check-in, log and config fixture in <code>test_memory</code></td></tr>
+  <tr><td>Both routines by taps, values found in the notes</td><td>passed</td><td><code>test_ui</code></td></tr>
+  <tr><td>One tap, Undo, day note back to its earlier state</td><td>passed</td><td><code>test_ui</code></td></tr>
+  <tr><td>A logged zero differs from nothing logged</td><td>passed</td><td><code>test_memory</code></td></tr>
+  <tr><td>A card that refuses writes</td><td>passed</td><td>the screen keeps the old values and says so</td></tr>
+  <tr><td><code>make lint</code>, <code>make tidy</code>, <code>make format-check</code>, <code>make scan</code></td><td>passed</td><td>strict warnings as errors; clang-tidy clean after 16 findings were fixed; 230 files scanned</td></tr>
+  <tr><td><code>make e2e</code></td><td>passed</td><td>pairing and MCP calls over pinned HTTPS against the simulated device</td></tr>
+  <tr><td>Every screen as an image, English and French</td><td>passed</td><td>30 screens per language with the reader's fonts, no missing character; looked at next to the simulator</td></tr>
+  <tr><td><code>firmware/build.sh</code></td><td>passed</td><td><code>firmware.bin</code> 5 738 624 bytes, limit 6 553 600; no compiler warning</td></tr>
+  <tr><td><code>firmware/release.sh rc5</code> on the clean commit</td><td>passed</td><td>image, ELF, <code>build-info.json</code>, source bundle; <code>SHA256SUMS</code> 4 of 4 OK; same bytes as the working-tree build</td></tr>
+  <tr><td>Offline <code>check-app</code> against the restore image</td><td>passed</td><td>0 fail, 1 known warning, as for RC1 to RC4</td></tr>
+  <tr><td>CI run on the pull request</td><td>passed</td><td>4 of 4 jobs; both CI builds give the same <code>firmware.bin</code> bytes as the local build</td></tr>
+  <tr><td>Real use on the reader</td><td>not_run</td><td>needs the install, which needs the owner's go</td></tr>
+</table>
+
+<h2>What is left</h2>
+<ul>
+  <li><strong>Owner:</strong> plug the reader in and say go for the RC5 install. The steps and the device checks are in <a href="../docs/pre-flash-readiness.md">pre-flash-readiness.md §15</a>.</li>
+  <li><strong>Owner's choices still open</strong> (D-031, D-032): calm as a sixth gauge, +30 on deep work, Family as yes or no, « yes, partly, no » for the priority, the label of the fourth bad habit.</li>
+  <li><strong>RC6:</strong> the dots view, the detail page, the Guide, the journal tab.</li>
+  <li><strong>Documentation and site pass</strong>, asked by the owner (backlog 14).</li>
+</ul>
+<p>Documents: <a href="../docs/pocket-habit.md">pocket-habit.md</a> · decision D-032 in <a href="../DECISIONS.md">DECISIONS.md</a> · <a href="../loops/011-mission.md">mission</a> · <a href="../loops/011-report.json">report</a>.</p>
+</main>
+</body>
+</html>

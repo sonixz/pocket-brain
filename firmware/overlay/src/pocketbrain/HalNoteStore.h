@@ -17,4 +17,14 @@ class HalNoteStore final : public pb::memory::NoteStore {
   pb::memory::StoreStatus create(std::string_view path, std::string_view content) override;
 };
 
+// The one way to rewrite a note: Pocket Habit's own page for the day (D-032). The MCP
+// server is never given one, so an agent can still only add notes.
+class HalNoteReplacer final : public pb::memory::NoteReplacer {
+ public:
+  pb::memory::StoreStatus replace(std::string_view path, std::string_view content) override;
+  // After a power cut in the middle of replace(): puts the new note in place if only its
+  // temporary copy is left.
+  void recover(std::string_view path);
+};
+
 }  // namespace pocketbrain

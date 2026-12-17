@@ -30,8 +30,8 @@ done
 cp -R "$HERE/overlay/." "$WORK/"
 
 # Pocket Brain libraries (MIT), without host-only code. pb_tls uses the
-# mbedTLS that ESP-IDF ships.
-for lib in pb_core pb_mcp pb_memory pb_tls; do
+# mbedTLS that ESP-IDF ships. pb_ui holds the Pocket Habit screens.
+for lib in pb_core pb_mcp pb_memory pb_tls pb_ui; do
   rm -rf "${WORK:?}/lib/$lib"
   mkdir -p "$WORK/lib/$lib"
   cp -R "$ROOT/lib/$lib/include" "$ROOT/lib/$lib/src" "$WORK/lib/$lib/"

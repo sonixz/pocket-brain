@@ -24,24 +24,26 @@
 
 ```mermaid
 ---
-title: Pocket Brain inside CrossPoint (scope: Loop 003 firmware build) · Last reviewed: 2026-12-15
+title: Pocket Brain inside CrossPoint (scope: firmware build, RC5) · Last reviewed: 2026-12-17
 ---
 flowchart LR
   subgraph repo[This repository]
     lock[firmware/crosspoint.lock]
     patches[firmware/patches: 3 small patches]
-    overlay[firmware/overlay: PocketBrainActivity, HalNoteStore]
+    overlay[firmware/overlay: Pocket Brain and Pocket Habit screens, HalNoteStore]
     subgraph pblibs[lib/: MIT source]
       core[pb_core]
       mcp[pb_mcp]
       mem[pb_memory]
+      tls[pb_tls]
+      ui[pb_ui]
     end
   end
   upstream[(CrossPoint at the pinned commit)]
   subgraph tree[Build tree, GPLv3 binary]
     cp[CrossPoint UI, reader, Wi-Fi, OTA]
-    act[Pocket Brain screen]
-    libs[pb_core, pb_mcp, pb_memory]
+    act[Pocket Brain and Pocket Habit screens]
+    libs[pb_core, pb_mcp, pb_memory, pb_tls, pb_ui]
   end
   sd[(microSD: PARA notes)]
   lock --> upstream
