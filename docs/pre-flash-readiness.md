@@ -402,3 +402,52 @@ The owner accepted D-016, woke and attached the device, and said « Go étape 2 
 
 **Minor defect:** the capture file name drops accented letters instead of folding them: « Décisions » becomes `d-cisions-…`. Fix in RC2 (fold é to e).
 
+
+## 12. RC2 installed: touch pairing on the X4 Pro (2026-12-16, afternoon, authorisation « go RC2 »)
+
+RC2 (PR #3) fixes the X4 Pro defect found on the first run. The CI built it: 4 of 4 jobs green. The owner attached the device and answered « Oui, go RC2 ». The commands were those of gate 2 ([flash-procedure.md](flash-procedure.md) §5).
+
+| Command | Result |
+|---|---|
+| Hashes of the RC2 folder (`sha256sum -c SHA256SUMS`) and offline `check-app` against `x4-fourth.bin` | 4 of 4 OK; PASS, 1 known warning (ESP-IDF 6.1 bootloader, 5.5 app) |
+| `flash-id` (`--after no-reset-stub`) | Passed: ESP32-S3 v0.2, 16 MB flash, 8 MB PSRAM |
+| `write-flash` of `firmware.bin` (5 624 992 B, SHA-256 `a74b96ea…`) at 0x10000 | Written in 40.0 s; `Hash of data verified.` |
+| `verify-flash` of the bootloader, partition table, otadata and `firmware.bin`, then hard reset | 4 of 4 `digest matched` |
+
+**Established (owner's report):**
+- CrossPoint boots on RC2, and the Pocket Brain screen shows the touch hint at the bottom.
+- A tap opens a menu with « Pair an agent » and « Agents ».
+- **Both agents paired under RC1 are still listed**, with their scopes (read, and read and write). So the NVS tokens survived the app update, as D-016 expected.
+- From the agent list, a tap gives Cancel or Revoke.
+- No power double-click is needed any more.
+
+**Defect found after the RC2 install (established):** every TLS handshake was reset.
+- The device accepted the TCP connection, read the client hello, then closed it: 0 bytes back, no certificate. This happened on 7 tries over several minutes, and again after the owner re-entered the screen.
+- The screen showed 42 KB of free internal RAM and over 7 MB of PSRAM.
+- The x4pro profile builds on the prebuilt Arduino core. Its sdkconfig sets `CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC` and `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096`. So mbedTLS may use internal RAM only, about 45 KB per handshake, and every block under 4 KB also stays internal.
+- Hypothesis for why RC1 worked: the card was empty when its server started. RC2 loads the 6 notes at boot, and the small blocks of the index stay internal.
+
+## 13. RC2.1 installed: TLS works again (2026-12-16, evening, authorisation « Oui, go RC2.1 »)
+
+Fix (commit `f807959`, PR #3):
+- While the service rebuilds the index and handles a request, `malloc()` prefers PSRAM for every size. The default threshold comes back afterwards.
+- One TLS session at a time.
+- The screen also shows the largest free internal block.
+- MCP server 0.3.1.
+
+| Command | Result |
+|---|---|
+| CI run 49912016300 | 4 of 4 jobs green |
+| Hashes of the RC2.1 folder and offline `check-app` against `x4-fourth.bin` | 4 of 4 OK; PASS, 1 known warning |
+| `flash-id` | Passed |
+| `write-flash` of `firmware.bin` (5 625 040 B, SHA-256 `42ff2577…`) at 0x10000 | Written in 40.2 s; `Hash of data verified.` |
+| `verify-flash` of the bootloader, partition table, otadata and `firmware.bin`, then hard reset | 4 of 4 `digest matched` |
+
+**Established:**
+- **Memory.** The Ready screen showed « 88 KB (max 47) + PSRAM 7339 KB ». Free internal RAM went from 42 KB to 88 KB with the same 6 notes.
+- **MCP.** `initialize` answers as `pocket-brain` 0.3.1, in 0.45 s, on the first try.
+- **Search.** Three searches each answered in 0.41–0.49 s. `pb_list_notes` lists the 6 notes.
+
+**Open:**
+- **The margin is thin.** The largest internal block is 47 KB for a need of about 45 KB. The internal RAM is fragmented, so any new feature that uses TLS needs to measure this first. That includes the AI archivist (D-028), which needs an outgoing HTTPS client.
+- **Layout.** The owner finds the layout « pas parfaite »; details still to collect.

@@ -48,7 +48,7 @@ struct ToolDefinition {
 struct ServerInfo {
   std::string name = "pocket-brain";
   std::string title = "Pocket Brain";
-  std::string version = "0.2.0";
+  std::string version = "0.3.1";
   std::string instructions =
       "Pocket Brain is a local-first notebook on an e-ink reader. Notes are Markdown files in "
       "PARA folders (Inbox, Projects, Areas, Resources, Archives). Tools that change notes need "

@@ -8,6 +8,8 @@
 #include <esp_heap_caps.h>
 
 #include <cstdio>
+#include <string>
+#include <vector>
 
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
@@ -42,6 +44,7 @@ void PocketBrainActivity::onEnter() {
 
 void PocketBrainActivity::onExit() {
   Activity::onExit();
+  popup.dismiss();  // its callbacks point at this screen
   if (service) {
     service->stopServer();  // also saves the token list
   }
@@ -102,6 +105,14 @@ void PocketBrainActivity::loop() {
     lastPersist = millis();
     service->persistIfChanged();
   }
+  if (popup.isActive()) {
+    popup.handleInput(mappedInput, [this] { requestUpdate(); });
+    return;
+  }
+  const bool touch = mappedInput.hasTouch();
+  int tapX = 0;
+  int tapY = 0;
+  const bool tapped = touch && mappedInput.wasScreenTapped(tapX, tapY);
   const bool back = mappedInput.wasPressed(MappedInputManager::Button::Back);
   const bool confirm = mappedInput.wasPressed(MappedInputManager::Button::Confirm);
   const bool left = mappedInput.wasPressed(MappedInputManager::Button::Left) ||
@@ -113,13 +124,10 @@ void PocketBrainActivity::loop() {
     case PocketBrainState::READY:
       if (back) {
         finish();
+      } else if (tapped) {
+        showMenuPopup();
       } else if (confirm) {
-        const pb::mcp::PairingStart start = service->startPairing();
-        pairingCode = start.code;
-        pairingUntil = millis() + pb::mcp::kPairingWindowMs;
-        pendingShown = false;
-        state = PocketBrainState::PAIRING;
-        requestUpdate();
+        startPairing();
       } else if (right) {
         agentIndex = 0;
         revokeArmed = false;
@@ -129,7 +137,14 @@ void PocketBrainActivity::loop() {
       break;
     case PocketBrainState::PAIRING: {
       const bool pending = service->pendingApproval().has_value();
-      if (pending && confirm) {
+      if (!pending) {
+        approvalPopupShown = false;
+      }
+      if (touch && pending && (!approvalPopupShown || tapped)) {
+        approvalPopupShown = true;
+        pendingShown = true;
+        showApprovalPopup();
+      } else if (pending && confirm) {
         service->approve();
         service->persistIfChanged();
         state = PocketBrainState::READY;
@@ -156,6 +171,8 @@ void PocketBrainActivity::loop() {
       if (back) {
         state = PocketBrainState::READY;
         requestUpdate();
+      } else if (tapped && !agents.empty()) {
+        showRevokePopup();
       } else if ((left || right) && !agents.empty()) {
         const int count = static_cast<int>(agents.size());
         agentIndex = (agentIndex + (right ? 1 : count - 1)) % count;
@@ -183,6 +200,94 @@ void PocketBrainActivity::loop() {
   }
 }
 
+void PocketBrainActivity::startPairing() {
+  const pb::mcp::PairingStart start = service->startPairing();
+  pairingCode = start.code;
+  pairingUntil = millis() + pb::mcp::kPairingWindowMs;
+  pendingShown = false;
+  approvalPopupShown = false;
+  state = PocketBrainState::PAIRING;
+  requestUpdate();
+}
+
+void PocketBrainActivity::showMenuPopup() {
+  const char* options[] = {tr(STR_PB_PAIR_AGENT), tr(STR_PB_AGENTS)};
+  popup.show(tr(STR_POCKET_BRAIN), options, 2, 0, [this](int index) {
+    if (index == 0) {
+      startPairing();
+    } else {
+      agentIndex = 0;
+      revokeArmed = false;
+      state = PocketBrainState::AGENTS;
+      requestUpdate();
+    }
+  });
+  requestUpdate();
+}
+
+void PocketBrainActivity::showApprovalPopup() {
+  const auto pending = service->pendingApproval();
+  if (!pending) {
+    return;
+  }
+  const std::string headline = "\"" + pending->client_name + "\"\n" + scopeText(pending->requested_scopes);
+  const char* options[] = {tr(STR_PB_DENY), tr(STR_PB_APPROVE)};
+  // Deny is highlighted: approving takes a deliberate tap on Approve.
+  popup.show(tr(STR_PB_AGENT_ASKS), headline.c_str(), options, 2, 0, [this](int index) {
+    if (!service->pendingApproval()) {
+      return;  // the request expired while the popup was open
+    }
+    if (index == 1) {
+      service->approve();
+      service->persistIfChanged();
+    } else {
+      service->deny();
+    }
+    state = PocketBrainState::READY;
+    requestUpdate();
+  });
+  requestUpdate();
+}
+
+void PocketBrainActivity::showRevokePopup() {
+  const auto agents = service->tokens();
+  std::vector<std::string> names;
+  names.reserve(agents.size());
+  for (const auto& agent : agents) {
+    names.push_back(agent.client_name + " (" + scopeText(agent.scopes) + ")");
+  }
+  popup.show(StrId::STR_PB_REVOKE, std::move(names), 0, [this](int index) { confirmRevoke(index); });
+  requestUpdate();
+}
+
+void PocketBrainActivity::confirmRevoke(int index) {
+  const auto agents = service->tokens();
+  if (index < 0 || static_cast<std::size_t>(index) >= agents.size()) {
+    return;
+  }
+  const std::string id = agents[static_cast<std::size_t>(index)].id;
+  const std::string headline = "\"" + agents[static_cast<std::size_t>(index)].client_name + "\"";
+  const char* options[] = {tr(STR_CANCEL), tr(STR_PB_REVOKE)};
+  popup.show(tr(STR_PB_CONFIRM_REVOKE_TITLE), headline.c_str(), options, 2, 0, [this, id](int choice) {
+    if (choice == 1) {
+      service->revoke(id);
+      agentIndex = 0;
+      revokeArmed = false;
+    }
+    requestUpdate();
+  });
+  requestUpdate();
+}
+
+void PocketBrainActivity::renderTouchHint(StrId hint) {
+  if (!mappedInput.hasTouch()) {
+    return;
+  }
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int y = renderer.getScreenHeight() - metrics.buttonHintsHeight - renderer.getLineHeight(UI_12_FONT_ID) * 2;
+  renderer.drawCenteredText(UI_12_FONT_ID, y, I18N.get(hint), true, EpdFontFamily::BOLD);
+}
+
 void PocketBrainActivity::renderReady(int top) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int x = metrics.contentSidePadding;
@@ -207,8 +312,10 @@ void PocketBrainActivity::renderReady(int top) {
   std::snprintf(text, sizeof text, "%s: %u", tr(STR_PB_AGENTS), static_cast<unsigned>(service->tokens().size()));
   renderer.drawText(UI_12_FONT_ID, x, y, text);
   y += line;
-  std::snprintf(text, sizeof text, "%s: %u KB + PSRAM %u KB", tr(STR_PB_MEMORY),
+  // The largest internal block matters most: a TLS handshake needs about 45 KB of it.
+  std::snprintf(text, sizeof text, "%s: %u KB (max %u) + PSRAM %u KB", tr(STR_PB_MEMORY),
                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024),
                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
   renderer.drawText(SMALL_FONT_ID, x, y, text);
 }
@@ -288,6 +395,7 @@ void PocketBrainActivity::render(RenderLock&&) {
       break;
     case PocketBrainState::READY:
       renderReady(top);
+      renderTouchHint(StrId::STR_PB_TAP_MENU);
       confirm = tr(STR_PB_PAIR);
       next = tr(STR_PB_AGENTS);
       break;
@@ -300,6 +408,9 @@ void PocketBrainActivity::render(RenderLock&&) {
       break;
     case PocketBrainState::AGENTS:
       renderAgents(top);
+      if (!service->tokens().empty()) {
+        renderTouchHint(StrId::STR_PB_TAP_REVOKE);
+      }
       confirm = tr(STR_PB_REVOKE);
       previous = "<";
       next = ">";
@@ -312,6 +423,9 @@ void PocketBrainActivity::render(RenderLock&&) {
       }
       break;
     }
+  }
+  if (popup.processRender(renderer, mappedInput)) {
+    return;  // the popup draws its own hints and refreshes the panel
   }
   const auto labels = mappedInput.mapLabels(back, confirm, previous, next);
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

@@ -4,6 +4,7 @@
 #include <ESPmDNS.h>
 #include <Logging.h>
 #include <Preferences.h>
+#include <esp_heap_caps.h>
 #include <esp_https_server.h>
 #include <esp_random.h>
 #include <lwip/sockets.h>
@@ -97,6 +98,30 @@ std::string peerAddress(httpd_req_t* req) {
   return text;
 }
 
+// mbedTLS here allocates only from internal RAM (CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC),
+// and one TLS session needs about 45 KB of it. By default malloc() keeps every
+// block under 4 KB internal, so the many small blocks of the note index and of
+// each MCP request ate the internal RAM the handshake needs (RC2 on the X4 Pro:
+// 42 KB free, every handshake reset). While this guard lives, malloc() prefers
+// PSRAM for every size. Explicit-caps allocations (DMA, Wi-Fi, mbedTLS) are not
+// affected. The threshold is global, so the guard is held only around our own
+// work, under the service mutex, and the default is restored afterwards.
+class PreferPsram {
+ public:
+  PreferPsram() {
+#if CONFIG_SPIRAM_USE_MALLOC
+    heap_caps_malloc_extmem_enable(0);
+#endif
+  }
+  ~PreferPsram() {
+#if CONFIG_SPIRAM_USE_MALLOC
+    heap_caps_malloc_extmem_enable(CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL);
+#endif
+  }
+  PreferPsram(const PreferPsram&) = delete;
+  PreferPsram& operator=(const PreferPsram&) = delete;
+};
+
 }  // namespace
 
 struct PocketBrainService::Impl {
@@ -155,6 +180,7 @@ esp_err_t PocketBrainService::Impl::handle(httpd_req_t* req) {
   pb::mcp::HttpResponse response;
   {
     std::lock_guard<std::mutex> guard(self->mutex);
+    const PreferPsram psram;
     response = self->http->handle(request);
   }
   // Request and response bodies can hold notes and tokens: never logged.
@@ -217,6 +243,7 @@ bool PocketBrainService::loadSecrets() {
 
 void PocketBrainService::rebuildIndex() {
   std::lock_guard<std::mutex> guard(impl_->mutex);
+  const PreferPsram psram;
   const unsigned long started = millis();
   const pb::memory::RebuildReport report = impl_->memory.rebuild();
   status_.indexMs = millis() - started;
@@ -244,7 +271,9 @@ bool PocketBrainService::startServer(const std::string& ip) {
   conf.prvtkey_pem = reinterpret_cast<const uint8_t*>(impl_->identity.key_pem.c_str());
   conf.prvtkey_len = impl_->identity.key_pem.size() + 1;
   conf.port_secure = kPort;
-  conf.httpd.max_open_sockets = 2;  // each TLS session costs internal RAM
+  // Each TLS session keeps about 32 KB of internal RAM while open, and a
+  // handshake needs about 45 KB: one session at a time, the oldest purged.
+  conf.httpd.max_open_sockets = 1;
   conf.httpd.uri_match_fn = httpd_uri_match_wildcard;
   conf.httpd.stack_size = 10 * 1024;
   conf.httpd.lru_purge_enable = true;

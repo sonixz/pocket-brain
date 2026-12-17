@@ -153,3 +153,20 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - Read a backup and verify it without the reader ever running (impractical).
   - Keep `x4-third.bin`: its system regions are the same, but its data is older.
 - **Who decided:** proposed by the agent in Loop 007a. Accepted by the owner in chat: « Oui, c'est bon. »
+
+## D-028 · An AI archivist on the device, through an API call — direction accepted (2026-12-16), design pending
+- **Context:** the owner wants the archivist inside Pocket Brain: « clairement go pour archivist ». The device cannot run a model, but it can call one over HTTPS.
+- **Decision (direction):**
+  - The device sends notes to a model API to classify them into PARA folders, tag them and compute vectors.
+  - It applies the answer: move, tag, index.
+  - Without a key or without internet, a rule-based archivist runs locally.
+- **Conditions, to be settled in the design loop:**
+  - A dedicated API key with a low spending limit. It is set over MCP by a write-scope agent, revocable, never in the repository, and only its last 4 characters are shown.
+  - The provider is chosen by the owner (OpenAI or Anthropic).
+  - The owner chooses which folders may leave the device.
+- **Why:** it makes Pocket Brain useful on its own, the way Second Brain GD's archivist is.
+- **Risk accepted with open eyes:** flash encryption is off (no eFuse, D-007), so anyone with USB access can read the key. That is why the key is dedicated, capped and revocable.
+- **Alternatives:**
+  - the AI outside the device, as a « brain » service over MCP: no key on the device, but it needs a computer;
+  - rules only.
+- **Who decided:** the owner, on the agent's options, 2026-12-16. The design comes before any code, after RC2.

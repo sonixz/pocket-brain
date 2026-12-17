@@ -78,16 +78,58 @@ std::string make_excerpt(std::string_view body, const std::vector<std::string>& 
 
 }  // namespace
 
-std::string slugify(std::string_view title) {
-  std::string slug;
-  for (char c : title) {
-    if (slug.size() >= 40) {
-      break;
+namespace {
+
+// ASCII letters for the Latin-1 letters of UTF-8 sequences 0xC3 0x80..0xBF
+// (À to ÿ), so « Décisions » gives "decisions". Empty = not a letter.
+constexpr const char* kLatin1Fold[64] = {
+    "a", "a", "a", "a", "a", "a", "ae", "c", "e", "e", "e", "e", "i", "i", "i",  "i",   // C3 80..8F
+    "d", "n", "o", "o", "o", "o", "o",  "",  "o", "u", "u", "u", "u", "y", "th", "ss",  // C3 90..9F
+    "a", "a", "a", "a", "a", "a", "ae", "c", "e", "e", "e", "e", "i", "i", "i",  "i",   // C3 A0..AF
+    "d", "n", "o", "o", "o", "o", "o",  "",  "o", "u", "u", "u", "u", "y", "th", "y",   // C3 B0..BF
+};
+
+// The ASCII spelling of the UTF-8 letter at title[i], and its byte length.
+// Returns an empty spelling for anything that is not a letter or a digit.
+std::string_view fold_letter(std::string_view title, std::size_t i, std::size_t& length) {
+  static constexpr std::string_view kLower = "abcdefghijklmnopqrstuvwxyz0123456789";
+  length = 1;
+  const auto c = static_cast<unsigned char>(title[i]);
+  if (c >= 'a' && c <= 'z') {
+    return kLower.substr(static_cast<std::size_t>(c - 'a'), 1);
+  }
+  if (c >= 'A' && c <= 'Z') {
+    return kLower.substr(static_cast<std::size_t>(c - 'A'), 1);
+  }
+  if (c >= '0' && c <= '9') {
+    return kLower.substr(26U + static_cast<std::size_t>(c - '0'), 1);
+  }
+  if (i + 1 < title.size()) {
+    const auto next = static_cast<unsigned char>(title[i + 1]);
+    if (c == 0xC3 && next >= 0x80 && next <= 0xBF) {
+      length = 2;
+      return kLatin1Fold[static_cast<std::size_t>(next - 0x80)];
     }
-    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
-      slug.push_back(c);
-    } else if (c >= 'A' && c <= 'Z') {
-      slug.push_back(static_cast<char>(c - 'A' + 'a'));
+    if (c == 0xC5 && (next == 0x92 || next == 0x93)) {  // Œ œ
+      length = 2;
+      return "oe";
+    }
+  }
+  return {};
+}
+
+}  // namespace
+
+std::string slugify(std::string_view title) {
+  constexpr std::size_t kMaxSlug = 40;
+  std::string slug;
+  std::size_t i = 0;
+  while (i < title.size() && slug.size() < kMaxSlug) {
+    std::size_t length = 1;
+    const std::string_view letters = fold_letter(title, i, length);
+    i += length;
+    if (!letters.empty()) {
+      slug.append(letters.substr(0, kMaxSlug - slug.size()));
     } else if (!slug.empty() && slug.back() != '-') {
       slug.push_back('-');
     }
