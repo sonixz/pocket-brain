@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pocket Brain · front image</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+  .hero { position: relative; width: 1760px; height: 1040px; background: var(--page); border-radius: 48px; overflow: hidden; }
+  /* Direction A: three screens side by side, the middle one a step higher. */
+  .a .stage { display: flex; justify-content: center; align-items: flex-start; gap: 44px; padding: 66px 20px 0 0; }
+  .a .side { margin-top: 72px; }
+  /* Direction B: one reader, and two pieces of its screen enlarged. */
+  .b .stage { display: flex; justify-content: center; align-items: center; gap: 96px; height: 100%; padding-right: 20px; }
+  .b .zooms { display: flex; flex-direction: column; gap: 44px; }
+  .b .z1 { width: 924px; height: 356px; background-image: url(../../docs/brand/screens/today.png); background-position: -24px -124px; }
+  .b .z2 { width: 924px; height: 336px; background-image: url(../../docs/brand/screens/today.png); background-position: -24px -516px; }
+  body:not(.a) .only-a, body:not(.b) .only-b { display: none; }
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="stage only-a">
+    <div class="unit side"><div class="shadow"></div><div class="keys"></div><div class="device"><img src="../../docs/brand/screens/question.png" alt=""></div></div>
+    <div class="unit"><div class="shadow"></div><div class="keys"></div><div class="device"><img src="../../docs/brand/screens/today.png" alt=""></div></div>
+    <div class="unit side"><div class="shadow"></div><div class="keys"></div><div class="device"><img src="../../docs/brand/screens/trends-30.png" alt=""></div></div>
+  </div>
+  <div class="stage only-b">
+    <div class="unit"><div class="shadow"></div><div class="keys"></div><div class="device"><img src="../../docs/brand/screens/today.png" alt=""></div></div>
+    <div class="zooms"><div class="zoom z1"></div><div class="zoom z2"></div></div>
+  </div>
+</div>
+<script>document.body.className = new URLSearchParams(location.search).get('v') === 'b' ? 'b' : 'a';</script>
+</body>
+</html>

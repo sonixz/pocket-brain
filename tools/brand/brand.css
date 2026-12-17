@@ -1,0 +1,22 @@
+/* Shared by the brand image templates. Colours are the panel's own: see docs/brand.md. */
+:root { --ink: #202020; --paper: #dedede; --page: #efeeea; --body: #f7f7f5; --shade: #bcbbb6; }
+/* The typeface of the simulator, from the repository, so the images do not depend on installed fonts. */
+@font-face { font-family: "PB UI"; font-weight: 300 800; src: url("../pbmock/fonts/Ubuntu%5Bwdth,wght%5D.ttf") format("truetype"); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { font-family: "PB UI", system-ui, sans-serif; color: var(--ink); }
+
+/* The reader, as a line drawing: a body, a screen and two side keys. Screens are 480 x 800. */
+.unit { position: relative; width: 528px; height: 848px; flex: none; isolation: isolate; }
+.unit .shadow { position: absolute; inset: 20px -20px -20px 20px; border-radius: 40px; background: var(--shade); z-index: -1; }
+.unit .keys { position: absolute; right: -11px; top: 190px; width: 12px; height: 150px; z-index: -1;
+  background: linear-gradient(var(--ink) 0 64px, transparent 64px 86px, var(--ink) 86px 150px); border-radius: 0 8px 8px 0; }
+.device { width: 528px; height: 848px; padding: 18px; background: var(--body); border: 6px solid var(--ink); border-radius: 40px; }
+.device img { display: block; width: 480px; height: 800px; border-radius: 6px; outline: 2px solid var(--ink); image-rendering: pixelated; }
+
+/* The panel's grey is a checkerboard of ink and paper. */
+.dither { background: repeating-conic-gradient(var(--ink) 0% 25%, transparent 0% 50%) 0 0 / 8px 8px; }
+
+/* A piece of a screen, enlarged twice with hard pixels. */
+.zoom { border: 6px solid var(--ink); border-radius: 24px; background-repeat: no-repeat; background-size: 960px 1600px;
+  image-rendering: pixelated; background-color: var(--paper); }

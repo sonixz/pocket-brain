@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pocket Brain · social preview</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+  .card { position: relative; width: 1280px; height: 640px; background: var(--page); overflow: hidden; }
+  .words { position: absolute; left: 76px; top: 0; bottom: 36px; width: 590px; display: flex; flex-direction: column; justify-content: center; }
+  .mark { width: 128px; height: auto; margin-bottom: 26px; }
+  h1 { margin: 0; font-size: 92px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; }
+  .sentence { margin: 26px 0 0; font-size: 39px; line-height: 1.22; font-weight: 500; }
+  .small { margin: 30px 0 0; font-size: 22px; line-height: 1.35; color: #4a4a48; }
+  .unit { position: absolute; left: 704px; top: 62px; }
+  .band { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; }
+  /* Direction B: no companion; the name in lower case next to a block of the panel's grey. */
+  .b h1 { font-size: 104px; text-transform: lowercase; letter-spacing: -0.035em; }
+  .b .block { width: 96px; height: 96px; margin-bottom: 34px; border: 6px solid var(--ink); border-radius: 18px; }
+  .b .sentence { font-size: 41px; }
+  body:not(.a) .only-a, body:not(.b) .only-b { display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="words">
+    <img class="mark only-a" src="../../docs/brand/mark-light.svg" alt="">
+    <div class="block dither only-b"></div>
+    <h1>Pocket Brain</h1>
+    <p class="sentence only-a">A second brain that fits in your pocket and never pings you.</p>
+    <p class="sentence only-b">Your day. Your notes.<br>Your AI, when you say so.</p>
+    <p class="small">Open-source firmware for a pocket e-ink reader.<br>Plain Markdown on a memory card. No cloud, no account.</p>
+  </div>
+  <div class="band dither"></div>
+  <div class="unit"><div class="shadow"></div><div class="keys"></div><div class="device"><img src="../../docs/brand/screens/today.png" alt=""></div></div>
+</div>
+<script>document.body.className = new URLSearchParams(location.search).get('v') === 'b' ? 'b' : 'a';</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 6 216 276" role="img" aria-label="Pocket Brain">
+  <title>Pocket Brain</title>
+  <line x1="120" y1="80.165" x2="120" y2="50" stroke="#202020" stroke-width="8.33" stroke-linecap="round"/>
+  <ellipse cx="144.76" cy="33.06" rx="30" ry="13" fill="#202020" transform="rotate(-34.38 144.76 33.06)"/>
+  <ellipse cx="95.24" cy="33.06" rx="30" ry="13" fill="#202020" transform="rotate(34.38 95.24 33.06)"/>
+  <circle cx="120" cy="176" r="95.835" fill="none" stroke="#202020" stroke-width="8.33"/>
+  <circle cx="156" cy="166" r="9" fill="#202020"/>
+  <circle cx="84" cy="166" r="9" fill="#202020"/>
+  <path d="M86 206 Q120 236 154 206" fill="none" stroke="#202020" stroke-width="8.33" stroke-linecap="round"/>
+</svg>

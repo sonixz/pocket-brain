@@ -1,0 +1,46 @@
+name: site
+
+# Publishes the project site (landing page, simulator, devlog) to GitHub Pages.
+#
+# It never runs by itself: someone has to start it by hand (Actions, "site", "Run workflow").
+# It works only after the owner has turned Pages on for this repository
+# (Settings, Pages, Source: GitHub Actions). See docs/site.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: assemble the site
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - id: pages
+        uses: actions/configure-pages@v6
+      - name: Assemble (fails if a page would load anything from another host)
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: bash tools/site/build.sh build/site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/site
+
+  deploy:
+    name: publish to GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

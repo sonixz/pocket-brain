@@ -36,7 +36,7 @@ SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(UI_SRC) $(HEADERS) te
 # The reader's source tree, for its fonts (tools/pbshots only). firmware/build.sh makes it.
 CROSSPOINT_DIR ?= build/crosspoint
 
-.PHONY: all test e2e sim bench shots tidy lint format format-check scan clean
+.PHONY: all test e2e sim bench shots brand site tidy lint format format-check scan clean
 
 all: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/test_ui \
      $(BUILD)/pbcard $(BUILD)/pbsim
@@ -91,11 +91,20 @@ $(BUILD)/pbshots: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(UI_SRC) $(SHOTS_SRC) $(HEA
 	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(UI_SRC) $(SHOTS_SRC) -lz -o $@
 
 shots: $(BUILD)/pbshots
-	./$(BUILD)/pbshots build/pbshots
+	$(abspath $(BUILD)/pbshots) build/pbshots
+
+# The brand images in docs/brand/: the mark, the demo screens (drawn by pbshots) and the two
+# composed images (drawn by a headless browser, set CHROME). See docs/brand.md.
+brand: $(BUILD)/pbshots
+	PBSHOTS=$(abspath $(BUILD)/pbshots) bash tools/brand/build.sh
+
+# The project site in build/site: landing page, simulator, brand images, devlog. See docs/site.md.
+site:
+	bash tools/site/build.sh build/site
 
 bench: $(BUILD)/pbbench
-	./$(BUILD)/pbbench 1000 150
-	./$(BUILD)/pbbench 1000 300
+	$(abspath $(BUILD))/pbbench 1000 150
+	$(abspath $(BUILD))/pbbench 1000 300
 
 $(BUILD)/pbcard: $(CORE_SRC) tools/pbcard/pbcard.cpp $(HEADERS)
 	@mkdir -p $(BUILD)
@@ -103,15 +112,15 @@ $(BUILD)/pbcard: $(CORE_SRC) tools/pbcard/pbcard.cpp $(HEADERS)
 
 test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/test_ui \
       $(BUILD)/pbcard
-	./$(BUILD)/test_core
-	./$(BUILD)/test_mcp
-	./$(BUILD)/test_memory
-	./$(BUILD)/test_tls
-	./$(BUILD)/test_ui
+	$(abspath $(BUILD))/test_core
+	$(abspath $(BUILD))/test_mcp
+	$(abspath $(BUILD))/test_memory
+	$(abspath $(BUILD))/test_tls
+	$(abspath $(BUILD))/test_ui
 	bash tools/check-log-secrets.sh
 	python3 -I test/tools/test_flashimg.py
-	./$(BUILD)/pbcard check test/fixtures/card-good
-	! ./$(BUILD)/pbcard check test/fixtures/card-bad > /dev/null
+	$(abspath $(BUILD))/pbcard check test/fixtures/card-good
+	! $(abspath $(BUILD))/pbcard check test/fixtures/card-bad > /dev/null
 
 # Lint = strict compile of every translation unit with all warnings as errors.
 lint: $(MBEDTLS_LIBS)
@@ -134,7 +143,7 @@ e2e: $(BUILD)/pbsim
 # Run the simulator interactively (https://127.0.0.1:8765, data in build/pbsim/).
 sim: $(BUILD)/pbsim
 	@mkdir -p build/pbsim
-	./$(BUILD)/pbsim --card build/pbsim/card --state build/pbsim/tokens.json
+	$(abspath $(BUILD))/pbsim --card build/pbsim/card --state build/pbsim/tokens.json
 
 format:
 	$(CLANG_FORMAT) -i $(SOURCES)

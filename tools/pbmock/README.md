@@ -16,7 +16,7 @@ Open `tools/pbmock/index.html` in a browser.
 - On the Trends pages, **Bars** and **Dots** switch between small charts and one dot per day.
 - Keyboard: the left and right arrows are the side keys, Escape is Home, P is Power.
 
-The page asks Google Fonts for the Ubuntu typeface. Offline, it uses a local Ubuntu font or the system font, and text widths change a little.
+The page asks no other host for anything. The Ubuntu typeface comes with it in `fonts/`, unmodified, under the Ubuntu Font Licence 1.0 ([fonts/LICENCE.txt](fonts/LICENCE.txt)). If a browser refuses to load it, the system font is used and text widths change a little.
 
 ## What it simulates
 
