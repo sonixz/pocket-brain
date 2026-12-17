@@ -1,0 +1,126 @@
+"""Static guard: no code path in the package can reach hardware or another process.
+
+The Hub's later loops will add a real executor behind explicit owner decisions.
+Until then this test fails if any module imports a way to run programs, open a
+serial port, load native code, or listen anywhere but 127.0.0.1.
+"""
+
+from __future__ import annotations
+
+import ast
+import unittest
+from pathlib import Path
+
+PACKAGE = Path(__file__).resolve().parents[1] / "pocket_hub"
+
+FORBIDDEN_MODULES = {
+    "subprocess",
+    "serial",
+    "esptool",
+    "espefuse",
+    "espsecure",
+    "ctypes",
+    "cffi",
+    "multiprocessing",
+    "pty",
+    "usb",
+    "winreg",
+    "webbrowser",
+}
+FORBIDDEN_CALLS = {
+    ("os", "system"),
+    ("os", "popen"),
+    ("os", "startfile"),
+    ("os", "fork"),
+    ("os", "kill"),
+}
+FORBIDDEN_PREFIX_CALLS = (("os", "exec"), ("os", "spawn"))
+FORBIDDEN_TEXT = (
+    "0.0.0.0",  # noqa: S104 (the text this test forbids)
+    "INADDR_ANY",
+    "'::'",
+    '"::"',
+)
+
+
+def python_files() -> list[Path]:
+    return sorted(PACKAGE.rglob("*.py"))
+
+
+class SafetyTests(unittest.TestCase):
+    def test_package_found(self) -> None:
+        self.assertGreaterEqual(len(python_files()), 5)
+
+    def test_no_forbidden_import(self) -> None:
+        for path in python_files():
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                names: list[str] = []
+                if isinstance(node, ast.Import):
+                    names = [a.name for a in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                    names = [node.module]
+                elif (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id in {"__import__", "exec", "eval"}
+                ):
+                    self.fail(f"{path.name}:{getattr(node, "lineno", 0)}: {node.func.id}()")
+                for name in names:
+                    self.assertNotIn(
+                        name.split(".")[0], FORBIDDEN_MODULES, f"{path.name}:{getattr(node, "lineno", 0)}"
+                    )
+                    self.assertNotEqual(name, "importlib", f"{path.name}:{getattr(node, "lineno", 0)}")
+
+    def test_no_forbidden_call(self) -> None:
+        for path in python_files():
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                    pair = (node.value.id, node.attr)
+                    self.assertNotIn(pair, FORBIDDEN_CALLS, f"{path.name}:{getattr(node, "lineno", 0)}")
+                    for mod, prefix in FORBIDDEN_PREFIX_CALLS:
+                        self.assertFalse(
+                            pair[0] == mod and pair[1].startswith(prefix),
+                            f"{path.name}:{getattr(node, "lineno", 0)}",
+                        )
+
+    def test_no_wildcard_address(self) -> None:
+        for path in python_files():
+            text = path.read_text(encoding="utf-8")
+            for needle in FORBIDDEN_TEXT:
+                self.assertNotIn(needle, text, path.name)
+
+    def test_bind_address_is_the_loopback_constant(self) -> None:
+        from pocket_hub import server
+
+        self.assertEqual(server.HOST, "127.0.0.1")
+        tree = ast.parse((PACKAGE / "server.py").read_text(encoding="utf-8"))
+        assigns = [
+            n
+            for n in ast.walk(tree)
+            if isinstance(n, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == "HOST" for t in n.targets)
+        ]
+        self.assertEqual(len(assigns), 1, "HOST is assigned exactly once")
+
+    def test_only_dry_run_executor(self) -> None:
+        from pocket_hub import operations
+
+        executors = [
+            name
+            for name, obj in vars(operations).items()
+            if isinstance(obj, type) and name.endswith("Executor") and name != "Executor"
+        ]
+        self.assertEqual(executors, ["DryRunExecutor"])
+
+    def test_frontend_holds_no_key(self) -> None:
+        web = PACKAGE / "web"
+        for path in web.iterdir():
+            text = path.read_text(encoding="utf-8").lower()
+            for needle in ("sk-", "api_key", "apikey", "openai", "localstorage", "document.cookie"):
+                self.assertNotIn(needle, text, f"{path.name}: {needle}")
+
+
+if __name__ == "__main__":
+    unittest.main()

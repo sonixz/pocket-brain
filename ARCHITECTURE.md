@@ -1,6 +1,6 @@
 # Architecture · Pocket Brain
 
-> Last reviewed: 2026-12-17 (Loop 011) for Pocket Habit on the device: its component rows and its section below. The rest was last reviewed on 2026-12-15 (Loop 004) and does not yet cover Loops 005 to 010; [STATUS.md](STATUS.md) is current. Built: `lib/pb_core` (Loop 001); `lib/pb_mcp`, `tools/pbsim`, the X4 Pro firmware skeleton (Loop 002); `lib/pb_memory` and the CrossPoint-based firmware build in `firmware/` (Loop 003); `lib/pb_tls`, pinned HTTPS, `pb-pair` and the device agent server (Loop 004). Everything marked *proposed* is a plan (see [DECISIONS.md](DECISIONS.md)).
+> Last reviewed: 2026-12-17 (Loop 013) for the Desktop Hub: its component row and its section below. 2026-12-17 (Loop 011) for Pocket Habit on the device: its component rows and its section below. The rest was last reviewed on 2026-12-15 (Loop 004) and does not yet cover Loops 005 to 010; [STATUS.md](STATUS.md) is current. Built: `lib/pb_core` (Loop 001); `lib/pb_mcp`, `tools/pbsim`, the X4 Pro firmware skeleton (Loop 002); `lib/pb_memory` and the CrossPoint-based firmware build in `firmware/` (Loop 003); `lib/pb_tls`, pinned HTTPS, `pb-pair` and the device agent server (Loop 004). Everything marked *proposed* is a plan (see [DECISIONS.md](DECISIONS.md)).
 
 ## Vision in one paragraph
 
@@ -60,10 +60,11 @@ The diagram shows who can talk to the notebook. Agents on the home network reach
 | `tools/pb-pair.sh` | One-command pairing from the QR text over pinned HTTPS; token saved 0600 | **Built (004)** |
 | Device agent server (`firmware/overlay`) | `esp_https_server` on 8765, mDNS, pairing QR with pin, approve/deny, agent list, NVS persistence | **Compiled (004); never run** |
 | `lib/pb_memory` habits | Check-in, log, journal and config notes under `Areas/Habits/`; the day note and its `NoteReplacer`; history over both; the `pb_habit_*` tools | **Built (008 to 011)**; day note not yet on the device |
-| `lib/pb_ui` | The Pocket Habit screens as portable C++: `HabitApp` draws through a `Canvas` interface, takes taps as coordinates and the time as a value | **Built (011)**; in RC5, installed 2026-12-17, not yet checked on the reader |
+| `lib/pb_ui` | The Pocket Habit screens as portable C++: `HabitApp` draws through a `Canvas` interface, takes taps as coordinates and the time as a value | **Built (011)**; in RC5, installed 2026-12-17; works well according to the owner, item-by-item checks not reported |
 | Pocket Habit activity (`firmware/overlay`) | Thin host: maps `Canvas` to the reader's drawing calls, passes taps and the clock, holds the render lock around state changes | **Compiled (011); never run** |
 | `tools/pbshots` | Draws every Pocket Habit screen to a PNG on a computer with the reader's font tables (GPLv3 label) | **Built (011)** |
 | `tools/brand`, `tools/site`, `site/` | The project's public face: the mark and the composed images, and a static site whose landing page holds the live simulator. No part of the product depends on them ([docs/brand.md](docs/brand.md), [docs/site.md](docs/site.md)) | **Built (012)**; the site is not online |
+| `hub/` Pocket Hub | The Desktop Hub on the owner's computer (Windows, Linux): local page on 127.0.0.1, simulated devices, plans with a typed phrase, hash-chained journal, dry-run executor only. Python standard library | **Built (013)**; no hardware path |
 | V2 index | Compact embeddings index on microSD; PARA classification by remote API / archivist | Proposed (later) |
 
 ## Main flow: pairing, then an authenticated call
@@ -95,7 +96,7 @@ The diagram shows the security promise of V1: no agent gets a token unless the o
 
 ```mermaid
 ---
-title: Pocket Habit, who writes what (scope: built in Loop 011 for RC5, installed 2026-12-17, not yet checked on the reader) · Last reviewed: 2026-12-17
+title: Pocket Habit, who writes what (scope: built in Loop 011 for RC5, installed 2026-12-17) · Last reviewed: 2026-12-17
 ---
 flowchart LR
   owner([Owner: taps on the reader])
@@ -131,6 +132,77 @@ flowchart LR
 - **Not verified:** everything that needs the reader: the look of the greys, touch-target sizes, card and refresh times.
 
 Details: [docs/pocket-habit.md](docs/pocket-habit.md).
+
+## Desktop Hub (Pocket Hub)
+
+Pocket Hub is the part of Pocket Brain that runs on the owner's computer, Windows or Linux, in the same repository (`hub/`, decision of 2026-12-17 recorded in D-035). It will back up the reader, restore it, install a firmware with a human confirmation, and later hold an assistant. **Loop 013 built only its base: the devices are simulated and the only executor is a dry run.**
+
+```mermaid
+---
+title: Pocket Hub, parts and trust boundaries (scope - Loop 013 as built, dashed = later loops, not built) · Last reviewed 2026-12-17
+---
+flowchart LR
+  owner([Owner])
+  subgraph pc[Trust boundary: the owner's computer, 127.0.0.1 only]
+    page[Page: index.html, app.js, no key]
+    server[server.py: token per launch, Host and Origin checks, CSP]
+    ops[operations.py: plan, phrase, expiry, journal]
+    dry[DryRunExecutor: refuses every hardware action]
+    sim[devices.py: simulated devices, 5 scenarios]
+    real[Real executor: esptool, after backup]
+    usb[Read-only USB listing]
+    assistant[Assistant: key in the OS keyring, MCP client]
+  end
+  reader[(X4 Pro reader)]
+  openai([OpenAI API])
+
+  owner -- opens the printed link --> page
+  page -- same-origin JSON, session cookie --> server
+  server --> ops
+  ops --> dry
+  server --> sim
+  ops -. later, own decision .-> real
+  real -. USB, after the owner's go .-> reader
+  usb -. lists, never opens a port .-> reader
+  assistant -. MCP over pinned HTTPS .-> reader
+  assistant -. HTTPS, key never in the page .-> openai
+```
+
+The diagram shows what exists and where the lines stop. Solid arrows are built and tested: the page talks only to its own server on 127.0.0.1; the server hands every operation to the operations layer, which hands it to the dry-run executor. Dashed parts are later loops, each needing its own decision: nothing built today has a path to the reader or to the internet. It matters because a firmware write is the one action that can brick the reader, so the code that could do it is not written until the owner decides. It leaves out the RC6 web portal on the reader, which is a separate component.
+
+```mermaid
+---
+title: One operation, from plan to dry run (scope - Loop 013 as built) · Last reviewed 2026-12-17
+---
+sequenceDiagram
+  actor O as Owner
+  participant P as Page
+  participant S as Hub server
+  participant Ops as Operations
+  participant X as DryRunExecutor
+  O->>P: choose flash_app, device, image and backup digests
+  P->>S: POST /api/plans
+  S->>Ops: build plan from request and device
+  Ops-->>P: plan id, steps, phrase "flash sim-x4pro-2 f762"
+  O->>P: types the phrase
+  P->>S: POST /api/plans/id/confirm
+  Ops-->>P: confirmed, or refused and journaled
+  O->>P: Run
+  P->>S: POST /api/plans/id/execute
+  Ops->>Ops: check expiry, device and backup age again
+  Ops->>X: run plan
+  X-->>P: refused, hardware disabled, steps that would run
+```
+
+The sequence shows the three human moments: choosing, typing the phrase, pressing Run. The plan's id is the SHA-256 of its canonical JSON, so the same request gives the same plan and phrase, and the phrase ends with the first four hex digits of that id: a phrase typed for one plan cannot confirm another. A plan lives five minutes and runs once. A write needs the digest of a backup of that same device taken less than 24 hours earlier, checked again at the last moment. Erase and eFuse operations cannot be expressed. Every step, accepted or refused, is a journal entry whose hash covers the previous one. It leaves out what a real executor will add: the backup itself, digests read back from the device, and the log on disk.
+
+| Rule | Why |
+|---|---|
+| Binds 127.0.0.1 only; no option to change it; SO_EXCLUSIVEADDRUSE on Windows | No other computer, and no other program on the same port, can reach it |
+| A random key per launch, in an HttpOnly SameSite=Strict cookie | A web page open in the same browser cannot call the Hub |
+| `Host` must be the Hub's own (421) and a POST needs its `Origin` (403) and JSON (415) | Against DNS rebinding and cross-site forms |
+| No import that can run a program, open a port or load native code (`test_safety.py`) | The dry run cannot be bypassed by accident; adding a real executor is a visible change |
+| No key in the page | The OpenAI key of the later assistant stays in the operating system's keyring, on the server side |
 
 ## MCP protocol handling
 

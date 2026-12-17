@@ -1,0 +1,35 @@
+/* Pocket Hub. Colours from docs/brand.md: ink, paper, page; no accent. */
+:root {
+  --ink: #202020;
+  --paper: #dedede;
+  --page: #efeeea;
+  --body: #f7f7f5;
+  --shade: #bcbbb6;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #e8e8e4; --paper: #2a2a2a; --page: #181818; --body: #222; --shade: #555; }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto; max-width: 52rem; padding: 1rem;
+  font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--page);
+}
+h1 { margin: 0; font-size: 1.6rem; }
+h2 { font-size: 1.15rem; border-bottom: 2px solid var(--ink); padding-bottom: .2rem; }
+.muted { opacity: .75; margin: .2rem 0; }
+.banner { border: 2px solid var(--ink); background: var(--body); padding: .6rem .8rem; }
+section { margin: 1.5rem 0; }
+label { display: block; margin-top: .6rem; font-weight: 600; }
+select, input, button { font: inherit; color: inherit; background: var(--body); border: 1px solid var(--ink); padding: .4rem .5rem; min-height: 44px; }
+input, select { width: 100%; }
+button { margin-top: .8rem; cursor: pointer; font-weight: 600; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+fieldset { border: 1px dashed var(--shade); margin-top: .8rem; }
+code { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.cards { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.cards li { background: var(--body); border: 1px solid var(--shade); padding: .6rem .8rem; }
+.cards .state { font-weight: 600; }
+.journal { font-size: .9rem; padding-left: 1.4rem; }
+.journal li { margin: .2rem 0; overflow-wrap: anywhere; }
+#message:not(:empty) { border-left: 4px solid var(--ink); padding: .4rem .6rem; background: var(--body); }

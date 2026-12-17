@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Pocket Hub</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Pocket Hub</h1>
+  <p id="status" class="muted">Loading…</p>
+</header>
+
+<p class="banner" role="note"><strong>Hardware actions are disabled in this version.</strong>
+Devices are simulated. Nothing you do here reaches a real reader.</p>
+
+<main>
+<section aria-labelledby="h-devices">
+  <h2 id="h-devices">Devices</h2>
+  <label for="scenario">Simulated scenario</label>
+  <select id="scenario"></select>
+  <ul id="devices" class="cards"></ul>
+</section>
+
+<section aria-labelledby="h-plan">
+  <h2 id="h-plan">Plan an operation (dry run)</h2>
+  <form id="plan-form">
+    <label for="kind">Operation</label>
+    <select id="kind">
+      <option value="backup">Backup: read the whole flash</option>
+      <option value="flash_app">Flash an app image at 0x10000</option>
+      <option value="restore">Restore a whole-flash image</option>
+    </select>
+    <label for="device">Device</label>
+    <select id="device"></select>
+    <fieldset id="write-fields" hidden>
+      <legend>For a write</legend>
+      <label for="image_sha256">Image SHA-256</label>
+      <input id="image_sha256" autocomplete="off" spellcheck="false" placeholder="64 hex digits">
+      <label for="image_size">Image size in bytes</label>
+      <input id="image_size" inputmode="numeric" autocomplete="off">
+      <label for="backup_sha256">SHA-256 of this device's backup</label>
+      <input id="backup_sha256" autocomplete="off" spellcheck="false" placeholder="64 hex digits">
+      <label for="backup_age">Backup taken how many hours ago</label>
+      <input id="backup_age" inputmode="numeric" value="1" autocomplete="off">
+    </fieldset>
+    <button type="submit">Make the plan</button>
+  </form>
+  <div id="plan" hidden>
+    <h3>Plan <code id="plan-id"></code></h3>
+    <ol id="plan-steps"></ol>
+    <p>To confirm, type <strong><code id="plan-phrase"></code></strong></p>
+    <form id="confirm-form">
+      <label for="phrase">Confirmation phrase</label>
+      <input id="phrase" autocomplete="off" spellcheck="false">
+      <button type="submit">Confirm</button>
+    </form>
+    <button id="execute" type="button" disabled>Run (dry run)</button>
+  </div>
+  <p id="message" role="status" aria-live="polite"></p>
+</section>
+
+<section aria-labelledby="h-journal">
+  <h2 id="h-journal">Journal</h2>
+  <p id="chain" class="muted"></p>
+  <ol id="journal" class="journal"></ol>
+</section>
+</main>
+</body>
+</html>
