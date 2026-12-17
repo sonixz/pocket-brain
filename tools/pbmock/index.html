@@ -166,7 +166,7 @@ const STR = {
     todayTotal: 'Today: {0}', afterAdd: 'Total after adding: {0}', clear: 'Clear',
     close: 'Close', cancel: 'Cancel', save: 'Save', saveAmount: 'Save +{0}',
     timerBusy: 'A session is already running: {0}.', discard: 'Discard',
-    startSession: 'Start a session', open: 'Open', orAdd: 'or add time already done', since: 'since {0}',
+    startSession: 'Start a session', open: 'Open', orAdd: 'or add time already done', addMinutes: 'Add the minutes already spent', since: 'since {0}',
     focusCalm: 'Think of nothing.', focusWork: 'One thing at a time.', endSession: 'End the session',
     keepRunning: 'Keep running', targetDone: 'Done: {0}.', targetLeft: '{0} of {1}', blockHint: 'One square is 5 minutes.',
     q_satisfied: 'Are you satisfied with this session?', sat3: 'Yes, I moved forward', sat2: 'So-so', sat1: 'Not really',
@@ -204,7 +204,7 @@ const STR = {
     asOf: 'As of {0}', wake: 'Press Power to wake', asleep: 'z z',
     weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], letters: 'MTWTFSS',
     months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-    sc_today: 'Today', sc_tiles4: 'Today with 4 good habits', sc_tiles8: 'Today with 8 good habits', sc_guide: 'Guide: how I feel', sc_guidedid: 'Guide: good habits', sc_guidebad: 'Guide: bad habits', sc_bad: 'Trends: bad habits', sc_painq: 'Morning: does anything hurt?', sc_painlevel: 'Morning: how strong is the pain?', sc_pain: 'Pain over 30 days', sc_dots: 'Trends: good habits as dots', sc_dotsbad: 'Trends: bad habits as dots', sc_morning: 'Morning, before the routine', sc_routine: 'Morning routine', sc_question: 'Question about last night',
+    sc_today: 'Today', sc_tiles4: 'Today with 4 good habits', sc_tiles8: 'Today with 8 good habits', sc_guide: 'Guide: how I feel', sc_guidedid: 'Guide: good habits', sc_guidebad: 'Guide: bad habits', sc_bad: 'Trends: bad habits', sc_scroll: 'Add minutes to a bad habit', sc_painq: 'Morning: does anything hurt?', sc_painlevel: 'Morning: how strong is the pain?', sc_pain: 'Pain over 30 days', sc_dots: 'Trends: good habits as dots', sc_dotsbad: 'Trends: bad habits as dots', sc_morning: 'Morning, before the routine', sc_routine: 'Morning routine', sc_question: 'Question about last night',
     sc_summary: 'Routine summary', sc_evening: 'Evening', sc_eveningq: 'Evening routine', sc_minutes: 'Start or add a session', sc_timer: 'Deep work in progress',
     sc_unwind: 'A break in progress', sc_rate: 'End of a session',
     sc_checkin: 'Quick check-in', sc_trends: 'Trends: how I feel', sc_habits: 'Trends: good habits', sc_detail: 'One habit in detail', sc_journal: 'Journal',
@@ -249,7 +249,7 @@ const STR = {
     todayTotal: "Aujourd'hui : {0}", afterAdd: 'Total après ajout : {0}', clear: 'Effacer',
     close: 'Fermer', cancel: 'Annuler', save: 'Enregistrer', saveAmount: 'Enregistrer +{0}',
     timerBusy: 'Une session tourne déjà : {0}.', discard: 'Abandonner',
-    startSession: 'Démarrer une session', open: 'Libre', orAdd: 'ou ajouter du temps déjà fait', since: 'depuis {0}',
+    startSession: 'Démarrer une session', open: 'Libre', orAdd: 'ou ajouter du temps déjà fait', addMinutes: 'Ajoute les minutes déjà passées', since: 'depuis {0}',
     focusCalm: 'On ne pense à rien.', focusWork: 'Une seule chose à la fois.', endSession: 'Terminer la session',
     keepRunning: 'Laisser tourner', targetDone: "C'est fait : {0}.", targetLeft: '{0} sur {1}', blockHint: 'Un carré = 5 minutes.',
     q_satisfied: 'Es-tu satisfait de cette session ?', sat3: "Oui, j'ai avancé", sat2: 'Moyen', sat1: 'Pas vraiment',
@@ -287,7 +287,7 @@ const STR = {
     asOf: 'État au {0}', wake: 'Appuie sur Power pour reprendre', asleep: 'z z',
     weekdays: ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'], letters: 'LMMJVSD',
     months: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
-    sc_today: "Aujourd'hui", sc_tiles4: "Aujourd'hui avec 4 bonnes habitudes", sc_tiles8: "Aujourd'hui avec 8 bonnes habitudes", sc_guide: 'Guide : mon état', sc_guidedid: 'Guide : bonnes habitudes', sc_guidebad: 'Guide : mauvaises habitudes', sc_bad: 'Tendances : mauvaises habitudes', sc_painq: 'Matin : as-tu mal quelque part ?', sc_painlevel: 'Matin : à quel point ?', sc_pain: 'Douleur sur 30 jours', sc_dots: 'Tendances : bonnes habitudes en points', sc_dotsbad: 'Tendances : mauvaises habitudes en points', sc_morning: 'Matin, avant la routine', sc_routine: 'Routine du matin', sc_question: 'Question sur hier soir',
+    sc_today: "Aujourd'hui", sc_tiles4: "Aujourd'hui avec 4 bonnes habitudes", sc_tiles8: "Aujourd'hui avec 8 bonnes habitudes", sc_guide: 'Guide : mon état', sc_guidedid: 'Guide : bonnes habitudes', sc_guidebad: 'Guide : mauvaises habitudes', sc_bad: 'Tendances : mauvaises habitudes', sc_scroll: 'Ajouter des minutes à une mauvaise habitude', sc_painq: 'Matin : as-tu mal quelque part ?', sc_painlevel: 'Matin : à quel point ?', sc_pain: 'Douleur sur 30 jours', sc_dots: 'Tendances : bonnes habitudes en points', sc_dotsbad: 'Tendances : mauvaises habitudes en points', sc_morning: 'Matin, avant la routine', sc_routine: 'Routine du matin', sc_question: 'Question sur hier soir',
     sc_summary: 'Résumé de la routine', sc_evening: 'Soir', sc_eveningq: 'Routine du soir', sc_minutes: 'Démarrer ou ajouter une session', sc_timer: 'Deep work en cours',
     sc_unwind: 'Une pause en cours', sc_rate: "Fin d'une session",
     sc_checkin: 'Check-in rapide', sc_trends: 'Tendances : mon état', sc_habits: 'Tendances : bonnes habitudes', sc_detail: 'Une habitude en détail', sc_journal: 'Journal',
@@ -353,12 +353,12 @@ const HABITS = [
     ask: { en: 'Any spice today?', fr: "As-tu pris de l'herbe aujourd'hui ?" },
     askAfter: { en: 'Any spice last night?', fr: "As-tu pris de l'herbe hier soir ?" },
     info: { en: 'Each time is one tap. The name is yours: a label can be as discreet as you want.', fr: "Chaque fois, un tap. Le nom t'appartient : il peut être aussi discret que tu veux." } },
-  { key: 'junkfood', unit: 'yn', hidden: true, watch: true, name: { en: 'Junk food', fr: 'Malbouffe' },
-    ask: { en: 'Did you eat junk food today?', fr: "As-tu mangé de la malbouffe aujourd'hui ?" },
-    info: { en: 'Fast food, chips, sweets, soft drinks. One tap is enough: yes, it happened today.', fr: "Fast-food, chips, sucreries, boissons gazeuses. Un tap suffit : oui, c'est arrivé." } },
-  { key: 'scrolling', unit: 'yn', hidden: true, watch: true, name: { en: 'Scrolling', fr: 'Scroll' },
-    ask: { en: 'Did you get lost in scrolling today?', fr: "T'es-tu perdu à scroller aujourd'hui ?" },
-    info: { en: 'Time lost in short videos or feeds. One tap is enough: yes, it happened today.', fr: "Du temps perdu dans les vidéos courtes ou les fils. Un tap suffit : oui, c'est arrivé." } },
+  { key: 'junkfood', unit: 'count', hidden: true, watch: true, name: { en: 'Junk food', fr: 'Malbouffe' },
+    ask: { en: 'Any junk food today?', fr: "De la malbouffe aujourd'hui ?" },
+    info: { en: 'Each time counts for one: a fast-food meal, a bag of chips, sweets, a soft drink.', fr: 'Chaque fois compte pour un : un repas de fast-food, un sac de chips, des sucreries, une boisson gazeuse.' } },
+  { key: 'scrolling', unit: 'min', hidden: true, watch: true, name: { en: 'Scroll', fr: 'Scroll' },
+    ask: { en: 'How long did you scroll today?', fr: "Combien de temps as-tu scrollé aujourd'hui ?" },
+    info: { en: 'Minutes lost in short videos or feeds. Add them when you notice, or in the evening.', fr: "Les minutes perdues dans les vidéos courtes ou les fils. Ajoute-les quand tu t'en rends compte, ou le soir." } },
 ];
 // The Today page has two sections. Good habits are tiles, in three sizes the owner can compare.
 // Bad habits are a row of compact tiles.
@@ -535,6 +535,8 @@ const habit = (key) => HABITS.find((h) => h.key === key);
 const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const num1 = (v) => (state.lang === 'fr' ? v.toFixed(1).replace('.', ',') : v.toFixed(1));
 const signed = (v) => (v > 0 ? '+' + v : String(v));
+// Minutes in the room of a compact tile: 45m, 1h30.
+const shortMin = (m) => (m < 60 ? m + 'm' : Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : ''));
 function fmtMin(m) {
   m = Math.round(m);
   if (m < 60) return m + ' ' + t('min');
@@ -892,14 +894,15 @@ function badTile(h, x, y, w) {
   let week = 0;
   for (let i = T - dow(T); i <= T; i++) week += h.unit === 'yn' ? (HV[h.key][i] > 0 ? 1 : 0) : HV[h.key][i];
   frame(x, y, w, 64, 10, 2);
-  const wk = String(week);
+  const isMin = h.unit === 'min', wk = isMin ? shortMin(week) : String(week);
   text(fit(hname(h), 'S', w - 18 - tw(wk, 'S')), x + 6, y + 6, 'S');
   text(wk, x + w - 7, y + 6, 'S', 'K', 'r');
-  text(!known ? '—' : h.unit === 'yn' ? (v ? t('yes') : t('no')) : String(v), x + 7, y + 27, 'Lb');
+  text(!known ? '—' : h.unit === 'yn' ? (v ? t('yes') : t('no')) : isMin ? shortMin(v) : String(v), x + 7, y + (isMin ? 30 : 27), isMin ? 'Mb' : 'Lb');
   const bx = x + w - 45, top = y + 29;
   if (h.unit === 'yn' && !v) { rrect(bx, top, 38, 28, 8, 'W'); frame(bx, top, 38, 28, 8, 2); }
   else rrect(bx, top, 38, 28, 8, 'K');
   if (h.unit === 'count') ctext('+1', bx + 19, top, 28, 'Mb', 'W');
+  else if (isMin) ctext('+', bx + 19, top - 1, 28, 'Lb', 'W');
   else if (v) iconCheck(bx + 19, top + 14, 16, 'W');
   zone(x, y, w, 64, () => tapTile(h));
 }
@@ -915,7 +918,7 @@ function drawBar() {
 }
 
 function drawSheet() {
-  const s = state.sheet, h = habit(s.key), y0 = 340, v = HV[s.key][T], n = SN[s.key][T];
+  const s = state.sheet, h = habit(s.key), y0 = h.watch ? 414 : 340, a0 = h.watch ? 340 : y0, v = HV[s.key][T], n = SN[s.key][T];
   veil = y0;
   zone(0, 0, W, H, closeSheet);
   rrect(0, y0, W, H - y0 + 30, 20, 'K');
@@ -926,21 +929,23 @@ function drawSheet() {
   rect(24, y0 + 58, 432, 1);
   const busy = !!state.chrono;
   const begin = (target) => { state.chrono = { key: s.key, start: state.clock, target }; go('focus'); };
-  if (h.presets) {
+  if (h.watch) {
+    // Nothing to start: a bad habit only takes minutes already spent.
+  } else if (h.presets) {
     h.presets.concat([0]).forEach((m, i) => {
       button(22 + i * 148, y0 + 70, 140, 64, m ? m + ' ' + t('min') : t('open'), { primary: true, icon: iconPlay, disabled: busy }, () => begin(m));
     });
   } else {
     button(22, y0 + 70, 436, 64, t('startSession'), { primary: true, f: 'Lb', icon: iconPlay, disabled: busy }, () => begin(0));
   }
-  text(fit(busy ? t('timerBusy', hname(habit(state.chrono.key))) : t('orAdd'), 'S', 436), 240, y0 + 144, 'S', 'K', 'c');
-  text('+' + fmtMin(s.pending), 240, y0 + 164, 'XL', 'K', 'c');
-  text(t('afterAdd', fmtMin(v + s.pending)), 240, y0 + 214, 'S', 'K', 'c');
+  text(fit(h.watch ? t('addMinutes') : busy ? t('timerBusy', hname(habit(state.chrono.key))) : t('orAdd'), 'S', 436), 240, a0 + 144, 'S', 'K', 'c');
+  text('+' + fmtMin(s.pending), 240, a0 + 164, 'XL', 'K', 'c');
+  text(t('afterAdd', fmtMin(v + s.pending)), 240, a0 + 214, 'S', 'K', 'c');
   [5, 15, 30, 60].forEach((m, i) => {
-    button(22 + i * 112, y0 + 244, 100, 64, '+' + m, { f: 'Lb' }, () => { s.pending = Math.min(1440 - v, s.pending + m); refresh(); });
+    button(22 + i * 112, a0 + 244, 100, 64, '+' + m, { f: 'Lb' }, () => { s.pending = Math.min(1440 - v, s.pending + m); refresh(); });
   });
-  button(22, y0 + 318, 100, 48, '-5', { disabled: s.pending < 5 }, () => { s.pending = Math.max(0, s.pending - 5); refresh(); });
-  button(134, y0 + 318, 100, 48, t('clear'), { disabled: !s.pending }, () => { s.pending = 0; refresh(); });
+  button(22, a0 + 318, 100, 48, '-5', { disabled: s.pending < 5 }, () => { s.pending = Math.max(0, s.pending - 5); refresh(); });
+  button(134, a0 + 318, 100, 48, t('clear'), { disabled: !s.pending }, () => { s.pending = 0; refresh(); });
   button(22, 720, 150, 60, t('close'), {}, closeSheet);
   button(184, 720, 274, 60, s.pending ? t('saveAmount', fmtMin(s.pending)) : t('save'), { primary: true, disabled: !s.pending }, () => {
     const min = s.pending;
@@ -1641,6 +1646,7 @@ const SCENES = {
   evening: () => { startDay('evening'); state.screen = 'today'; },
   eveningq: () => { startDay('evening'); state.routine = makeRoutine('evening', 2, [8, 30]); state.screen = 'routine'; },
   minutes: () => { startDay('day'); state.screen = 'today'; state.sheet = { key: 'deepwork', pending: 30 }; },
+  scroll: () => { startDay('day'); state.screen = 'today'; state.sheet = { key: 'scrolling', pending: 15 }; },
   timer: () => { startDay('day'); state.chrono = { key: 'deepwork', start: state.clock - 47, target: 0 }; state.screen = 'focus'; },
   unwind: () => { startDay('day'); state.chrono = { key: 'unwind', start: state.clock - 6, target: 10 }; state.screen = 'focus'; },
   rate: () => { startDay('day'); state.rating = { key: 'deepwork', min: 112 }; state.screen = 'rate'; },

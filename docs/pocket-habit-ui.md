@@ -43,6 +43,10 @@ All of them on one sheet:
 - Before the morning routine, the card invites to start it. In the evening, it offers the evening routine.
 - **Good habits** are tiles. Each has today's value, one action button, the last three days and the week's total.
 - **Bad habits** are a row of compact tiles: the name, the week's total, today's value and one button. The line above the row counts the days without any of them this week.
+- A bad habit counted in times takes **+1** for each time. One counted in minutes opens a sheet to add the minutes already spent; it has no session to start.
+
+![Add minutes to a bad habit](img/pocket-habit-ui/scroll.png)
+
 - **One tap logs.** The bar under the tiles names the last entry and offers Undo.
 - A tile marked "priority" is the one picked in the morning.
 - **"?"** in the corner opens the Guide.

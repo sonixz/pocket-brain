@@ -22,8 +22,8 @@ shoot() { # name, query, width, height
     --virtual-time-budget=6000 --window-size="$3,$4" --screenshot="$out/$1.png" "$page?$2&lang=$lang" >/dev/null 2>&1
   echo "$out/$1.png"
 }
-for s in today tiles4 tiles8 morning routine painq painlevel question summary evening eveningq minutes timer unwind rate checkin trends habits bad dots dotsbad detail pain guide guidedid guidebad journal entry sleep; do
+for s in today tiles4 tiles8 morning routine painq painlevel question summary evening eveningq minutes scroll timer unwind rate checkin trends habits bad dots dotsbad detail pain guide guidedid guidebad journal entry sleep; do
   shoot "$s" "shot=1&screen=$s" 480 800
 done
 shoot "trends-90" "shot=1&screen=trends&period=90" 480 800
-shoot "all-screens" "sheet=1" 3064 4350
+shoot "all-screens" "sheet=1" 3064 5220

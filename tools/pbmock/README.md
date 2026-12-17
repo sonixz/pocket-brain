@@ -42,7 +42,7 @@ The page asks Google Fonts for the Ubuntu typeface. Offline, it uses a local Ubu
 | Parameter | Effect |
 |---|---|
 | `lang=en` or `lang=fr` | Language. English is the default |
-| `screen=<name>` | Opens one screen: `today`, `tiles4`, `tiles8`, `morning`, `routine`, `painq`, `painlevel`, `question`, `summary`, `evening`, `eveningq`, `minutes`, `timer`, `unwind`, `rate`, `checkin`, `trends`, `habits`, `bad`, `dots`, `dotsbad`, `detail`, `pain`, `guide`, `guidedid`, `guidebad`, `journal`, `entry`, `sleep` |
+| `screen=<name>` | Opens one screen: `today`, `tiles4`, `tiles8`, `morning`, `routine`, `painq`, `painlevel`, `question`, `summary`, `evening`, `eveningq`, `minutes`, `scroll`, `timer`, `unwind`, `rate`, `checkin`, `trends`, `habits`, `bad`, `dots`, `dotsbad`, `detail`, `pain`, `guide`, `guidedid`, `guidebad`, `journal`, `entry`, `sleep` |
 | `tiles=4`, `6` or `8` | The number of good habits on the Today page. 6 is the default |
 | `shot=1` | Shows the bare 480 × 800 screen, for screenshots |
 | `sheet=1` | Shows every screen on one page |

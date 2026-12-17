@@ -51,7 +51,7 @@ An indicator stays only if:
 | Advisory on social connection (US Surgeon General, 2023) [8] | Lacking social connection is linked to a higher risk of early death: 29% for social isolation and 26% for loneliness, as reported. | One yes-or-no question in the evening. |
 | Time in nature (White et al., 2019) [9] | About 20,000 people in England: 120 minutes or more a week in nature goes with better self-reported health and well-being. It is an association, not a proof of cause. | Time outside in minutes, read as a weekly total. |
 | Outcome measures for pain trials (IMMPACT, Dworkin et al., 2008) [10] | The consensus names "pain intensity, assessed by a 0 to 10 numerical rating scale" as a core measure. | Pain strength on the same scale: 0 is no pain, 10 is the worst. |
-| Short-form video use (Nguyen et al., meta-analysis, 2025) [11] | 71 studies, 98,299 participants. More short-video use goes with poorer cognition (r = −0.34; attention r = −0.38) and poorer mental health (r = −0.21). Most studies are cross-sectional, so this does not show a cause. | Scrolling as a bad habit: one tap when it happened. |
+| Short-form video use (Nguyen et al., meta-analysis, 2025) [11] | 71 studies, 98,299 participants. More short-video use goes with poorer cognition (r = −0.34; attention r = −0.38) and poorer mental health (r = −0.21). Most studies are cross-sectional, so this does not show a cause. | Scrolling as a bad habit, counted in minutes. |
 
 ## The proposed set
 
@@ -94,14 +94,14 @@ One tap on a tile. Sessions use a timer.
 
 ### Bad habits
 
-One tap on a compact tile. They are never on the sleep screen, which anyone can see.
+One tap on a compact tile: +1 for a count, or a sheet to add minutes. They are never on the sleep screen, which anyone can see.
 
 | Indicator | How it is logged | What is kept | Why |
 |---|---|---|---|
 | Alcohol | +1 for each drink of the owner's usual size | Count, shown also in standard drinks | [5] |
 | A habit under a label of the owner's choice | +1 each time | Count | The owner's request. The mock calls its example "Spice" |
-| Junk food | One tap when it happened | Yes or no | The owner's request. No source was read for it |
-| Scrolling | One tap when time was lost in short videos or feeds | Yes or no | The owner's request; [11] |
+| Junk food | +1 each time | Count | The owner's request: one junk food is one entry. No source was read for it |
+| Scroll | Add the minutes lost in short videos or feeds: +5, +15, +30 or +60 | Minutes | The owner's request; [11] |
 
 - **The names are free text.** A label can be as discreet as its owner wants: the tile is on a screen that others may see.
 - **The family measure is "days without":** a day counts when at least one bad habit was answered and none is above zero. It is shown on the Today page for the current week, and in Trends above the bad habits.
@@ -171,7 +171,7 @@ New indicators: hours slept, pain, day rating, social, time outside, break, stre
 
 ## Left out on purpose
 
-- **Counting food, water, weight, steps, heart rate.** They need counting, measuring or a sensor. The reader has none. Junk food is only a yes or no.
+- **Counting food, water, weight, steps, heart rate.** They need counting, measuring or a sensor. The reader has none. Junk food is only a count of times.
 - **Caffeine, medication and other personal habits.** Any of them can be one of the configurable habits. The owner picks his own; the public examples stay generic.
 - **The WHO-5 itself.** It covers two weeks, and its score is also used to decide on a further assessment for a mental health condition [1]. Pocket Habit is a journal. It does not screen and does not diagnose.
 - **Sleep regularity** (bed and wake times). The sleep consensus names it [3], but it needs two more entries a day. Open.
