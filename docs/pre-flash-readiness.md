@@ -485,7 +485,8 @@ The owner asked for RC5 on 2026-12-16: « Si on est rendu au RC5, let's go. Lanc
 | Host checks | `make test`, `make lint`, `make tidy`, `make format-check`, `make scan`, `make e2e` pass |
 | Screens | 30 screens in English and French drawn with the reader's fonts (`make shots`), compared with the simulator; no missing character |
 | Firmware | `firmware/build.sh` passes: `firmware.bin` 5 738 624 bytes, limit 6 553 600; SHA-256 `38d2d568cac421d6e140cc3c55a5d5d3e9657d22d322688f6bca9a8b976cac26` |
-| Release folder | `firmware/release.sh rc5`: `firmware.bin`, ELF, `build-info.json`, source bundle, `SHA256SUMS` |
+| Release folder | `firmware/release.sh rc5` on the clean commit `fae1103`: `firmware.bin`, ELF, `build-info.json`, source bundle; `SHA256SUMS` 4 of 4 OK; the same `firmware.bin` bytes as the working-tree build |
+| Offline `check-app` against `x4-fourth.bin` | PASS, 1 known warning (ESP-IDF 6.1 bootloader, 5.5 app), as for RC1 to RC4 |
 
 **Steps on the owner's go** (the same as §14, with the commands of [flash-procedure.md](flash-procedure.md) §5):
 

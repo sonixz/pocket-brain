@@ -1,0 +1,212 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-011",
+  "summary": "Loop 011 turns the Pocket Habit design of Loop 010 into firmware 0.6.0 (RC5). RC5 is built and checked on a computer. It is NOT installed and has never run on the reader: the real-use check on the device is not_run and is carried over, because the install is a write to the device and needs the owner's go for that exact step. What was checked instead: the screens driven by taps in host tests (178 checks), and all 30 screens drawn as images in English and French with the reader's own fonts and compared with the simulator. Acceptance is the owner's to give.",
+  "delivered": [
+    "Day note: one note per day (habits, sessions, routine answers), rewritten only by the Pocket Habit screen through a NoteReplacer that the MCP engine never holds (D-032)",
+    "Six gauges in the check-in (calm added), up to 12 habits with a kind (good or bad) and a step; RC4 notes still read",
+    "lib/pb_ui: the screens as portable C++ (Today, one-tap log with Undo, minutes sheet, timed sessions with a rating, morning and evening routines, quick check-in, trends), English and French",
+    "Reader activity as a thin host for lib/pb_ui; card rewrite with a temporary file, then rename, and repair of today's note after a power cut",
+    "test/host/test_ui.cpp: the screens driven by taps on a card held in memory, including refused writes, midnight and a second tap before the redraw",
+    "tools/pbshots: every screen drawn to a PNG on a computer with the reader's font tables; 17 reference images in docs/img/pocket-habit-rc5",
+    "Firmware 0.6.0 compiles for the X4 Pro and fits the application slot; RC5 release folder with hashes and the source bundle",
+    "CI job builds the rc5 release folder and the screen images",
+    "docs/pocket-habit.md rewritten for RC5; ARCHITECTURE.md section and diagram; docs/pre-flash-readiness.md section 15 with the install steps (written, not run) and the device checks",
+    "Second Brain: decision D-032, pitfalls and the session journal proposed through the archivist"
+  ],
+  "changedFiles": [
+    ".github/workflows/ci.yml",
+    "ARCHITECTURE.md",
+    "BACKLOG.md",
+    "DECISIONS.md",
+    "Makefile",
+    "README.md",
+    "STATUS.md",
+    "devlog/index.html",
+    "devlog/loop-011.html",
+    "docs/crosspoint-integration.md",
+    "docs/img/pocket-habit-rc5/break.png",
+    "docs/img/pocket-habit-rc5/checkin.png",
+    "docs/img/pocket-habit-rc5/evening.png",
+    "docs/img/pocket-habit-rc5/kept.png",
+    "docs/img/pocket-habit-rc5/minutes.png",
+    "docs/img/pocket-habit-rc5/morning.png",
+    "docs/img/pocket-habit-rc5/painq.png",
+    "docs/img/pocket-habit-rc5/rate.png",
+    "docs/img/pocket-habit-rc5/routine.png",
+    "docs/img/pocket-habit-rc5/summary-fr.png",
+    "docs/img/pocket-habit-rc5/summary.png",
+    "docs/img/pocket-habit-rc5/tiles4.png",
+    "docs/img/pocket-habit-rc5/timer.png",
+    "docs/img/pocket-habit-rc5/today-fr.png",
+    "docs/img/pocket-habit-rc5/today.png",
+    "docs/img/pocket-habit-rc5/trends-30.png",
+    "docs/img/pocket-habit-rc5/undo.png",
+    "docs/pocket-habit.md",
+    "docs/pre-flash-readiness.md",
+    "docs/third-party-licenses.md",
+    "firmware/README.md",
+    "firmware/build.sh",
+    "firmware/crosspoint.lock",
+    "firmware/overlay/src/activities/network/PocketCheckInActivity.cpp",
+    "firmware/overlay/src/activities/network/PocketCheckInActivity.h",
+    "firmware/overlay/src/pocketbrain/HalNoteStore.cpp",
+    "firmware/overlay/src/pocketbrain/HalNoteStore.h",
+    "firmware/release.sh",
+    "lib/pb_mcp/include/pb/mcp/server.hpp",
+    "lib/pb_memory/host/folder_note_store.cpp",
+    "lib/pb_memory/host/folder_note_store.hpp",
+    "lib/pb_memory/host/memory_note_store.hpp",
+    "lib/pb_memory/include/pb/memory/habits.hpp",
+    "lib/pb_memory/include/pb/memory/note_store.hpp",
+    "lib/pb_memory/src/day_note.cpp",
+    "lib/pb_memory/src/habit_detail.hpp",
+    "lib/pb_memory/src/habit_tools.cpp",
+    "lib/pb_memory/src/habits.cpp",
+    "lib/pb_memory/src/memory_tools.cpp",
+    "lib/pb_ui/include/pb/ui/canvas.hpp",
+    "lib/pb_ui/include/pb/ui/habit_app.hpp",
+    "lib/pb_ui/include/pb/ui/strings.hpp",
+    "lib/pb_ui/src/app_detail.hpp",
+    "lib/pb_ui/src/habit_app.cpp",
+    "lib/pb_ui/src/habit_screens.cpp",
+    "lib/pb_ui/src/painter.cpp",
+    "lib/pb_ui/src/painter.hpp",
+    "lib/pb_ui/src/strings.cpp",
+    "loops/011-mission.md",
+    "loops/TRACKER.md",
+    "test/host/test_memory.cpp",
+    "test/host/test_ui.cpp",
+    "tools/pbmock/export-strings.js",
+    "tools/pbshots/README.md",
+    "tools/pbshots/host_canvas.cpp",
+    "tools/pbshots/host_canvas.hpp",
+    "tools/pbshots/pbshots.cpp",
+    "loops/011-report.json"
+  ],
+  "decisions": [
+    "D-032 (proposed by the agent, built; not yet reviewed by the owner): one day note that only the Pocket Habit screen rewrites; agents still only add notes",
+    "D-032: the screens live in a portable library (lib/pb_ui) so they can be tested and drawn on a computer before any device write",
+    "tools/pbshots carries a GPL-3.0-or-later label as the cautious choice, because it is built against the reader's font layout header (LGPLv3) and font tables; the libraries stay MIT",
+    "RC5 keeps to what logs; the dots view, the detail page, the Guide and the journal tab wait for RC6",
+    "The drink-size line of the simulator is not on the device: alcohol is a plain count",
+    "Owner, 2026-12-16: go for the RC5 build, and he asked to be told when to plug the device in; the install waits for his go"
+  ],
+  "tests": [
+    {
+      "command": "make test (g++ C++17, ASan and UBSan)",
+      "result": "passed",
+      "notes": "698 checks, 0 failures: test_core 55, test_mcp 209, test_memory 229, test_tls 27, test_ui 178; test_flashimg 8 tests OK"
+    },
+    {
+      "command": "test_memory: notes written by RC4 (check-in, habit log, habit config) are still read",
+      "result": "passed",
+      "notes": "RC4 fixtures in test/host/test_memory.cpp: five-gauge check-in, log notes, a config without kinds or steps"
+    },
+    {
+      "command": "test_ui: morning routine and evening routine completed by taps alone, values found in the notes written",
+      "result": "passed",
+      "notes": "card held in memory; the check-in note and the day note are read back and compared"
+    },
+    {
+      "command": "test_ui: one tap logs a habit, Undo, the day note is back to its earlier state",
+      "result": "passed",
+      "notes": "also: Undo walks back entry by entry; a second tap before the redraw lands on nothing"
+    },
+    {
+      "command": "test_memory: a logged zero and nothing logged give different history results",
+      "result": "passed",
+      "notes": "in the history of one day, a habit logged as 0 has the value 0 and a habit nobody logged has no value (test/host/test_memory.cpp)"
+    },
+    {
+      "command": "test_ui: a card that refuses writes",
+      "result": "passed",
+      "notes": "with a card in memory that refuses every write: the screen keeps the old values and shows a message"
+    },
+    {
+      "command": "make lint",
+      "result": "passed",
+      "notes": "strict warnings as errors over libraries, tools and tests"
+    },
+    {
+      "command": "make tidy (clang-tidy)",
+      "result": "passed",
+      "notes": "first run on lib/pb_ui found 16 issues (15 unchecked optional accesses, 1 string concatenation); all fixed; the full run then exits 0"
+    },
+    {
+      "command": "make format-check (clang-format 19)",
+      "result": "passed",
+      "notes": "exit 0 on the final files, generated string tables included"
+    },
+    {
+      "command": "make scan (public-safety scan)",
+      "result": "passed",
+      "notes": "230 files clean; changed files also searched by hand for private details"
+    },
+    {
+      "command": "make e2e (pairing and MCP over pinned HTTPS against the simulated device)",
+      "result": "passed",
+      "notes": "E2E PASS"
+    },
+    {
+      "command": "tools/pbshots: every RC5 screen drawn to an image in English and French with the reader's font tables",
+      "result": "passed",
+      "notes": "30 screens per language; no missing character; each English screen and the French sheet looked at next to the simulator's; the 17 reference images are byte-identical to a fresh run"
+    },
+    {
+      "command": "firmware/build.sh (pio run -e x4pro, compile only)",
+      "result": "passed",
+      "notes": "firmware.bin 5 738 624 bytes, limit 6 553 600; no compiler warning; RAM 34.9 %, flash 87.5 % of the gate"
+    },
+    {
+      "command": "firmware/release.sh rc5 on the clean commit fae1103",
+      "result": "passed",
+      "notes": "firmware.bin, firmware.elf, build-info.json, source bundle, SHA256SUMS; sha256sum -c: 4 of 4 OK; firmware.bin SHA-256 38d2d568cac421d6e140cc3c55a5d5d3e9657d22d322688f6bca9a8b976cac26, the same bytes as the earlier build of the working tree"
+    },
+    {
+      "command": "flashimg.py check-app <restore image> firmware.bin (offline, files only)",
+      "result": "passed",
+      "notes": "PASS, 0 fail, 1 known warning (ESP-IDF 6.1 bootloader, 5.5 app), as for RC1 to RC4, which run on the device"
+    },
+    {
+      "command": "Real use: Pocket Habit used on the reader the way its user will (taps on the device)",
+      "result": "not_run",
+      "notes": "needs the RC5 install, a write to the device that waits for the owner's go; carried over. Stand-ins run here: the screens driven by taps in host tests and every screen looked at as an image"
+    },
+    {
+      "command": "Device checks: look of the greys and frames, ghosting, touch-target sizes, opening and save times, notes on the card",
+      "result": "not_run",
+      "notes": "only the device can show them; listed in docs/pre-flash-readiness.md section 15"
+    },
+    {
+      "command": "CI run on the pushed branch (host, firmware release rc5, screen images)",
+      "result": "not_run",
+      "notes": "the workflow file was updated; its first run starts with the push and was not finished when this report was written"
+    }
+  ],
+  "blockers": [
+    "The RC5 install needs the owner: the reader plugged in and his go for that exact write. Until then every device check is not_run"
+  ],
+  "remainingWork": [
+    "Install RC5 on the owner's go, then the device checks of docs/pre-flash-readiness.md section 15: look of the greys and frames, ghosting, touch-target sizes, opening and save times, a full morning routine, a session, Undo, RC4 data in Trends, the Pocket Brain screen still serving",
+    "Owner's open choices (D-031, D-032): calm as a sixth gauge, +30 on deep work, Family as yes or no, yes/partly/no for the priority, the public label of the fourth bad habit",
+    "RC6: dots view and the other Trends pages, detail page, Guide, journal tab, final companion drawing",
+    "Documentation and site pass asked by the owner (backlog 14); Loops 008 to 010 still have no report file or devlog page; ARCHITECTURE.md does not yet cover Loops 005 to 010",
+    "Context for an unusual period (backlog 12)",
+    "PRs #3, #4 and #5 wait for the owner's decision to merge; this loop's PR is stacked on them"
+  ],
+  "recommendedNextSteps": [
+    "Owner: plug the reader in, attach it to WSL, and say go for the RC5 install",
+    "After the install: walk through the device checks together and note what the panel shows",
+    "Then choose between fixes from the device run, RC6 and the documentation pass"
+  ],
+  "reportedAt": "2026-12-16T23:55:15-05:00",
+  "submittedBy": "Claude Code (Fable 5.2), session Pocket Brain — Loop 001 — AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  }
+}
