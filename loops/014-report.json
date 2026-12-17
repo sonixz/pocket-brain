@@ -139,12 +139,12 @@
     {
       "command": "firmware/build.sh, firmware/release.sh, pio run",
       "result": "not_run",
-      "notes": "Out of this mission: lib/pb_portal is not copied into the firmware (firmware/build.sh names the libraries it takes), so the firmware bytes cannot change. CI will run them on the pull request."
+      "notes": "Not run on this computer. Out of this mission: lib/pb_portal is not copied into the firmware (firmware/build.sh names the libraries it takes), so the firmware bytes cannot change. CI ran them on the pull request and they passed (see the GitHub Actions entry)."
     },
     {
       "command": "make bench, make shots, make brand",
       "result": "not_run",
-      "notes": "Nothing they use changed. CI runs bench and shots."
+      "notes": "Not run on this computer; nothing they use changed. CI ran bench and shots on the pull request and they passed; brand is not part of CI."
     },
     {
       "command": "Anything on the reader (portal over real Wi-Fi, RAM during a write, time per request)",
@@ -157,9 +157,9 @@
       "notes": "Only headless Chromium is available here. Header sizes and behaviour with a single connection are unknown for them. Carried over."
     },
     {
-      "command": "GitHub Actions on this branch",
-      "result": "not_run",
-      "notes": "The workflow runs on GitHub once the branch is pushed and the pull request exists; no result was seen when this report was written."
+      "command": "GitHub Actions on pull request #10 (run 50132383565, commit 80f905d)",
+      "result": "passed",
+      "notes": "Seen after the push: the four jobs passed. « format, lint, test, public-safety scan » (format-check, lint, tidy, test, bench, e2e with the portal steps, scan, site) in 9m48s; « firmware build (X4 Pro, ESP32-S3; never uploaded) » in 1m57s; « CrossPoint + Pocket Brain firmware » (release candidate build, size gate, second build with the same bytes, screen images) in 14m16s; « secret scan (gitleaks) » in 16s. This entry was added in a follow-up commit; the run of that commit is not covered by it."
     }
   ],
   "blockers": [
@@ -176,7 +176,7 @@
     "On the reader, each with its own authorisation: RAM during a 64 KB write, time per request (0.45 s per MCP call was measured under RC2.1, network and TLS included), Chrome, Firefox and Safari on a computer and a phone against the single connection, the .local name on a phone.",
     "Figures quoted from RC2.1 (88 KB free internal RAM, largest block 47 KB, about 45 KB per handshake) are not re-measured under RC5.",
     "An OpenAPI description generated from the same routes, if the Desktop Hub stream wants one.",
-    "The pull request is based on loop-012a (pull request #8, still open); it needs a rebase once that is merged, and again after the Desktop Hub branch."
+    "Pull request #10 is a draft based on loop-012a (pull request #8, still open); it needs a rebase once that is merged, and again after the Desktop Hub branch (pull request #9)."
   ],
   "recommendedNextSteps": [
     "Owner: read devlog/loop-014.html and docs/web-portal.md, then answer the five questions; the answers decide the page's sign-in screen and whether portal writes to Pocket Habit notes stay.",
