@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="#try-it-in-a-browser"><b>Try it in a browser</b></a> ·
+  <a href="https://sonixz.github.io/pocket-brain/"><b>Try it in a browser</b></a> ·
   <a href="#where-it-stands">Where it stands</a> ·
   <a href="#put-it-on-a-reader">Put it on a reader</a>
 </p>
@@ -51,14 +51,14 @@ More screens and the note formats: [docs/pocket-habit.md](docs/pocket-habit.md).
 
 ## Try it in a browser
 
-You do not need a reader. The simulator is one HTML file with no build step:
+You do not need a reader. **[Open the site](https://sonixz.github.io/pocket-brain/)** and click the screen as you would touch the reader. Everything it shows is example data.
+
+The simulator is one HTML file with no build step, so it also runs from a copy of the repository:
 
 ```sh
 git clone https://github.com/sonixz/pocket-brain.git
 # then open pocket-brain/tools/pbmock/index.html in a browser
 ```
-
-Click the screen as you would touch the reader. Everything it shows is example data.
 
 The simulator is the design prototype. It is one step ahead of the firmware: its journal, its guide and its dot charts are not built yet ([docs/pocket-habit-ui.md](docs/pocket-habit-ui.md)).
 

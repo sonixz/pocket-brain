@@ -118,10 +118,10 @@ Screens are shown inside a line drawing of a reader: a rounded body, a screen an
 
 ## The GitHub About box
 
-These are settings of the repository. They are prepared here and applied by the owner.
+These are settings of the repository. They are prepared here and changed only on the owner's go, which he gave on 2026-12-17. Where each one stands is in the table below.
 
 - **Description:** `A life dashboard in your pocket: an e-ink device for your daily check-in, your habits and a notebook your AI agents can read. Local-first, plain Markdown, MCP.`
-- **Website:** the site's address, once it is online ([site.md](site.md)).
+- **Website:** `https://sonixz.github.io/pocket-brain/` ([site.md](site.md)).
 - **Topics** (GitHub allows 20; these 16 were chosen on what people already use):
 
   | Topic | Public repositories using it | Why |
@@ -138,30 +138,30 @@ These are settings of the repository. They are prepared here and applied by the 
 
 GitHub has no categories for a repository: the topics are its tags, and the description, the website and the image are the rest of what a visitor sees before the README.
 
-### What a visitor sees, read on 2026-12-17
+### What a visitor sees, 2026-12-17
 
-| Place | Today | After the steps below |
+| Place | Before the owner's go | After it, the same day |
 |---|---|---|
-| Front page | The old README: `main` is 21 commits behind the Loop 012 branch | The new front page |
-| Description | « Open-source local-first E Ink knowledge device for humans and AI agents » | The description above |
-| Topics | None | The 16 above |
-| Website | None | The site's address |
-| Link preview | GitHub's automatic card | [brand/social-preview.png](brand/social-preview.png) |
-| Site | Not online: GitHub Pages is off | Expected at `https://sonixz.github.io/pocket-brain/` |
-| Releases | None | One, when RC5 has been checked on a reader (the owner's call) |
-| Wiki and Projects | Turned on, unused: the wiki holds no page | Off, unless the owner wants them |
-| Community files | Licence, contributing guide, security policy. No code of conduct, no issue or pull request template: GitHub's community profile gives 71% | For a later loop |
+| Front page | The old README: `main` was 21 commits behind | **The new front page.** Pull requests #3 to #7 are merged |
+| Description | « Open-source local-first E Ink knowledge device for humans and AI agents » | **Applied** |
+| Topics | None | **Still none.** GitHub answered every attempt with a server error (500), through both of its interfaces. To try again, or to add by hand in the About box |
+| Website | None | Not set yet |
+| Link preview | GitHub's automatic card | Not uploaded yet |
+| Site | Not online: GitHub Pages was off | **Online** at `https://sonixz.github.io/pocket-brain/` |
+| Releases | None | None. One when RC5 has been checked on a reader (the owner's call) |
+| Wiki and Projects | Turned on, unused: the wiki holds no page | Unchanged |
+| Community files | Licence, contributing guide, security policy. No code of conduct, no issue or pull request template: GitHub's community profile gives 71% | Unchanged; for a later loop |
 
 ### The steps, in order
 
 Each one is the owner's decision.
 
-1. **Merge pull requests #3 to #7**, as merge commits: they are stacked, so squashing one would break the next. Everything else depends on this step, because GitHub shows the README of `main`, the README's own command clones `main`, and the site workflow can be started only once it is on `main`.
-2. **Description and topics**, from the texts above.
-3. **The site**: turn GitHub Pages on, run the workflow once, open the address on a phone ([site.md](site.md)).
-4. **Website**: put the site's address in the About box, and make « Try it in a browser » in the README a direct link.
-5. **Social preview**: upload the image by hand in the settings page.
-6. **Tidy**: untick « Releases » and « Packages » in the About box while there are none, and turn off the unused Wiki and Projects tabs.
+1. **Merge pull requests #3 to #7.** Done on 2026-12-17, one merge commit each.
+2. **Description and topics.** The description is applied. The topics are not: see the table.
+3. **The site.** Done on 2026-12-17: GitHub Pages is on and the workflow ran once ([site.md](site.md)).
+4. **Website.** The README links to the site. To do: put the address in the About box.
+5. **Social preview.** To do: upload the image by hand in the settings page.
+6. **Tidy.** To do: untick « Releases » and « Packages » in the About box while there are none, and turn off the unused Wiki and Projects tabs.
 
 ## A line for VISION.md (for the owner)
 

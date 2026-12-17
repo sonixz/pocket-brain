@@ -272,7 +272,7 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
 - **Still to confirm by the owner:** the choices carried from D-031 that RC5 builds as proposed: calm as a sixth gauge, +30 on deep work, Family as yes or no, « yes, partly, no » for the priority, seven good habits by default.
 - **Who decides:** the owner. He asked for RC5; the storage and the split into RC5 and RC6 were proposed and built by the agent in Loop 011.
 
-## D-033 · The identity of the repository: one sentence, three ideas, the screen's own look — partly decided (2026-12-17): the look and the sentence chosen by the owner, the rest proposed; built in Loop 012
+## D-033 · The identity of the repository: one sentence, three ideas, the screen's own look — decided (2026-12-17): the owner chose the look and the sentence, then gave the go to merge and to put the site online; built in Loop 012
 - **Context:** on 2026-12-17 the owner asked for « une bonne passe d'identité numérique sur notre repo » and wanted it « vraiment plus enjoué, plus clean, plus le fun ». The README still said release candidate 1 and « never run on a device », it had no image, and the GitHub About box held one line.
 - **What is proposed (direction A, in [docs/brand.md](docs/brand.md)):**
   - **One sentence.** First proposed: *A second brain that fits in your pocket and never pings you.* Chosen by the owner: *Your life dashboard, in your pocket. No cloud, no pings.* (his answer is below).
@@ -296,9 +296,11 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - the companion is drawn in two places with the same numbers: `lib/pb_ui/src/painter.cpp` and `tools/brand/mark.py`;
   - the composed images depend on the browser that draws them; another version may differ by a few pixels;
   - the simulator on the site is the design prototype, one step ahead of the firmware. The pages say it.
-- **Not done, on purpose:** no setting of the GitHub repository was changed (description, topics, website, social preview, Pages), and [VISION.md](VISION.md) was not edited. The texts are ready in [docs/brand.md](docs/brand.md).
+- **Not done during the loop, on purpose:** no setting of the GitHub repository was changed (description, topics, website, social preview, Pages) before the owner's go, below. [VISION.md](VISION.md) is not edited. The texts are ready in [docs/brand.md](docs/brand.md).
 - **Who decides:** the owner. He asked for the identity and agreed to be shown two directions.
 - **The owner's answer, 2026-12-17:**
   - **The look and the mark:** « j'adore l'identité, j'adore ça », then « le petit avatar, là, j'adore ça ». He named no direction; the mark he praises is direction A's. Taken as his choice of direction A unless he says otherwise.
   - **The sentence:** he first asked « Je me demande si c'est vraiment un second brain ». The usual meaning of the words is a system to capture and find knowledge; what the device does every day is follow the day. Four sentences were shown to him ([docs/brand.md](docs/brand.md)); the agent recommended *A pocket companion that remembers your day and never pings you.* He chose the third: « Pour la bannière, […] pour le hero, j'aurais pris la troisième », that is *Your life dashboard, in your pocket. No cloud, no pings.* The name stays. The README, the site and the link-preview card carry it.
-  - **Still proposed, not answered:** the neutral habit label on public pages, the site, the texts for the About box, the line for VISION.md.
+  - **The go:** he asked « T'es-tu capable de mettre le repo à jour? ». Offered four choices, he took « Tout mettre à jour »: merge pull requests #3 to #7 into `main`, apply the description and the 16 topics, turn GitHub Pages on and put the site online. That choice also said that the habit label stays as it is in the source code.
+  - **Done the same day:** the five pull requests merged, one merge commit each; the description applied; GitHub Pages on and the site online and checked ([docs/site.md](docs/site.md)). **Not done:** the topics, because GitHub answered every attempt with a server error.
+  - **Still proposed, not answered:** the neutral habit label on the public pages and images, the website field and the link-preview image of the About box, the line for VISION.md.
