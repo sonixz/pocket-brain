@@ -57,6 +57,8 @@ The diagram shows who can talk to the notebook. Agents on the home network reach
 | `firmware/` | Pinned CrossPoint + 3 patches + overlay (`PocketBrainActivity`, `HalNoteStore` on the microSD) + the MIT libraries → x4pro image, size gate | **Builds in CI (003); never uploaded** |
 | `lib/pb_tls` | Device identity on mbedTLS 3.6.6: EC P-256 key, self-signed certificate, SPKI SHA-256 pin | **Built (004)** |
 | `lib/pb_mcp` rate limit | Back-off per client address on bad tokens and pairing codes (429, Retry-After) | **Built (004)** |
+| `lib/pb_portal` | The web portal's core (D-040 to D-045): sign-in code and one session, idle stop, request guard and security headers, note revision and check, routes `/portal` and `/portal/api/v1/…`. Owns no socket; linked into `pbsim`, **not into the firmware** | **Built (014), host-tested; not on the reader** |
+| `test/fixtures/portal-api` | The portal API as replayable exchanges, shared with the Desktop Hub | **Built (014)** |
 | `tools/pb-pair.sh` | One-command pairing from the QR text over pinned HTTPS; token saved 0600 | **Built (004)** |
 | Device agent server (`firmware/overlay`) | `esp_https_server` on 8765, mDNS, pairing QR with pin, approve/deny, agent list, NVS persistence | **Compiled (004); never run** |
 | `lib/pb_memory` habits | Check-in, log, journal and config notes under `Areas/Habits/`; the day note and its `NoteReplacer`; history over both; the `pb_habit_*` tools | **Built (008 to 011)**; day note not yet on the device |
@@ -144,6 +146,44 @@ Details: [docs/pocket-habit.md](docs/pocket-habit.md).
 | Unsupported version | 400, `-32022` with `supported` and `requested` | — |
 
 Sources: [MCP specification](https://modelcontextprotocol.io/specification) (revisions 2026-07-28 and 2025-11-25, read 2026-12-15).
+
+## Web portal on the reader (specified and host-tested, Loop 014)
+
+The portal is the owner's own way in, from a browser on the same Wi-Fi: a third door next to the reader's screens and the agents' MCP. It is specified in four documents ([overview and constraints](docs/web-portal.md), [API](docs/web-portal-api.md), [security](docs/web-portal-security.md), [data](docs/web-portal-data.md)) and its core is built as a library. **No firmware file uses it yet.**
+
+```mermaid
+---
+title: The portal's layers and who hosts them (scope: lib/pb_portal built and host-tested in Loop 014, firmware host not built) · Last reviewed: 2026-12-17
+---
+flowchart TD
+  subgraph hosts["Who feeds it a parsed request"]
+    sim["tools/pbsim over HTTPS: built"]
+    tests["test_portal and the fixtures: built"]
+    fw["PocketBrainService on the reader: not built"]
+  end
+  subgraph lib["lib/pb_portal"]
+    guard["Request guard: Host, Origin, Sec-Fetch-Site"]
+    auth["PortalAuth: code, one session, CSRF, expiry"]
+    routes["Routes: session, notes list, read, write, import check"]
+    check["check_note and the revision"]
+    guard --> auth --> routes --> check
+  end
+  sim --> guard
+  tests --> guard
+  fw -.-> guard
+  routes --> store["NoteStore: list, read, create"]
+  check --> replacer["NoteReplacer: replace, after a copy to .pocketbrain/history"]
+  routes --> idle["IdleStop: stops the server after 15 quiet minutes"]
+```
+
+Read it from the top: a host hands the library a request it has already parsed; the request passes the guard, then the session, then a route; a write is checked before it reaches the card. Solid arrows are built and tested on a computer; the dotted arrow is the firmware integration, which waits for the owner's go.
+
+| Rule | Where it is enforced |
+|---|---|
+| The portal and MCP share the server and nothing else: neither door's token opens the other | `PortalService` never sees the token store; `test_isolation` |
+| A note is replaced only for the revision that was read (SHA-256 of its bytes), and the replaced version is kept first | `PortalService::write_note` (D-043) |
+| Nothing is written that Pocket Habit or the search could not read back | `check_note` uses the parsers of `lib/pb_core` and `lib/pb_memory` |
+| The reader stays thin: one page in one file, one request at a time, exports built by the client | D-044; [docs/web-portal.md](docs/web-portal.md) §4 |
 
 ## Constraints
 
