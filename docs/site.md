@@ -38,10 +38,14 @@ CI runs `make site` on every pull request.
 
 ## Turn it on (owner only)
 
+0. **First, the workflow has to be on the `main` branch.** GitHub offers « Run workflow » only for a workflow file that is on the default branch, and this one arrives there with the pull request of Loop 012. On 2026-12-17 GitHub lists only the `ci` workflow.
 1. On GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-2. **Actions → site → Run workflow**, on the `main` branch.
+2. **Actions → site → Run workflow**, on the `main` branch. The job that publishes refuses any other branch.
 
 The workflow is [.github/workflows/pages.yml](../.github/workflows/pages.yml). It starts only by hand. It was written and read through, and it has never run: it cannot before step 1.
+
+- Its token can only read the repository; the publishing job alone gets the right to write to Pages.
+- Its four actions are pinned to a commit, and Dependabot proposes their updates.
 
 After the first run:
 

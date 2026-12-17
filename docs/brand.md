@@ -122,8 +122,46 @@ These are settings of the repository. They are prepared here and applied by the 
 
 - **Description:** `A life dashboard in your pocket: an e-ink device for your daily check-in, your habits and a notebook your AI agents can read. Local-first, plain Markdown, MCP.`
 - **Website:** the site's address, once it is online ([site.md](site.md)).
-- **Topics:** `e-ink` `esp32-s3` `firmware` `second-brain` `habit-tracker` `mcp` `local-first` `markdown` `para-method` `xteink`
+- **Topics** (GitHub allows 20; these 16 were chosen on what people already use):
+
+  | Topic | Public repositories using it | Why |
+  |---|---|---|
+  | `e-ink`, `e-paper`, `ereader` | 1 654 · 706 · 557 | What the device is. |
+  | `xteink`, `crosspoint` | 152 · 70 | Small, and exactly the people who own this reader or run this firmware. |
+  | `esp32`, `esp32-s3`, `firmware`, `platformio` | 34 238 · 5 274 · 9 636 · 6 123 | How it is built. |
+  | `habit-tracker`, `quantified-self` | 2 900 · 817 | Your day. |
+  | `markdown`, `local-first`, `second-brain` | 51 483 · 43 980 · 3 228 | Your notes. « second-brain » is no longer in the sentence; as a topic it still helps people who look for one. |
+  | `mcp`, `mcp-server` | 157 315 · 57 622 | Your AI. |
+
+  Counts read from GitHub's search on 2026-12-17. They say how many repositories carry a topic, which is a hint of how often it is browsed, not a measure of visitors. `life-dashboard` (27) and `para-method` (93) were left out as too small to help.
 - **Social preview:** upload [brand/social-preview.png](brand/social-preview.png) (Settings → General → Social preview).
+
+GitHub has no categories for a repository: the topics are its tags, and the description, the website and the image are the rest of what a visitor sees before the README.
+
+### What a visitor sees, read on 2026-12-17
+
+| Place | Today | After the steps below |
+|---|---|---|
+| Front page | The old README: `main` is 21 commits behind the Loop 012 branch | The new front page |
+| Description | « Open-source local-first E Ink knowledge device for humans and AI agents » | The description above |
+| Topics | None | The 16 above |
+| Website | None | The site's address |
+| Link preview | GitHub's automatic card | [brand/social-preview.png](brand/social-preview.png) |
+| Site | Not online: GitHub Pages is off | Expected at `https://sonixz.github.io/pocket-brain/` |
+| Releases | None | One, when RC5 has been checked on a reader (the owner's call) |
+| Wiki and Projects | Turned on, unused: the wiki holds no page | Off, unless the owner wants them |
+| Community files | Licence, contributing guide, security policy. No code of conduct, no issue or pull request template: GitHub's community profile gives 71% | For a later loop |
+
+### The steps, in order
+
+Each one is the owner's decision.
+
+1. **Merge pull requests #3 to #7**, as merge commits: they are stacked, so squashing one would break the next. Everything else depends on this step, because GitHub shows the README of `main`, the README's own command clones `main`, and the site workflow can be started only once it is on `main`.
+2. **Description and topics**, from the texts above.
+3. **The site**: turn GitHub Pages on, run the workflow once, open the address on a phone ([site.md](site.md)).
+4. **Website**: put the site's address in the About box, and make « Try it in a browser » in the README a direct link.
+5. **Social preview**: upload the image by hand in the settings page.
+6. **Tidy**: untick « Releases » and « Packages » in the About box while there are none, and turn off the unused Wiki and Projects tabs.
 
 ## A line for VISION.md (for the owner)
 

@@ -5,14 +5,14 @@
   "summary": "Loop 012 gives the repository an identity: one sentence, three ideas, a voice, the companion of the Today page as the mark, a README that is a front page, and a site whose drawn reader holds the live simulator. The owner was shown two directions on a private preview page and answered during the loop: he loves the look and the mark (direction A, carried by the branch); he questioned « second brain » and, from four sentences put in front of him, chose the third: « Your life dashboard, in your pocket. No cloud, no pings. » The README, the site and the link card carry it. The rest is proposed. The site was assembled and used in a real browser on this computer at 390 and 1280 pixels; it is not online. Not run and carried over: the README as github.com shows it (main is four pull requests behind), a real phone and other browsers, the Pages workflow (Pages is off). No GitHub repository setting was changed, no pull request was merged and no command touched the reader.",
   "delivered": [
     "Preview page for the owner (private artifact, design canvas): direction A « Sprout » and direction B « Plain ink », each with the top of the README and the social card, a before-and-after of the first lines, and, after his answer, a board with four possible sentences.",
-    "docs/brand.md: what Pocket Brain is, the sentence, the three ideas, the voice with before and after, the look (mark, colours, type, the drawn reader), what an image may claim, the texts for the GitHub About box, a proposed line for VISION.md, direction B kept.",
+    "docs/brand.md: what Pocket Brain is, the sentence, the three ideas, the voice with before and after, the look (mark, colours, type, the drawn reader), what an image may claim, the texts for the GitHub About box, a proposed line for VISION.md, direction B kept; 16 topics chosen on how many public repositories use each; what a visitor sees today and the six steps to change it, in order.",
     "docs/brand/: the mark as SVG (light, dark, icon), ten demo screens drawn by pbshots --demo, the front image hero.png and the 1280 x 640 social-preview.png; all redrawn by make brand (tools/brand/).",
     "README.md rewritten as a front page: mark, sentence, image, three ideas, four screens, try it in a browser, where it stands dated 2026-12-17 (RC4 on a device, RC5 built and not installed), the install warning, one explained diagram, developer commands, documents, licences.",
     "docs/development.md: the developer content of the old README (prerequisites, commands, repository map, card check, MCP simulator, firmware build, remote access), with the stale claims corrected.",
     "site/index.html and tools/site/build.sh: a landing page with the live simulator in a drawn reader, the simulator page and the devlog, assembled by make site into build/site. The build fails if a page loads anything from another host or points to a file that is not in the site.",
     "The simulator no longer asks Google Fonts for its typeface: the Ubuntu variable font is in tools/pbmock/fonts/, unmodified, with its licence (Ubuntu Font Licence 1.0).",
     "A neutral demo set of habits for public pages: pbshots --demo and a data-demo attribute for the simulator on the site replace one habit label by « Sweets » through the product's own configuration. Firmware unchanged.",
-    ".github/workflows/pages.yml: a GitHub Pages workflow that starts only by hand. Never run: Pages is not turned on. docs/site.md gives the owner's two steps.",
+    ".github/workflows/pages.yml: a GitHub Pages workflow that starts only by hand. Its token can only read; its four actions are pinned to a commit; it publishes from main only. Never run: Pages is not turned on and the file is not on main yet. docs/site.md gives the owner's steps.",
     "make brand and make site; make site added to the CI host job; the Makefile now runs built programs by full path, so BUILD can be a folder outside the repository.",
     "DECISIONS.md D-033 (partly decided), STATUS.md, BACKLOG.md item 14, ARCHITECTURE.md and INFRASTRUCTURE.md rows, docs/third-party-licenses.md, loops/TRACKER.md, devlog/loop-012.html and its index entry.",
     "devlog/loop-011.html: a table that was 4 pixels too wide on a phone now wraps."
@@ -164,7 +164,7 @@
     {
       "command": "CI on pull request #7",
       "result": "passed",
-      "notes": "Run 50070189710 on commit 2eb5c00: 4 of 4 jobs succeeded (host checks with make site, skeleton build, CrossPoint firmware built twice, gitleaks). The firmware image is 5 738 624 bytes with the same SHA-256 as RC5 (38d2d568...): this loop did not change the firmware. The two later commits (report and devlog; the owner's sentence in the pages) change no firmware or library code; their runs are not covered here."
+      "notes": "Run 50070189710 on commit 2eb5c00: 4 of 4 jobs succeeded (host checks with make site, skeleton build, CrossPoint firmware built twice, gitleaks). The firmware image is 5 738 624 bytes with the same SHA-256 as RC5 (38d2d568...): this loop did not change the firmware. Runs 50073363712 (81b2559) and 50075533183 (5e762ef, the owner's sentence): 4 of 4 jobs succeeded as well. The commit after them changes the site workflow, two documents and the backlog; its run is not covered here."
     },
     {
       "command": "README as github.com shows it, light and dark",
@@ -208,7 +208,7 @@
     "Owner: merge the stacked pull requests so the front page shows on GitHub, then the About box and Pages.",
     "Owner: say whether the fourth bad habit's label may be shown in public."
   ],
-  "reportedAt": "2026-12-17T09:24:51-05:00",
+  "reportedAt": "2026-12-17T10:13:40-05:00",
   "submittedBy": "Claude Code (Fable 5.2), session Pocket Brain — Loop 001 — AUTO",
   "cost": {
     "durationSeconds": null,
