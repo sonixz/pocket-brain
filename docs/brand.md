@@ -2,7 +2,10 @@
 
 How the project introduces itself: what it says, how it sounds and what it looks like. One page, so that the README, the site and the screens tell the same story.
 
-> **Status on 2026-12-17: proposed (D-033).** The owner asked for an identity that is « plus enjoué, plus clean, plus le fun » and was shown two directions. This page describes direction A, which the branch carries until he chooses. Direction B is kept at the end.
+> **Status on 2026-12-17 (D-033).** The owner asked for an identity that is « plus enjoué, plus clean, plus le fun » and was shown two directions. This page describes direction A; direction B is kept at the end.
+>
+> - **The look and the mark:** liked by the owner in his own words the same day (« j'adore l'identité », « le petit avatar, j'adore ça »). Taken as his choice of direction A unless he says otherwise.
+> - **The sentence:** open. He wonders whether « second brain » is the right word. See [The sentence is open](#the-sentence-is-open).
 
 ## What Pocket Brain is
 
@@ -21,6 +24,24 @@ Three ideas, always in this order:
 « Your day » comes first because it is the reason to pick the device up every day. The notebook and the agents are what make it more than a habit tracker.
 
 This serves the promise in [VISION.md](../VISION.md): *Your notes, in your pocket, in plain files, reachable by your own AI only when you allow it.* It does not replace it.
+
+### The sentence is open
+
+On 2026-12-17 the owner asked: « Je me demande si c'est vraiment un second brain ». The question is fair.
+
+- **What the words usually mean.** A « second brain » is a personal system to capture, organise and find knowledge again. The notebook and the agents fit that.
+- **What the device is used for every day.** A morning check-in, habits logged in one tap and their trends: the day, more than knowledge.
+
+The name **Pocket Brain** stays in every case. Four sentences were put in front of the owner:
+
+| | Sentence | What it says |
+|---|---|---|
+| 1 | A second brain that fits in your pocket and never pings you. | The current one. It promises a knowledge system. |
+| 2 | A pocket companion that remembers your day and never pings you. | Recommended. It puts the day and the companion first. « Second brain » stays in the repository's topics, to be found. |
+| 3 | Your life dashboard, in your pocket. No cloud, no pings. | The owner's own words for the product. Clear, and colder. |
+| 4 | The pocket side of your second brain. | True for someone who already has a second brain elsewhere. |
+
+Until he chooses, the README, the site and the images carry sentence 1.
 
 ## Voice
 

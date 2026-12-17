@@ -12,7 +12,7 @@ python3 -m http.server 8000 --directory build/site --bind 127.0.0.1
 # then open http://127.0.0.1:8000/
 ```
 
-Opening `build/site/index.html` straight from the disk also works in most browsers.
+Opening `build/site/index.html` straight from the disk also works. This was checked in Chromium only; another browser may refuse the frame that holds the live simulator, and then the page shows a still image instead.
 
 ## What is in it
 
@@ -55,6 +55,7 @@ On 2026-12-17, with the site served from `build/site` on 127.0.0.1 and opened in
 - no request to any other host, no failed request, no error in the console;
 - no horizontal scrolling on the landing page, the simulator page, the devlog index and its ten pages; every image of the devlog pages loads;
 - a tap on the **+10** of the Break tile changes the screen, both in the reader on the landing page and on the simulator page;
-- the simulator's typeface is loaded from the site.
+- the simulator's typeface is loaded from the site;
+- opened straight from the disk, without a server, the landing page still shows the live simulator and answers a click.
 
 Not checked: a real phone, Safari and Firefox, and the site once it is online.

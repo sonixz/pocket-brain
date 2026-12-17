@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Brain · Loop 012 — An identity for the repository</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+.shots{display:flex;flex-wrap:wrap;gap:12px}.shots figure{margin:0;width:200px}.shots img{width:200px;border:1px solid var(--line);border-radius:6px;display:block}.shots figcaption{font-size:13px;color:var(--muted);margin-top:4px}
+.pair{display:flex;flex-wrap:wrap;gap:14px}.pair figure{margin:0;flex:1 1 300px;min-width:0}img.wide{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}img.phone{width:230px;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 012 — An identity for the repository</h1>
+<p class="lead">2026-12-17 · What Pocket Brain is, said in one sentence, with a face, a front page and a site where a visitor can tap the screens. The owner saw two directions and answered the same day: <strong>he loves the look and the little companion, and wonders whether « second brain » is the right word</strong>. So the sentence is open. No setting of the GitHub repository was changed, the site is not online, and nothing was run on the reader.</p>
+
+<h2>Why</h2>
+<blockquote>« J'aimerais ça vraiment être dynamique là-dedans, là, vraiment plus enjoué, plus clean, plus le fun. »</blockquote>
+<p>The front page of the repository still said release candidate 1 and « never run on a device », when release candidate 4 runs on the owner's reader. It had no image. A visitor could not tell in ten seconds what the thing is, or why it is nice.</p>
+
+<h2>One sentence, three ideas</h2>
+<p><strong>A second brain that fits in your pocket and never pings you.</strong></p>
+<ul>
+  <li><strong>Your day.</strong> Check in, log a habit in one tap, look back. This is Pocket Habit, and it comes first because it is the reason to pick the device up every day.</li>
+  <li><strong>Your notes.</strong> Markdown files on a card you own.</li>
+  <li><strong>Your AI.</strong> Agents come in only when you say so, approved on the device.</li>
+</ul>
+
+<h2>Two directions for the owner</h2>
+<p>The owner chooses from a private preview page with both directions side by side. The branch carries direction A, the recommended one, until he does.</p>
+<div class="pair">
+  <figure><img class="wide" src="../docs/brand/social-preview.png" alt="Direction A: the companion's face as the mark, the name, the sentence and a drawn reader showing the Today page"><figcaption>A · Sprout. The companion of the Today page becomes the mark. Warm voice.</figcaption></figure>
+  <figure><img class="wide" src="img/loop-012/direction-b.png" alt="Direction B: the name in lower case beside a block of grey dither, the sentence Your day, your notes, your AI when you say so, and a drawn reader"><figcaption>B · Plain ink. No companion, the name in lower case, a drier voice.</figcaption></figure>
+</div>
+<p>Both use only what the screen itself has: black, e-ink paper, and the panel's grey as a pattern of dots. There is no accent colour.</p>
+
+<h2>The owner's answer</h2>
+<blockquote>« J'adore l'identité, j'adore ça. » … « Le petit avatar, là, j'adore ça. »</blockquote>
+<blockquote>« Je me demande si c'est vraiment un second brain. »</blockquote>
+<p>The look and the mark are his: that is direction A. The sentence is not settled, and his doubt is fair. A « second brain » usually means a system to capture and find knowledge. What the device does every day is follow the day. Four sentences are now on the preview page and in <code>docs/brand.md</code>; the name stays in all four.</p>
+<table>
+  <tr><th></th><th>Sentence</th><th>What it says</th></tr>
+  <tr><td>1</td><td>A second brain that fits in your pocket and never pings you.</td><td>The current one. It promises a knowledge system.</td></tr>
+  <tr><td>2</td><td>A pocket companion that remembers your day and never pings you.</td><td>Recommended. The day and the companion first.</td></tr>
+  <tr><td>3</td><td>Your life dashboard, in your pocket. No cloud, no pings.</td><td>The owner's own words for the product. Clear, and colder.</td></tr>
+  <tr><td>4</td><td>The pocket side of your second brain.</td><td>True for someone who already has a second brain elsewhere.</td></tr>
+</table>
+<p>The pages carry sentence 1 until he chooses.</p>
+
+<h2>What was built</h2>
+<ul>
+  <li><strong>The README is a front page.</strong> The sentence, an image of three screens, the three ideas, four screens, a way to try it, where the project really stands, the install warning, one diagram. The developer detail moved to <code>docs/development.md</code>.</li>
+  <li><strong>A brand guide</strong>, <code>docs/brand.md</code>: the sentence, the voice with before and after, the look, what an image may claim, and the texts for GitHub's About box.</li>
+  <li><strong>The mark and the images</strong>, redrawn by <code>make brand</code>. The mark is drawn from the same numbers as the companion in the firmware.</li>
+  <li><strong>A site</strong>, assembled by <code>make site</code>: a landing page whose drawn reader holds the live simulator, the simulator page, and this devlog.</li>
+  <li><strong>A workflow for GitHub Pages</strong>, started only by hand. It has never run: Pages is off, and turning it on is the owner's setting.</li>
+</ul>
+<div class="pair">
+  <figure><img class="wide" src="img/loop-012/readme-light.png" alt="The top of the new README in a light theme: the mark, the name, the sentence, three links and three screens on drawn readers"><figcaption>The README, light theme</figcaption></figure>
+  <figure><img class="wide" src="img/loop-012/readme-dark.png" alt="The same README top in a dark theme, with the light version of the mark"><figcaption>The README, dark theme</figcaption></figure>
+</div>
+<p>These two images are the README passed through GitHub's own Markdown renderer and opened in a browser, with a style sheet that imitates GitHub's. They are not screenshots of github.com: the new README is not on the main branch yet.</p>
+<div class="pair">
+  <figure><img class="wide" src="img/loop-012/site-desktop.png" alt="The landing page on a desktop: the sentence on the left, two buttons, and a drawn reader with the live Today page on the right"><figcaption>The site at 1280 pixels. The reader on the right is the live simulator.</figcaption></figure>
+  <figure style="flex:0 1 230px"><img class="phone" src="img/loop-012/site-phone.png" alt="The landing page on a phone: the name, the sentence, two buttons and the top of the drawn reader"><figcaption>At 390 pixels</figcaption></figure>
+</div>
+
+<h2>What the work found</h2>
+<ul>
+  <li><strong>The simulator asked Google for its typeface.</strong> On a public page, that sends every visitor's address to another host, against « no cloud ». The Ubuntu typeface now comes with the page.
+    <ul><li>Its licence counts a change of format as a modified version that must be renamed. So the file is shipped exactly as Canonical distributes it, about 1 MB, and not converted to a smaller format.</li></ul>
+  </li>
+  <li><strong>One habit label belongs to its user.</strong> The owner has not said whether it may be shown in public. Every public image and the site's simulator show a neutral example instead, « Sweets », through the configuration the product already has. The firmware is unchanged.</li>
+  <li><strong>GitHub shows the README of the main branch</strong>, and main is four pull requests behind. The new front page is invisible on GitHub until the owner merges them.</li>
+  <li><strong>The devlog pages pointed outside the site.</strong> Their images and their links to documents led nowhere once copied. The site build now rewrites them and fails on any link that leads to a missing file. The Loop 011 page was also 4 pixels too wide on a phone.</li>
+  <li><strong><code>make shots</code> failed with a build folder outside the repository.</strong> Fixed, with the new <code>make brand</code>.</li>
+</ul>
+
+<h2>Real use</h2>
+<p>The site was assembled, served on this computer and opened in a real browser (headless Chromium) at 390 and 1280 pixels wide:</p>
+<ul>
+  <li>no request to any other host, no failed request, no error in the console;</li>
+  <li>no sideways scrolling on the landing page, the simulator page and the ten devlog pages;</li>
+  <li>a tap on the <strong>+10</strong> of the Break tile changes the screen, in the reader of the landing page and on the simulator page;</li>
+  <li>the README's own instruction was followed on a fresh clone of the pushed branch: the simulator file, opened from the disk, loads its typeface from the repository, asks no host for anything and answers a click.</li>
+</ul>
+<p><strong>Not done:</strong> a real phone, Safari and Firefox; the site online; the README as github.com shows it; and the preview page as the owner sees it. Whether he can choose in two minutes is his to say.</p>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
+  <tr><td><code>make test</code> (ASan and UBSan)</td><td>passed</td><td>698 checks in five programs, 0 failures; 8 tool tests. A first run stopped before any test: the Makefile could not run programs from a build folder outside the repository. Fixed, then run again</td></tr>
+  <tr><td><code>make lint</code>, <code>make format-check</code>, <code>make tidy</code></td><td>passed</td><td>strict warnings as errors; clang-tidy clean on 27 files</td></tr>
+  <tr><td><code>make e2e</code></td><td>passed</td><td>pairing and MCP calls over pinned HTTPS against the simulated device</td></tr>
+  <tr><td><code>make scan</code></td><td>passed</td><td>267 files, run alone before each push</td></tr>
+  <tr><td>Search for the private words, addresses, home paths and identifiers</td><td>passed</td><td>nothing in what this loop added. Two matches are the simulator's example drink size, in the repository since Loop 010</td></tr>
+  <tr><td><code>make site</code></td><td>passed</td><td>37 files; no page loads from another host; every local link leads to a file. A page with a broken link makes the build fail, as it should</td></tr>
+  <tr><td><code>make brand</code>, then compare with the files in the repository</td><td>passed</td><td>no difference after a fresh run. Without <code>--demo</code>, the screens are byte for byte those of Loop 011</td></tr>
+  <tr><td>The site in a real browser, 390 and 1280 pixels</td><td>passed</td><td>served with the command of <code>docs/site.md</code>; no request to another host, no failed request, no console error, no sideways scrolling, taps change the screen, ten devlog pages open with their images</td></tr>
+  <tr><td>The README through GitHub's Markdown renderer, light and dark</td><td>passed</td><td>no missing image; the mark changes with the theme; the warning block and the diagram block are recognised; looked at</td></tr>
+  <tr><td>Links of the README, <code>brand.md</code>, <code>development.md</code>, <code>site.md</code></td><td>passed</td><td>every relative link and anchor leads to a file; the 8 web addresses were opened and answer</td></tr>
+  <tr><td>The README's diagram</td><td>passed</td><td>loop0 diagram check: no issue</td></tr>
+  <tr><td>A fresh clone of the pushed branch</td><td>passed</td><td>the font has the same SHA-256, the scripts are executable, <code>make site</code> works, and the simulator opened from the disk answers a click, as the README says</td></tr>
+  <tr><td>Repository settings, read only</td><td>passed</td><td>description unchanged, no website, no topics, no social preview image, Pages off</td></tr>
+  <tr><td>CI run on the pull request</td><td>passed</td><td>4 of 4 jobs on the first commit of this loop, with <code>make site</code>. The firmware built there has the same bytes as RC5: this loop did not change it</td></tr>
+  <tr><td>The README on github.com</td><td>not_run</td><td>this branch is not main</td></tr>
+  <tr><td>A real phone, Safari, Firefox; the site online; the Pages workflow</td><td>not_run</td><td>Pages is off; only one browser engine is installed here</td></tr>
+  <tr><td>The owner chooses between the two directions in under two minutes</td><td>not_run</td><td>not measured. He answered the same day that he loves the identity and the mark, and named no direction. The preview page was not opened here as he sees it</td></tr>
+  <tr><td>Anything on the reader</td><td>not_run</td><td>out of scope; no device command was run</td></tr>
+</table>
+
+<h2>What is left</h2>
+<ul>
+  <li><strong>Owner:</strong> choose the sentence; say whether the habit label may be shown in public.</li>
+  <li><strong>Owner:</strong> the About box (description, topics, website, social preview image) and GitHub Pages. The texts and the two steps are in <a href="../docs/brand.md">brand.md</a> and <a href="../docs/site.md">site.md</a>.</li>
+  <li><strong>Owner:</strong> merge the stacked pull requests, or the front page does not change on GitHub.</li>
+  <li><strong>Next:</strong> the RC5 install on the reader, on the owner's go; then a real photo for the front image.</li>
+  <li><strong>Later:</strong> the deeper documentation pass (backlog 14).</li>
+</ul>
+<p>Documents: <a href="../docs/brand.md">brand.md</a> · <a href="../docs/site.md">site.md</a> · <a href="../docs/development.md">development.md</a> · decision D-033 in <a href="../DECISIONS.md">DECISIONS.md</a> · <a href="../loops/012-mission.md">mission</a> · <a href="../loops/012-report.json">report</a>.</p>
+</main>
+</body>
+</html>

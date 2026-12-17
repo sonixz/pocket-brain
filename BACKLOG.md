@@ -23,7 +23,7 @@ In order. Items need the owner's go before they start. Device writes need a new 
 13. **The device works on its own** (the owner's rule, 2026-12-16): daily logging and reading never wait for an agent. An agent adds text, settings and context, and can do it later with a past date. Check each new feature against it. A list of work fronts set through an agent was proposed and refused for this reason; the priority of the day stays one of the good habits.
 14. **Documentation and site pass** (asked by the owner on 2026-12-16, after RC5): the README, the website, screenshots, and perhaps the simulator page itself on the site.
     - **Done in Loop 012 (identity first, as the owner asked on 2026-12-17):** the README as a front page, [docs/brand.md](docs/brand.md), the mark and the images, the site with the live simulator ([docs/site.md](docs/site.md)).
-    - **Waits for the owner:** his choice between the two identity directions (D-033); whether one habit label may be shown in public; the About box (description, topics, website, social preview); turning on GitHub Pages and running the site workflow once.
+    - **Waits for the owner:** the sentence, since he questions « second brain » (four options in [docs/brand.md](docs/brand.md), D-033); whether one habit label may be shown in public; the About box (description, topics, website, social preview); turning on GitHub Pages and running the site workflow once.
     - **Then:** make « Try it in a browser » a direct link to the site, and take a real photo of the reader for the front image once RC5 is on it.
     - Loops 008 to 010 have a mission but no report file and no devlog page.
     - [STATUS.md](STATUS.md) carries rows from the first loops that later rows correct; it needs a rewrite, not more rows.

@@ -1,0 +1,221 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-012",
+  "summary": "Loop 012 gives the repository an identity: one sentence, three ideas, a voice, the companion of the Today page as the mark, a README that is a front page, and a site whose drawn reader holds the live simulator. The owner was shown two directions on a private preview page and answered during the loop: he loves the look and the mark (direction A, carried by the branch), and he wonders whether « second brain » is the right word. So the sentence is open: four options are on the preview page and in docs/brand.md, and the pages keep the first one until he chooses. The rest is proposed. The site was assembled and used in a real browser on this computer at 390 and 1280 pixels; it is not online. Not run and carried over: the README as github.com shows it (main is four pull requests behind), a real phone and other browsers, the Pages workflow (Pages is off), and a measured choice on the preview page. No GitHub repository setting was changed, no pull request was merged and no command touched the reader.",
+  "delivered": [
+    "Preview page for the owner (private artifact, design canvas): direction A « Sprout » and direction B « Plain ink », each with the top of the README and the social card, a before-and-after of the first lines, and, after his answer, a board with four possible sentences.",
+    "docs/brand.md: what Pocket Brain is, the sentence, the three ideas, the voice with before and after, the look (mark, colours, type, the drawn reader), what an image may claim, the texts for the GitHub About box, a proposed line for VISION.md, direction B kept.",
+    "docs/brand/: the mark as SVG (light, dark, icon), ten demo screens drawn by pbshots --demo, the front image hero.png and the 1280 x 640 social-preview.png; all redrawn by make brand (tools/brand/).",
+    "README.md rewritten as a front page: mark, sentence, image, three ideas, four screens, try it in a browser, where it stands dated 2026-12-17 (RC4 on a device, RC5 built and not installed), the install warning, one explained diagram, developer commands, documents, licences.",
+    "docs/development.md: the developer content of the old README (prerequisites, commands, repository map, card check, MCP simulator, firmware build, remote access), with the stale claims corrected.",
+    "site/index.html and tools/site/build.sh: a landing page with the live simulator in a drawn reader, the simulator page and the devlog, assembled by make site into build/site. The build fails if a page loads anything from another host or points to a file that is not in the site.",
+    "The simulator no longer asks Google Fonts for its typeface: the Ubuntu variable font is in tools/pbmock/fonts/, unmodified, with its licence (Ubuntu Font Licence 1.0).",
+    "A neutral demo set of habits for public pages: pbshots --demo and a data-demo attribute for the simulator on the site replace one habit label by « Sweets » through the product's own configuration. Firmware unchanged.",
+    ".github/workflows/pages.yml: a GitHub Pages workflow that starts only by hand. Never run: Pages is not turned on. docs/site.md gives the owner's two steps.",
+    "make brand and make site; make site added to the CI host job; the Makefile now runs built programs by full path, so BUILD can be a folder outside the repository.",
+    "DECISIONS.md D-033 (partly decided), STATUS.md, BACKLOG.md item 14, ARCHITECTURE.md and INFRASTRUCTURE.md rows, docs/third-party-licenses.md, loops/TRACKER.md, devlog/loop-012.html and its index entry.",
+    "devlog/loop-011.html: a table that was 4 pixels too wide on a phone now wraps."
+  ],
+  "changedFiles": [
+    ".gitattributes",
+    ".github/workflows/ci.yml",
+    ".github/workflows/pages.yml",
+    "ARCHITECTURE.md",
+    "BACKLOG.md",
+    "DECISIONS.md",
+    "INFRASTRUCTURE.md",
+    "Makefile",
+    "README.md",
+    "STATUS.md",
+    "devlog/img/loop-012/direction-b.png",
+    "devlog/img/loop-012/readme-dark.png",
+    "devlog/img/loop-012/readme-light.png",
+    "devlog/img/loop-012/site-desktop.png",
+    "devlog/img/loop-012/site-phone.png",
+    "devlog/index.html",
+    "devlog/loop-011.html",
+    "devlog/loop-012.html",
+    "docs/brand.md",
+    "docs/brand/hero.png",
+    "docs/brand/icon.svg",
+    "docs/brand/mark-dark.svg",
+    "docs/brand/mark-light.svg",
+    "docs/brand/screens/checkin.png",
+    "docs/brand/screens/minutes.png",
+    "docs/brand/screens/painq.png",
+    "docs/brand/screens/question.png",
+    "docs/brand/screens/summary.png",
+    "docs/brand/screens/timer.png",
+    "docs/brand/screens/today-fr.png",
+    "docs/brand/screens/today.png",
+    "docs/brand/screens/trends-30.png",
+    "docs/brand/screens/undo.png",
+    "docs/brand/social-preview.png",
+    "docs/development.md",
+    "docs/site.md",
+    "docs/third-party-licenses.md",
+    "loops/012-mission.md",
+    "loops/012-report.json",
+    "loops/TRACKER.md",
+    "site/index.html",
+    "tools/brand/brand.css",
+    "tools/brand/build.sh",
+    "tools/brand/hero.html",
+    "tools/brand/mark.py",
+    "tools/brand/social.html",
+    "tools/pbmock/README.md",
+    "tools/pbmock/fonts/LICENCE.txt",
+    "tools/pbmock/fonts/Ubuntu[wdth,wght].ttf",
+    "tools/pbmock/index.html",
+    "tools/pbshots/README.md",
+    "tools/pbshots/pbshots.cpp",
+    "tools/site/build.sh"
+  ],
+  "decisions": [
+    "D-033 (partly decided on 2026-12-17): the identity of the repository. The owner said « j'adore l'identité » and « le petit avatar, j'adore ça »: the look and the mark of direction A are taken as his choice unless he says otherwise. He questions « second brain », so the sentence is open, with four options in docs/brand.md; the agent recommends « A pocket companion that remembers your day and never pings you ». The pages carry the first sentence until he chooses. Direction B is kept in the templates.",
+    "Confirmed by the owner on 2026-12-17: identity first, RC5 on the device after; the tone « plus enjoué, plus clean, plus le fun »; two directions shown before anything is final.",
+    "Assumed, not confirmed: public images and the site's simulator show a neutral habit label (« Sweets »), because the owner has not said whether the fourth bad habit's label may be shown in public.",
+    "Proposed: the Ubuntu typeface is shipped in the repository, unmodified, so no page asks another host for a font. The licence counts a format conversion as a modified version that must be renamed, so the 1 MB file is not converted.",
+    "Proposed: on the site, the devlog pages use the demo screens and link to the repository for documents; the pages in the repository are unchanged apart from the phone fix.",
+    "Deferred to the owner, untouched: the GitHub About box (description, topics, website, social preview), GitHub Pages, VISION.md, and the merge of pull requests #3 to #6."
+  ],
+  "tests": [
+    {
+      "command": "make test (g++ C++17, ASan and UBSan)",
+      "result": "passed",
+      "notes": "698 checks, 0 failures: test_core 55, test_mcp 209, test_memory 229, test_tls 27, test_ui 178; test_flashimg 8 tests OK; pbcard good and bad fixtures. A first run stopped with make error 127 before any test ran: the Makefile wrote ./$(BUILD)/program and BUILD was an absolute folder. Fixed with $(abspath), then run again."
+    },
+    {
+      "command": "make lint",
+      "result": "passed",
+      "notes": "strict compile, all warnings as errors"
+    },
+    {
+      "command": "make format-check",
+      "result": "passed",
+      "notes": "clang-format 19.1.7"
+    },
+    {
+      "command": "make tidy",
+      "result": "passed",
+      "notes": "clang-tidy 19 on 27 files, exit 0. tools/pbshots is not in its list; it was built with the strict warning flags."
+    },
+    {
+      "command": "make e2e",
+      "result": "passed",
+      "notes": "E2E PASS: pairing and MCP calls over pinned HTTPS against pbsim"
+    },
+    {
+      "command": "make scan",
+      "result": "passed",
+      "notes": "267 files clean. Run alone, with its exit code, before each push."
+    },
+    {
+      "command": "Manual search of the changed files for the private words, addresses, home paths, e-mail and hardware identifiers",
+      "result": "passed",
+      "notes": "Nothing in what this loop added. Two matches are the simulator's example drink size, in the repository since Loop 010 and unchanged. The public pages (README, docs/brand.md, docs/site.md, docs/development.md, site/, devlog/loop-012.html, tools/brand, tools/site) do not show the fourth bad habit's own label."
+    },
+    {
+      "command": "make site",
+      "result": "passed",
+      "notes": "37 files in build/site. Its two checks pass: no page loads from another host, every local link leads to a file. Negative test: a copy with one broken image link makes the link check exit 1."
+    },
+    {
+      "command": "make brand, then git status on docs/brand",
+      "result": "passed",
+      "notes": "No file changed after a fresh run (mark, ten screens, hero.png, social-preview.png). Same machine and same browser; another browser version may differ by a few pixels."
+    },
+    {
+      "command": "pbshots without --demo compared with the Loop 011 images",
+      "result": "passed",
+      "notes": "today.png and trends-30.png are byte-identical to docs/img/pocket-habit-rc5/: the normal screens are unchanged by the --demo option."
+    },
+    {
+      "command": "Site in a real browser: python3 -m http.server 8000 --directory build/site --bind 127.0.0.1, headless Chromium at 390x844 (touch) and 1280x900",
+      "result": "passed",
+      "notes": "No request to another host, no failed request (78 requests, all 200), no console error. No sideways scrolling on the landing page, the simulator page, the devlog index and its ten pages; every devlog image loads. A tap on +10 of the Break tile changes the screen in the landing page's reader and on the simulator page. The simulator's typeface is loaded from the site. On the phone the reader starts at 607 of 844 pixels: the name, the sentence, both buttons and the top of the device are on the first screen."
+    },
+    {
+      "command": "README.md passed through GitHub's Markdown renderer (POST /markdown, gfm), opened in a browser in light and dark, screenshots looked at",
+      "result": "passed",
+      "notes": "No missing image; the mark switches between mark-light.svg and mark-dark.svg; the warning block is recognised; no sideways scrolling at 920 pixels. This is GitHub's renderer with an imitation of its style sheet, not github.com."
+    },
+    {
+      "command": "Relative links and anchors in README.md, docs/brand.md, docs/development.md, docs/site.md and the other changed documents",
+      "result": "passed",
+      "notes": "165 relative links and anchors checked by a script, none broken. The 8 web addresses used were opened: all answer 200. The two studies cited in docs/brand.md were opened and their abstracts read."
+    },
+    {
+      "command": "loop0 lint_diagrams on the README's Mermaid diagram",
+      "result": "passed",
+      "notes": "1 diagram, no issue: title with scope and review date, explanation below."
+    },
+    {
+      "command": "The README's instruction on a fresh clone of the pushed branch (git clone, open tools/pbmock/index.html from the disk, click)",
+      "result": "passed",
+      "notes": "Clone of loop-012 at 2eb5c00 on the Linux side: the font has the same SHA-256 as the source file, both new scripts are executable, make site exits 0, the simulator loads its typeface from the repository, makes no request to any host and answers a click. The command in the README clones main, where the simulator arrives only when the stacked pull requests are merged."
+    },
+    {
+      "command": "Repository settings read with gh, nothing written",
+      "result": "passed",
+      "notes": "Description unchanged, no website, no topics, no custom social preview image; the Pages API answers 404 (off)."
+    },
+    {
+      "command": "CI on pull request #7",
+      "result": "passed",
+      "notes": "Run 50070189710 on commit 2eb5c00: 4 of 4 jobs succeeded (host checks with make site, skeleton build, CrossPoint firmware built twice, gitleaks). The firmware image is 5 738 624 bytes with the same SHA-256 as RC5 (38d2d568...): this loop did not change the firmware. The commit that adds this report and the devlog page is not covered by that run."
+    },
+    {
+      "command": "README as github.com shows it, light and dark",
+      "result": "not_run",
+      "notes": "The branch is not main. To check once the stacked pull requests are merged."
+    },
+    {
+      "command": "Site on a real phone, in Safari and in Firefox; the site online; the GitHub Pages workflow",
+      "result": "not_run",
+      "notes": "Only Chromium is installed here. Pages is off, so the workflow cannot run; it was read through against the actions' current inputs (configure-pages v6, upload-pages-artifact v5, deploy-pages v5)."
+    },
+    {
+      "command": "Experience: the owner chooses between the two directions from one page in under two minutes",
+      "result": "not_run",
+      "notes": "Not measured. The owner answered the same day that he loves the identity and the mark, and named no direction. The preview page was created and updated (private artifact, six boards) and its files read back; it was not opened in a browser as he sees it."
+    },
+    {
+      "command": "Anything on the reader",
+      "result": "not_run",
+      "notes": "Out of scope for this loop. No upload, no reset, no serial port. The RC5 install waits for the owner's go."
+    }
+  ],
+  "blockers": [
+    "The owner's choice of the sentence. Until then the pages carry the first one, which he questions.",
+    "GitHub shows the README of main, and main is four stacked pull requests behind (#3 to #6, plus this loop's). The new front page is invisible on GitHub until the owner merges them.",
+    "GitHub Pages and the About box are repository settings: only the owner changes them. The site is not online and the Pages workflow has never run."
+  ],
+  "remainingWork": [
+    "Owner: choose the sentence (four options in docs/brand.md), then the README, the site, the images and the About text follow it; say whether the fourth bad habit's label may be shown in public.",
+    "Owner: apply the About box texts and the social preview image (docs/brand.md), turn GitHub Pages on and run the site workflow once (docs/site.md); then make « Try it in a browser » a direct link to the site.",
+    "Not run: the README as github.com shows it, light and dark, once it is on main.",
+    "Not run: the site on a real phone, in Safari and in Firefox, and once it is online; the Pages workflow itself.",
+    "Not run: a measured choice on the preview page. The owner answered the same day; the time was not measured and the page was not opened here as he sees it.",
+    "Carried over: the RC5 install on the X4 Pro and its device checks, on the owner's go with the reader attached (docs/pre-flash-readiness.md section 15); real use of the RC5 screens on the reader.",
+    "Carried over: pull requests #3, #4, #5 and #6 wait for the owner's merge decision; Dependabot #1 and #2.",
+    "Carried over: Loops 008, 009 and 010 have no report file and no devlog page; ARCHITECTURE.md for Loops 005 to 010; a rewrite of STATUS.md.",
+    "Carried over: device tests of the habit tools with the owner; the open design questions listed in docs/pocket-habit-ui.md and docs/pocket-habit.md.",
+    "A real photo of the reader for the front image, once RC5 is on it."
+  ],
+  "recommendedNextSteps": [
+    "Owner: give the number of the sentence he keeps, or his own words.",
+    "Owner: plug the reader in, attach it to WSL and say go for the RC5 install.",
+    "Owner: merge the stacked pull requests so the front page shows on GitHub, then the About box and Pages."
+  ],
+  "reportedAt": "2026-12-17T09:14:25-05:00",
+  "submittedBy": "Claude Code (Fable 5.2), session Pocket Brain — Loop 001 — AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  },
+  "notes": "Mission warning explained: loop0's mission render left one heuristic warning, because the out-of-scope line « new screens in the reader's software and in the simulator » sits next to the promise « no cloud and no account ». They do not conflict: the promise is covered in scope (the font is shipped with the page, the site build fails on any load from another host, and the browser check found none). Acceptance criteria met here: first screen of the README, simulator from one link, phone first screen, README in light and dark (through GitHub's renderer, not github.com), real state with the date, image above the first section, links, images from a command, screens drawn by the firmware's code and said so, no personal data, site at 390 and 1280, no other host, make test, lint, format-check and scan, no setting changed and no device command, decisions recorded with their real status, mission and report saved, documents and devlog updated. Not met here and carried over: the owner's own choice on the preview page."
+}
