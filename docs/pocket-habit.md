@@ -2,7 +2,7 @@
 
 Pocket Habit is the habit and well-being side of Pocket Brain (D-029). This page describes **RC5** (firmware 0.6.0, Loop 011): the screens designed in the browser simulator in Loop 010, now built for the reader.
 
-> **State on 2026-12-17:** RC5 is installed on the owner's reader: written and verified by digest that day. Its screens were checked on a computer; **they are not checked on the panel yet**. RC4, which it replaces, is described at the end of this page. What the checks on a computer cannot show is listed under [Limits and open points](#limits-and-open-points).
+> **State on 2026-12-17:** RC5 is installed on the owner's reader: written and verified by digest that day. The owner says it works well (« ça marche vraiment bien », 2026-12-17); his item-by-item checks on the panel are not written up yet, and the open anomalies are in [BACKLOG.md](../BACKLOG.md) item 16. RC4, which it replaces, is described at the end of this page. What the checks on a computer cannot show is listed under [Limits and open points](#limits-and-open-points).
 
 Everything Pocket Habit records is an ordinary note under `Areas/Habits/` on the card:
 - **check-ins**: six gauges from 1 to 10, one note per check-in;
@@ -218,7 +218,7 @@ flowchart TB
 
 ## Limits and open points
 
-**Not checked on the device yet.** RC5 was installed on 2026-12-17 and the owner has not reported on it yet. On a computer the screens are drawn with the reader's fonts and driven by taps, but these need the device:
+**Not checked item by item on the device yet.** RC5 was installed on 2026-12-17; the owner says it works well but has not reported each point below. On a computer the screens are drawn with the reader's fonts and driven by taps, but these need the device:
 - the look of the two greys and of thin frames on the panel, and ghosting after many fast refreshes;
 - whether every button is easy to hit with a finger;
 - how long the card takes: opening reads 31 days, an entry rewrites one note, a check-in reads the 31 days again;

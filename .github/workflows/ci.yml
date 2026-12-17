@@ -41,6 +41,32 @@ jobs:
       - name: Project site (assembled; fails if a page would load anything from another host)
         run: make site
 
+  hub:
+    name: Pocket Hub (Desktop Hub) on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: hub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Lint and type tools (dev only; the Hub has no run-time dependency)
+        run: pip install ruff==0.8.6 mypy==1.14.1
+      - name: Format check
+        run: ruff format --check .
+      - name: Lint
+        run: ruff check .
+      - name: Strict types
+        run: mypy
+      - name: Unit, HTTP and safety tests (127.0.0.1 only, simulated devices)
+        run: python -m unittest discover -s tests -t . -v
+
   firmware:
     name: firmware build (X4 Pro, ESP32-S3; never uploaded)
     runs-on: ubuntu-24.04

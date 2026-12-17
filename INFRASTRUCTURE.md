@@ -9,8 +9,9 @@ Pocket Brain has no hosted infrastructure for the product, and will not have any
 | Environment | What runs there | Status |
 |---|---|---|
 | Developer machine (Linux/WSL 2) | `make test`, `pbcard`, PlatformIO build | In use |
-| GitHub Actions | Same host checks plus a gitleaks secret scan | Built (Loop 001) |
+| GitHub Actions | Same host checks plus a gitleaks secret scan; firmware builds; since Loop 013 a `hub` job runs the Hub's format, lint, types and tests on Ubuntu and on Windows | Built (Loop 001); `hub` job added in Loop 013, not yet run on GitHub (branch not pushed) |
 | GitHub Pages | The project site: landing page, simulator, devlog ([docs/site.md](docs/site.md)) | **Online since 2026-12-17** at `https://sonixz.github.io/pocket-brain/`, source GitHub Actions. The workflow starts only by hand, from `main` (Loop 012) |
+| The owner's computer (Windows or Linux) | Pocket Hub, the Desktop Hub (`hub/`): a page served on 127.0.0.1 only, started by hand with `python -m pocket_hub serve`; nothing installed, no service, no autostart | **Built (Loop 013), simulated devices only**; no hardware path |
 | The reader | Firmware | **Installed by hand on the owner's reader** (RC5 on 2026-12-17). Each install is a separate step the owner authorises; nothing deploys by itself ([docs/flash-procedure.md](docs/flash-procedure.md)) |
 
 ## Build and delivery
@@ -35,7 +36,7 @@ The diagram shows that today the code goes from a developer's checks through CI 
 
 ## Secrets
 
-Loop 001 has no secrets. Future names, never values: device Wi-Fi credentials and MCP pairing token (stored on the device), tunnel client credentials (stored by MCP Tunnel Manager on the user's computer). None of them belongs in this repository.
+Loop 001 has no secrets. Pocket Hub makes a random session key at each launch, keeps it in memory and in the browser's HttpOnly cookie, and never writes it to disk or to its log. Future names, never values: the OpenAI API key of the Hub's assistant (in the operating system's keyring: Windows Credential Manager or the Secret Service on Linux, never in a file of this repository or in the page); device Wi-Fi credentials and MCP pairing token (stored on the device), tunnel client credentials (stored by MCP Tunnel Manager on the user's computer). None of them belongs in this repository.
 
 ## Backups
 

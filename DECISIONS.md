@@ -304,3 +304,30 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - **The go:** he asked « T'es-tu capable de mettre le repo à jour? ». Offered four choices, he took « Tout mettre à jour »: merge pull requests #3 to #7 into `main`, apply the description and the 16 topics, turn GitHub Pages on and put the site online. That choice also said that the habit label stays as it is in the source code.
   - **Done the same day:** the five pull requests merged, one merge commit each; the description and the 16 topics applied; GitHub Pages on and the site online and checked ([docs/site.md](docs/site.md)).
   - **Still proposed, not answered:** the neutral habit label on the public pages and images, the website field and the link-preview image of the About box, the line for VISION.md.
+
+## D-034 · Order of the RC6 and Desktop Hub work: the Hub first — order proposed (2026-12-17); « Hub first » and « no hardware action » decided by the owner
+- **Context:** on 2026-12-17 the owner confirmed one repository for the firmware, the RC6 web portal, the Desktop Hub, the site and the documents (Brain note « décision d'architecture RC6 : monorepo et Desktop Hub »). A scoping session proposed eight independent missions (M1 documents, M2 shared core and API on `pbsim`, M3 import and export, M4 the portal's page, M5 the portal in the firmware, built only, M6 the Hub's base, M7 backup, restore and flash in the Hub, M8 the Hub's assistant). The owner then gave his go: « Priorité: première loop de développement du Desktop Hub, limitée à une base exécutable Windows/Linux […] sans flash réel, sans effacement, sans lecture/écriture eFuse, sans élévation de privilèges, sans restauration ni manipulation du périphérique. »
+- **Decided by the owner:** the Hub first; in Loop 013 no action on the device and no executor that could reach it; the portal and the MCP chatbot later; no API key in the page; no merge or publication without a new go.
+- **Proposed order (not confirmed):** Loop 013 = M6 with the groundwork of M7 and the Hub part of M1; then M7 against a fake flasher; a read-only USB listing; M2; M3; M4; M5 (built only); M8 last. The fixes of the open RC5 anomalies (BACKLOG item 16) make a separate firmware loop whenever the owner picks it.
+- **Alternatives:** the portal first (the owner's first RC6 note): it needs firmware space (about 815 KB left after RC5) and a device install to be useful; the Hub's base is useful without touching the reader. The assistant first: it depends on the Hub's server and on a key-handling decision.
+- **Consequences:** every later step that touches the reader (a real backup, restore or flash run from the Hub, the portal on the device) needs its own authorisation for that exact action, as for RC1 to RC5.
+
+## D-035 · Pocket Hub is a Python standard-library server on 127.0.0.1 with a dry-run-only executor — proposed (2026-12-17), built in Loop 013
+- **Context:** the Hub must run on Windows and Linux, be audited easily in a public repository, and later drive esptool, which is a Python program. The owner's rule for Loop 013: no hardware action and no effective hardware trigger.
+- **Choice:**
+  - Python 3.10+, standard library only at run time (`http.server`, `hashlib`, `secrets`); a plain HTML, CSS and JavaScript page with no framework and no request to another host.
+  - The server binds the constant `127.0.0.1`, has no option to listen elsewhere, and on Windows takes the port exclusively.
+  - A random key at every launch, given once in the printed link, then kept in an HttpOnly SameSite=Strict cookie; `Host` and `Origin` checks; JSON only for writes; a strict Content-Security-Policy.
+  - Operations are data: a plan built from a request and a device, its id the SHA-256 of its canonical JSON, a phrase `<verb> <device> <4 hex>` to type, a 5-minute life, one run. Writes need the digest of a backup of the same device under 24 hours old, checked again at the last moment. Only `backup`, `restore` and `flash_app` exist.
+  - A hash-chained journal of every event; in Loop 013 it lives in memory.
+  - One executor, `DryRunExecutor`. A static test fails if the package imports a way to run programs, open a serial port or load native code.
+- **Alternatives:**
+  - Tauri or Electron with a Node or Rust back end: a real desktop window, but a toolchain and dependencies to audit, and esptool would still be called as a Python program.
+  - FastAPI or Flask: comfortable, but dependencies for what the standard library already does on 127.0.0.1.
+  - A command-line tool only: simpler, but the owner asked for a page with detection and status.
+  - Binding `0.0.0.0` to use the Hub from a phone: refused; the reader's own portal (RC6) is the place for that.
+- **Consequences:**
+  - The Hub runs anywhere Python runs, with nothing to install; lint and type tools (`ruff`, `mypy`) are for developers only.
+  - `http.server` is not a production server; it is enough for one person on 127.0.0.1, which is all the Hub is for.
+  - Adding a real executor, a USB listing that opens anything, or the assistant's network calls each changes `test_safety.py` and needs its own decision.
+  - Licences: esptool is GPLv2. Calling it as a separate program keeps the Hub's code MIT; shipping it inside a Hub package is a question for D-002 and D-009 before any release.

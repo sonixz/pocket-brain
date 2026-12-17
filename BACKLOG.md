@@ -13,7 +13,7 @@ In order. Items need the owner's go before they start. Device writes need a new 
 9. V2: compact semantic index on microSD; embeddings and PARA classification by a remote API or the Second Brain archivist.
 10. EPUB and Calibre (CrossPoint already reads EPUB); BLE keyboard.
 11. **Pocket Habit on the device (RC5, then RC6):** the Loop 010 design ([docs/pocket-habit-ui.md](docs/pocket-habit-ui.md)) on the reader.
-    - **RC5 is installed (2026-12-17, on the owner's go).** It is what logs: the Today page, tap to log with Undo, both routines with pain, timed sessions, a plain Trends page and the storage format (D-032). Next: the owner's checks on the device, listed in [docs/pre-flash-readiness.md](docs/pre-flash-readiness.md) §15.
+    - **RC5 is installed (2026-12-17, on the owner's go).** It is what logs: the Today page, tap to log with Undo, both routines with pain, timed sessions, a plain Trends page and the storage format (D-032). The owner says it works well (2026-12-17); his item-by-item checks of [docs/pre-flash-readiness.md](docs/pre-flash-readiness.md) §15 are not reported yet. Open anomalies: item 16.
     - **After the install:** the device checks listed there, then fixes.
     - **RC6 is what reads:** the dots view and the other Trends pages, the detail page, the Guide, the journal tab and the final companion drawing.
 12. **Context for an unusual period** (the owner agreed to plan it on 2026-12-16): an agent records, after the fact and through MCP, why a period was unusual: a start, an end and a reason, such as an illness or a trip. The device shows it as a mark on the trends.
@@ -29,3 +29,18 @@ In order. Items need the owner's go before they start. Device writes need a new 
     - **Proposed for a later loop:** a code of conduct, issue and pull request templates (GitHub's community profile is at 71%); the actions of the CI workflow pinned to a commit, as the site workflow's are; a first release once RC5 has been checked on a reader.
     - Loops 008 to 010 have a mission but no report file and no devlog page.
     - [STATUS.md](STATUS.md) carries rows from the first loops that later rows correct; it needs a rewrite, not more rows.
+15. **Desktop Hub (Pocket Hub) and RC6** (the owner's go of 2026-12-17: the Hub first; the order is proposed, D-034). Each step is its own loop and needs its own go; none touches the device unless the owner authorises that exact action.
+    - ~~L013 · Hub base~~: done in Loop 013 (simulated devices, dry run only).
+    - **M7 · Backup, restore and flash in the Hub, against a fake flasher**: the executor that would call esptool, tested only against a stand-in; a real run is a separate authorisation.
+    - **Real, read-only USB listing** (the logic of `tools/windows-usb-inventory.ps1` and its Linux counterpart), never opening a port.
+    - **M2 · Shared core for the RC6 portal** on the host: one write lock for the screen, MCP and the web; ETag; an OpenAPI description; `/api/v1` served by `pbsim`.
+    - **M3 · Import and export** (format, validator, fuzzing, RC4 and RC5 notes).
+    - **M4 · The portal's web interface** against `pbsim` (notes, Pocket Habit, statistics).
+    - **M5 · The portal in the firmware**, built only (flash margin about 815 KB after RC5, internal RAM for a second TLS session to measure).
+    - **M8 · The Hub's assistant**: OpenAI key in the operating system's keyring, MCP client to the reader, no hardware tool given to the model, no key in the page.
+16. **RC5 anomalies still open** (recorded, not fixed; read-only checks on 2026-12-17 by the Loop 001 session, Brain journals « RC5 habit access over MCP and Today date issue » and « retour de PY sur RC5 »; nothing on the reader was touched in Loop 013):
+    - **The day that « did not reset »** (cause established): entries made on the evening of 2026-12-16 under RC4 carry the date 2026-12-17, because the reader's clock had no time zone and ran on universal time (five hours ahead of Québec). Pocket Habit sums every entry of the current date; it resets nothing. Gaps it shows: nothing warns that the time zone is not set; an entry already written cannot be corrected from the reader or by an agent (Undo covers only the taps since the screen opened). The owner decides what to do with the test entries of the 17th.
+    - **`pb_list_notes` on the folder `Areas/Habits`** answers « No notes » even with the habits permission, while the folder `Areas` lists the habit notes (seen on the reader; cause not yet read in the code).
+    - **Wrong permission named**: a call refused for lack of the habits permission says « this token is read-only … allow write access » (established in `lib/pb_mcp/src/server.cpp`, the same message for every missing scope).
+    - **Tool list too wide**: a pairing with habits and without write is offered `pb_habit_log` and `pb_habit_setup`; the call itself is refused without write (host test), not tried on the reader.
+    - The fixes are a firmware loop (RC5.1 or folded into RC6) when the owner picks it; a new install needs his go for that exact step.
