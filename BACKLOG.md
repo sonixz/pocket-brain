@@ -32,7 +32,7 @@ In order. Items need the owner's go before they start. Device writes need a new 
 15. **Desktop Hub (Pocket Hub) and RC6** (the owner's go of 2026-12-17: the Hub first; the order is proposed, D-034). Each step is its own loop and needs its own go; none touches the device unless the owner authorises that exact action.
     - ~~L013 · Hub base~~: done in Loop 013 (simulated devices, dry run only).
     - ~~L015 · The Hub's page as a dashboard~~: done in Loop 015 (six sections, SIMULATION said everywhere, English and French; D-036 to D-038). Left from it, each small:
-        - **the display, worked on further** (the owner, 2026-12-17: « on va travailler un peu son affichage, tout, mais le style est là »): the style is confirmed (D-038); what changes in the display is his to say, after he has tried the page;
+        - **the display, worked on further** (the owner, 2026-12-17: « on va travailler un peu son affichage, tout, mais le style est là »): the style is confirmed (D-038); what changes in the display is his to say;
         - the two languages are still an assumption (D-037);
         - a run in Firefox; a pass with a real screen reader (NVDA or Orca); Node.js on the Windows side of the development machine, so that the page's logic tests run there too (the rest ran there: 83 tests);
         - the browser tests in CI, if a 150 MB Chromium per run is worth it;
