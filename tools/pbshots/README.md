@@ -11,6 +11,7 @@ firmware/build.sh                      # once: fetches the reader's source into 
 make shots                             # writes build/pbshots/
 make shots CROSSPOINT_DIR=/other/tree  # with the reader's source elsewhere
 build/host/pbshots out en today,timer  # some screens only, one language, on one sheet
+build/host/pbshots --demo out en today # the screens of the public pages (see below)
 ```
 
 | Output | What it is |
@@ -27,6 +28,7 @@ It needs `g++`, zlib and the reader's source tree. It never talks to the device.
 - **Same code as the firmware:** the scenes drive `pb::ui::HabitApp` with taps, on a card held in memory.
 - **Made-up data:** thirty days from a fixed random seed. Nothing here is anybody's record.
 - **Greys:** drawn with the reader's two dither patterns.
+- **`--demo`:** the same screens and the same made-up month, with a neutral list of habits to watch: one of the four usual habits is replaced by a plain example through a habit configuration, as a user could do. The images in [docs/brand/](../../docs/brand/) are drawn this way ([docs/brand.md](../../docs/brand.md)).
 - **Not the panel:** an e-paper panel has its own contrast, ghosting and refresh time. Shapes are drawn by this tool's own code, so a rounded corner can differ by a pixel from the reader's.
 
 ## Licence

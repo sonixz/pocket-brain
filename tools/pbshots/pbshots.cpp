@@ -1,9 +1,11 @@
 // pbshots: draws every Pocket Habit screen to a PNG on a computer, with the reader's fonts.
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-//   pbshots <output folder> [en|fr|both] [scene,scene,...]
+//   pbshots [--demo] <output folder> [en|fr|both] [scene,scene,...]
 //
 // One PNG per screen, and a contact sheet of all of them (or of the scenes named).
+// --demo draws the screens for the project's public pages: the same code and the
+// same made-up month, with a neutral set of habits to watch (see docs/brand.md).
 //
 // The screens are the same code the firmware runs (lib/pb_ui). The card is held in
 // memory and filled with made-up data: nothing here is anybody's real record.
@@ -139,8 +141,18 @@ struct Scene {
   std::function<void(HabitApp&, const std::function<void(int, int)>&)> act;
 };
 
-std::vector<HabitDef> habits_for(int tiles) {
+// The public pages show a neutral list of habits to watch: one of the usual
+// four is replaced by a habit of the user's own, which the configuration allows.
+std::vector<HabitDef> habits_for(int tiles, Lang lang, bool demo) {
   std::vector<HabitDef> all = pb::memory::default_habits();
+  if (demo) {
+    for (HabitDef& h : all) {
+      if (h.key == "herb") {
+        h = HabitDef{"sweets", lang == Lang::Fr ? "Sucreries" : "Sweets",
+                     pb::memory::HabitUnit::Count, true, 0};
+      }
+    }
+  }
   if (tiles == 0) {
     return all;
   }
@@ -244,7 +256,8 @@ void blit(std::vector<std::uint8_t>& sheet, int sheet_w, const std::vector<std::
   }
 }
 
-int run(const std::string& out_dir, Lang lang, const char* lang_name, const std::string& only) {
+int run(const std::string& out_dir, Lang lang, const char* lang_name, const std::string& only,
+        bool demo) {
   namespace fs = std::filesystem;
   const fs::path folder = fs::path(out_dir) / lang_name;
   std::error_code ec;
@@ -282,8 +295,8 @@ int run(const std::string& out_dir, Lang lang, const char* lang_name, const std:
   }
   for (const Scene& scene : all) {
     MemoryNoteStore card;
-    const std::vector<HabitDef> habits = habits_for(scene.tiles);
-    if (scene.tiles != 0) {
+    const std::vector<HabitDef> habits = habits_for(scene.tiles, lang, demo);
+    if (scene.tiles != 0 || demo) {
       pb::memory::save_habit_config(
           [&card](std::string_view p, std::string_view c) { return card.create(p, c); }, habits,
           LocalStamp{2026, 11, 1, 8, 0});
@@ -333,19 +346,29 @@ int run(const std::string& out_dir, Lang lang, const char* lang_name, const std:
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc < 2) {
-    std::fprintf(stderr, "usage: pbshots <output folder> [en|fr|both] [scene,scene,...]\n");
+  std::vector<std::string> args;
+  bool demo = false;
+  for (int i = 1; i < argc; ++i) {
+    if (std::string(argv[i]) == "--demo") {
+      demo = true;
+    } else {
+      args.emplace_back(argv[i]);
+    }
+  }
+  if (args.empty()) {
+    std::fprintf(stderr,
+                 "usage: pbshots [--demo] <output folder> [en|fr|both] [scene,scene,...]\n");
     return 2;
   }
-  const std::string lang = argc > 2 ? argv[2] : "both";
-  const std::string only = argc > 3 ? argv[3] : "";
+  const std::string lang = args.size() > 1 ? args[1] : "both";
+  const std::string only = args.size() > 2 ? args[2] : "";
   std::printf("%s", pbshots::font_report().c_str());
   int status = 0;
   if (lang != "fr") {
-    status |= run(argv[1], Lang::En, "en", only);
+    status |= run(args[0], Lang::En, "en", only, demo);
   }
   if (lang != "en") {
-    status |= run(argv[1], Lang::Fr, "fr", only);
+    status |= run(args[0], Lang::Fr, "fr", only, demo);
   }
   return status;
 }

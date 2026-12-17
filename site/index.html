@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Brain · your life dashboard, in your pocket</title>
+<meta name="description" content="Pocket Brain turns a small e-ink reader into a daily check-in, a habit log and a notebook your AI agents can read. Plain Markdown on a memory card. No cloud, no account, no notifications.">
+<meta property="og:title" content="Pocket Brain">
+<meta property="og:description" content="Your life dashboard, in your pocket. No cloud, no pings.">
+<meta property="og:image" content="brand/social-preview.png">
+<link rel="icon" href="brand/icon.svg" type="image/svg+xml">
+<style>
+/* One page, no build step, nothing from another host. The typeface is the simulator's own file. */
+@font-face { font-family: "PB UI"; font-weight: 300 800; font-display: swap; src: url("sim/fonts/Ubuntu%5Bwdth,wght%5D.ttf") format("truetype"); }
+:root {
+  --page: #efeeea; --ink: #202020; --soft: #55554f; --card: #ffffff; --paper: #dedede; --shade: #bcbbb6; --line: #202020;
+  --font: "PB UI", "Ubuntu", "Segoe UI", Roboto, system-ui, sans-serif;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --page: #161616; --ink: #ececea; --soft: #a9a9a3; --card: #222221; --shade: #000000; --line: #ececea; }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--page); color: var(--ink); font: 18px/1.55 var(--font); }
+a { color: inherit; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible, .btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+header .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding-top: 20px; padding-bottom: 12px; }
+@media (max-width: 640px) { nav a.far { display: none; } .hero { padding-top: 12px; } .lead { margin-top: 14px; } .actions { margin-top: 20px; } }
+.brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 22px; text-decoration: none; margin-right: auto; }
+.brand img { width: 34px; height: auto; }
+nav { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 16px; }
+.dark-only { display: none; }
+@media (prefers-color-scheme: dark) { .light-only { display: none; } .dark-only { display: inline; } }
+
+.hero { display: flex; flex-wrap: wrap; align-items: center; gap: 40px 64px; padding-top: 36px; padding-bottom: 72px; }
+.hero .words { flex: 999 1 420px; min-width: 0; }
+h1 { margin: 0; font-size: clamp(36px, 5.6vw, 64px); line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; }
+h1 .keep { display: inline-block; }
+.lead { margin: 22px 0 0; font-size: clamp(18px, 2.1vw, 22px); max-width: 34em; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+.btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border: 3px solid var(--line); border-radius: 14px; font-weight: 700; text-decoration: none; }
+.btn.main { background: var(--ink); color: var(--page); }
+.btn:hover { transform: translateY(-1px); }
+.hint { margin: 18px 0 0; font-size: 16px; color: var(--soft); }
+
+/* The reader as a line drawing. Its screen is 480 x 800; here it follows the width it is given. */
+.reader { position: relative; flex: 0 1 400px; width: 100%; max-width: 400px; margin: 0 auto; isolation: isolate; }
+.reader::before { content: ""; position: absolute; inset: 14px -14px -14px 14px; border-radius: 32px; background: var(--shade); z-index: -1; }
+.reader::after { content: ""; position: absolute; right: -9px; top: 22%; width: 10px; height: 18%; z-index: -1; border-radius: 0 7px 7px 0;
+  background: linear-gradient(var(--line) 0 43%, transparent 43% 57%, var(--line) 57% 100%); }
+.reader .body { padding: 3.4%; background: #f7f7f5; border: 5px solid var(--line); border-radius: 32px; }
+.reader .screen { position: relative; aspect-ratio: 480 / 800; overflow: hidden; border-radius: 5px; outline: 2px solid #202020; background: var(--paper); }
+.reader .screen img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.reader .screen iframe { position: absolute; left: 0; top: 0; width: 480px; height: 800px; border: 0; transform-origin: 0 0; }
+
+.band { height: 28px; background: repeating-conic-gradient(var(--ink) 0% 25%, transparent 0% 50%) 0 0 / 8px 8px; }
+section { padding: 64px 0; }
+h2 { margin: 0 0 8px; font-size: clamp(28px, 3.6vw, 40px); line-height: 1.12; letter-spacing: -0.015em; text-wrap: balance; }
+.sub { margin: 0 0 32px; color: var(--soft); max-width: 40em; }
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+.tile { background: var(--card); border: 3px solid var(--line); border-radius: 18px; padding: 22px 22px 24px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tile h3 { margin: 0; font-size: 24px; line-height: 1.2; }
+.tile p { margin: 0; }
+.tile .more { margin-top: auto; padding-top: 8px; font-size: 16px; color: var(--soft); }
+.tile .crop { display: block; width: 100%; height: auto; aspect-ratio: 480 / 162; object-fit: cover; object-position: 0 40.5%; margin-top: 6px; border-radius: 10px; }
+pre { margin: 6px 0 0; padding: 12px 14px; background: var(--paper); color: #202020; border-radius: 10px; font: 14px/1.5 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; overflow-x: auto; }
+code { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px; }
+.shots figure { margin: 0; }
+.shots img { display: block; width: 100%; height: auto; border: 3px solid var(--line); border-radius: 14px; image-rendering: auto; background: var(--paper); }
+.shots figcaption { margin-top: 10px; font-size: 16px; }
+.shots figcaption b { display: block; }
+.stand { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.stand .tile { border-style: dashed; }
+.stand .tile.now { border-style: solid; }
+.tag { align-self: flex-start; padding: 2px 10px; border: 2px solid var(--line); border-radius: 999px; font-size: 14px; font-weight: 700; }
+ul.plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+footer { padding: 36px 0 56px; font-size: 15px; color: var(--soft); }
+footer p { margin: 0 0 8px; max-width: 60em; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="./">
+      <img class="light-only" src="brand/mark-light.svg" alt="">
+      <img class="dark-only" src="brand/mark-dark.svg" alt="">
+      Pocket Brain
+    </a>
+    <nav aria-label="Sections">
+      <a class="far" href="#ideas">What it does</a>
+      <a class="far" href="#screens">Screens</a>
+      <a class="far" href="#stands">Where it stands</a>
+      <a href="devlog/index.html">Devlog</a>
+      <a href="https://github.com/sonixz/pocket-brain">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div class="words">
+      <h1>Your life dashboard, in your pocket. <span class="keep">No cloud, no pings.</span></h1>
+      <p class="lead">Pocket Brain turns a small e-ink reader into a daily check-in, a habit log and a notebook your AI agents can read. Everything is plain Markdown on a memory card. No account to create.</p>
+      <div class="actions">
+        <a class="btn main" href="sim/index.html">Try the simulator</a>
+        <a class="btn" href="https://github.com/sonixz/pocket-brain">See the code</a>
+      </div>
+      <p class="hint" id="hint">It just sits there and remembers.</p>
+    </div>
+    <div class="reader">
+      <div class="body">
+        <div class="screen">
+          <img src="brand/screens/today.png" width="480" height="800" alt="The Today page: a readiness score of 65 next to a small smiling face, six gauges, and tiles for deep work, breaks, exercise, time outside, reading, family and social, each with a button to log it in one tap.">
+          <iframe id="live" title="Pocket Habit simulator: the Today page, live" hidden></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="band" aria-hidden="true"></div>
+
+  <section id="ideas">
+    <div class="wrap">
+      <h2>Three things, one small device</h2>
+      <p class="sub">The reader works on its own. Wi-Fi and agents are extras you switch on when you want them.</p>
+      <div class="three">
+        <div class="tile">
+          <h3>Your day</h3>
+          <p>Check in each morning, log a habit in one tap, start a focus session, look back over 30 days. One tap to log, one tap to take it back.</p>
+          <img class="crop" src="brand/screens/today.png" width="480" height="800" loading="lazy" alt="Three tiles of the Today page: deep work with a start button and a plus 30 button, break and exercise with a plus 10 button.">
+          <p class="more">This part is called Pocket Habit.</p>
+        </div>
+        <div class="tile">
+          <h3>Your notes</h3>
+          <p>Everything is a Markdown file in folders on the memory card. Pull the card out and read it anywhere.</p>
+<pre aria-label="A check-in note as it is written on the card">---
+title: Check-in 2026-12-17 07:05
+type: checkin
+date: 2026-12-17
+time: "07:05"
+energy: 7
+recovery: 6
+comfort: 8
+motivation: 5
+calm: 7
+tags: [checkin, habits]
+---</pre>
+        </div>
+        <div class="tile">
+          <h3>Your AI</h3>
+          <p>Your coding agents can search and file notes over your own Wi-Fi, through MCP. You approve each agent on the device, and you can take its key back there.</p>
+<pre aria-label="Four of the tools an agent can call">pb_memory_search  find notes
+pb_read_note      read one
+pb_capture_note   file an idea
+pb_habit_summary  sum up a week</pre>
+          <p class="more">No AI model runs on the reader. No port is opened to the internet.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="screens">
+    <div class="wrap">
+      <h2>A minute in the morning, a tap during the day</h2>
+      <p class="sub">These screens are drawn by the firmware's own code on a computer, with made-up data. They are not photos of a device. The <a href="sim/index.html">simulator</a> is the design prototype: it is one step ahead, with a journal, a guide and dot charts the firmware does not have yet.</p>
+      <div class="shots">
+        <figure><img src="brand/screens/question.png" width="480" height="800" loading="lazy" alt="A morning question: How is your energy this morning? with buttons from 1 to 10."><figcaption><b>One question per screen</b>Ten in the morning, each one can be skipped.</figcaption></figure>
+        <figure><img src="brand/screens/timer.png" width="480" height="800" loading="lazy" alt="A running deep work session: 47 minutes, a row of squares filling up, and the words One thing at a time."><figcaption><b>One thing at a time</b>A session shows the elapsed time and nothing else.</figcaption></figure>
+        <figure><img src="brand/screens/summary.png" width="480" height="800" loading="lazy" alt="The summary of the morning routine: sleep, energy, mood, body, pain, calm, motivation and the priority of the day."><figcaption><b>Your answers, before they are saved</b>Tap a line to change it.</figcaption></figure>
+        <figure><img src="brand/screens/trends-30.png" width="480" height="800" loading="lazy" alt="Thirty days of small bar charts for readiness, the six gauges, the good habits and the habits to watch."><figcaption><b>Thirty days at a glance</b>Also 7 and 90.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <div class="band" aria-hidden="true"></div>
+
+  <section id="stands">
+    <div class="wrap">
+      <h2>Where it stands</h2>
+      <p class="sub">Honest numbers, as of 17 December 2026. The project is pre-alpha and has one user.</p>
+      <div class="stand">
+        <div class="tile now">
+          <span class="tag">On a device</span>
+          <h3>Release candidate 4</h3>
+          <p>It runs on one reader, the Xteink X4 Pro: notes served to agents over MCP, pairing on the touch screen, a first check-in and trends.</p>
+        </div>
+        <div class="tile">
+          <span class="tag">Built, not installed</span>
+          <h3>Release candidate 5</h3>
+          <p>The screens on this page. Checked on a computer by scripted taps and as images. They have not run on a reader yet.</p>
+        </div>
+        <div class="tile">
+          <span class="tag">Read this first</span>
+          <h3>Installing is a risk</h3>
+          <p>Writing firmware can leave a reader unusable. Make a full backup and read the <a href="https://github.com/sonixz/pocket-brain/blob/main/docs/backup-and-recovery.md">backup and recovery guide</a> before anything else.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="hood">
+    <div class="wrap">
+      <h2>Under the hood</h2>
+      <p class="sub">Small parts, each one tested on a computer before it goes near the reader.</p>
+      <ul class="plain">
+        <li>An ESP32-S3 reader with a 480 × 800 one-bit screen. Greys are patterns of black and white dots.</li>
+        <li>Built on <a href="https://github.com/crosspoint-reader/crosspoint-reader">CrossPoint Reader</a>, an open firmware. Every one of its features is kept.</li>
+        <li>A search index and an MCP server on the device, over HTTPS with a certificate your agent pins when it pairs.</li>
+        <li>Reproducible builds: the same sources give the same firmware bytes on any machine.</li>
+        <li>Pocket Brain's own code is MIT. The firmware as a whole is GPL-3.0, like CrossPoint.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>This page sets no cookie, asks no other site for anything and keeps nothing about you. The simulator keeps its own state in your browser.</p>
+    <p>Pocket Brain is an independent project. It is not affiliated with Xteink, Espressif, the CrossPoint Reader project or Canonical. The typeface is Ubuntu, under the <a href="sim/fonts/LICENCE.txt">Ubuntu Font Licence</a>.</p>
+  </div>
+</footer>
+
+<script>
+// The picture of the Today page becomes the live simulator, sized to the reader drawn around it.
+(() => {
+  const frame = document.getElementById('live');
+  const screen = frame.parentElement;
+  const fit = () => { frame.style.transform = 'scale(' + screen.clientWidth / 480 + ')'; };
+  frame.addEventListener('load', () => {
+    frame.hidden = false;
+    fit();
+    document.getElementById('hint').textContent = 'That screen is live. Tap a tile.';
+  });
+  addEventListener('resize', fit);
+  frame.src = 'sim/index.html?shot=1&screen=today';
+})();
+</script>
+</body>
+</html>

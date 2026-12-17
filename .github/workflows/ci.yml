@@ -38,6 +38,8 @@ jobs:
         run: make e2e
       - name: Public-safety scan (secrets and hardware identifiers)
         run: make scan
+      - name: Project site (assembled; fails if a page would load anything from another host)
+        run: make site
 
   firmware:
     name: firmware build (X4 Pro, ESP32-S3; never uploaded)

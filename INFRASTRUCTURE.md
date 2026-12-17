@@ -1,8 +1,8 @@
 # Infrastructure · Pocket Brain
 
-> Last reviewed: 2026-12-15.
+> Last reviewed: 2026-12-17 (the project site row and section; the rest dates from 2026-12-15).
 
-Pocket Brain has no hosted infrastructure, and will not have any: it is firmware plus host tools. This page covers how it is built, checked and (later) delivered.
+Pocket Brain has no hosted infrastructure for the product, and will not have any: it is firmware plus host tools. The only thing that may be hosted is a static project site. This page covers how it is built, checked and (later) delivered.
 
 ## Environments
 
@@ -10,7 +10,8 @@ Pocket Brain has no hosted infrastructure, and will not have any: it is firmware
 |---|---|---|
 | Developer machine (Linux/WSL 2) | `make test`, `pbcard`, PlatformIO build | In use |
 | GitHub Actions | Same host checks plus a gitleaks secret scan | Built (Loop 001) |
-| The reader | Firmware | **Not deployed.** No upload until the recovery plan is validated |
+| GitHub Pages | The project site: landing page, simulator, devlog ([docs/site.md](docs/site.md)) | **Prepared, off.** The workflow starts only by hand and Pages is not turned on (Loop 012) |
+| The reader | Firmware | **Installed by hand on the owner's reader** (RC4 on 2026-12-17). Each install is a separate step the owner authorises; nothing deploys by itself ([docs/flash-procedure.md](docs/flash-procedure.md)) |
 
 ## Build and delivery
 
@@ -27,6 +28,10 @@ flowchart LR
 ```
 
 The diagram shows that today the code goes from a developer's checks through CI to `main`, and stops there. The dashed path (releases and installing them on a device) does not exist yet and depends on the backup and recovery plan. It leaves out the PlatformIO firmware build in CI, which is planned once the toolchain download is cached.
+
+## The project site
+
+`make site` assembles a folder of plain files; CI does it on every pull request and fails if a page would load anything from another host. Publishing is a separate workflow, [.github/workflows/pages.yml](.github/workflows/pages.yml), which runs only when someone starts it and only works once the owner has turned GitHub Pages on. It has never run. The site has no server side, no tracker and no cookie.
 
 ## Secrets
 

@@ -1,0 +1,52 @@
+name: site
+
+# Publishes the project site (landing page, simulator, devlog) to GitHub Pages.
+#
+# It never runs by itself: someone has to start it by hand (Actions, "site", "Run workflow").
+# It works only after the owner has turned Pages on for this repository
+# (Settings, Pages, Source: GitHub Actions), and it publishes from the main branch only.
+# See docs/site.md.
+#
+# The actions are pinned to a commit (a tag can be moved); Dependabot proposes the updates.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: assemble the site
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Assemble (fails if a page would load anything from another host)
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: bash tools/site/build.sh build/site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/site
+
+  deploy:
+    name: publish to GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -63,6 +63,7 @@ The diagram shows who can talk to the notebook. Agents on the home network reach
 | `lib/pb_ui` | The Pocket Habit screens as portable C++: `HabitApp` draws through a `Canvas` interface, takes taps as coordinates and the time as a value | **Built (011)**; in RC5, never run on the reader |
 | Pocket Habit activity (`firmware/overlay`) | Thin host: maps `Canvas` to the reader's drawing calls, passes taps and the clock, holds the render lock around state changes | **Compiled (011); never run** |
 | `tools/pbshots` | Draws every Pocket Habit screen to a PNG on a computer with the reader's font tables (GPLv3 label) | **Built (011)** |
+| `tools/brand`, `tools/site`, `site/` | The project's public face: the mark and the composed images, and a static site whose landing page holds the live simulator. No part of the product depends on them ([docs/brand.md](docs/brand.md), [docs/site.md](docs/site.md)) | **Built (012)**; the site is not online |
 | V2 index | Compact embeddings index on microSD; PARA classification by remote API / archivist | Proposed (later) |
 
 ## Main flow: pairing, then an authenticated call

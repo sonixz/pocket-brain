@@ -5,13 +5,10 @@
 <title>Pocket Habit simulator</title>
 <meta name="claude:search" content="A clickable simulator of the Pocket Habit screens for a 480 by 800 pixel e-ink reader. Tap habit tiles to log minutes, counts and yes/no habits, fill in a five-gauge check-in, browse trends over 7, 30 and 90 days, read a journal and preview the sleep screen. The screen is drawn in one-bit black and white with dithered greys inside a device frame, with example data only. Also called a UI mockup, prototype or device emulator.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;700&display=swap">
 <style>
 /* One bench, one device: the reader sits on a cool grey desk, its controls in a card beside it. */
-@font-face { font-family: "PB UI"; font-weight: 400; src: local("Ubuntu Regular"), local("Ubuntu-Regular"), local("Ubuntu"); }
-@font-face { font-family: "PB UI"; font-weight: 700; src: local("Ubuntu Bold"), local("Ubuntu-Bold"); }
+/* The typeface comes with the page (fonts/, Ubuntu Font Licence 1.0): no other host is asked for anything. */
+@font-face { font-family: "PB UI"; font-weight: 300 800; src: url("fonts/Ubuntu%5Bwdth,wght%5D.ttf") format("truetype"); }
 :root {
   --desk: #dfe3e6;
   --card: #ffffff;
@@ -372,6 +369,16 @@ const HABITS = [
     ask: { en: 'How long did you scroll today?', fr: "Combien de temps as-tu scrollé aujourd'hui ?" },
     info: { en: 'Minutes lost in short videos or feeds. Add them when you notice, or in the evening.', fr: "Les minutes perdues dans les vidéos courtes ou les fils. Ajoute-les quand tu t'en rends compte, ou le soir." } },
 ];
+// The project's public pages (the site) show a neutral list of habits to watch: one of the four is
+// replaced by a plain example. Asked with ?demo, or by a data-demo attribute on the page.
+if (qs.has('demo') || document.documentElement.hasAttribute('data-demo')) {
+  const own = HABITS.find((h) => h.key === 'herb');
+  own.name = { en: 'Sweets', fr: 'Sucreries' };
+  own.ask = { en: 'Any sweets today?', fr: "Des sucreries aujourd'hui ?" };
+  delete own.askAfter;
+  own.info = { en: 'Each time is one tap. The name is yours: watch whatever you want to see less of.', fr: 'Chaque fois, un tap. Le nom t\'appartient : suis ce que tu veux voir diminuer.' };
+  HABITS.find((h) => h.key === 'junkfood').info = { en: 'Each time counts for one: a fast-food meal, a bag of chips, a soft drink.', fr: 'Chaque fois compte pour un : un repas de fast-food, un sac de chips, une boisson gazeuse.' };
+}
 // The Today page has two sections. Good habits are tiles, in sizes the owner can compare. With an
 // odd number, the first one takes the full width.
 // Bad habits are a row of compact tiles.
@@ -1892,7 +1899,11 @@ function boot() {
   if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 }
 const wanted = ['S', 'Mb', 'Lb', 'XL'].map((f) => document.fonts.load(FONT[f].css));
-Promise.race([Promise.all(wanted), new Promise((r) => setTimeout(r, 1500))]).then(boot, boot);
+// A slow connection starts with the system font; the screen is drawn again when the typeface arrives.
+let late = false;
+Promise.race([Promise.all(wanted), new Promise((r) => setTimeout(() => { late = true; r(); }, 1500))])
+  .then(boot, boot)
+  .then(() => { if (late) Promise.all(wanted).then(() => refresh(), () => {}); });
 })();
 </script>
 </body>
