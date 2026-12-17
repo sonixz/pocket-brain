@@ -19,6 +19,10 @@ You can try the whole set in the [simulator](../tools/pbmock/README.md). The scr
 | One alcohol entry is the owner's own drink, converted to standard drinks | Asked by the owner |
 | Pain is quantified: where, and how strong | Asked by the owner |
 | A view with one dot per day in Trends | Asked by the owner |
+| The priority of the day stays one of the good habits: « le deep work, c'est le travail ». The evening asks whether it was kept | Asked by the owner; the three answers (yes, partly, no) are the agent's proposal |
+| One tap adds on every tile: +10 minutes or +1 | Asked by the owner: « Plus d'uniformité » |
+| Social counts the good moments; Family is a habit of its own | Asked by the owner; yes or no for Family is the agent's proposal |
+| The device works on its own; an agent only adds to it | Decided by the owner |
 | Calm as a sixth gauge | Proposed by the agent |
 | The exact list of habits, and how many are on the Today page | Proposed by the agent; the list is the owner's to set |
 
@@ -77,31 +81,32 @@ Asked in the morning routine. One question per screen.
 
 ### Good habits
 
-One tap on a tile. Sessions use a timer.
+The same two gestures on every tile. The button adds in one tap: +10 minutes (+30 for deep work), +1 for a count, or done. A tap on the rest of the tile opens a sheet with the timer and the other amounts.
 
 | Indicator | What it means | How it is logged | What is kept | Why |
 |---|---|---|---|---|
-| Deep work | Focused work on one thing, no interruptions | Start and stop a session, or add minutes already done. Then: "Are you satisfied with this session?" | Minutes, sessions, satisfying sessions | The owner's request; [7] |
-| Break | A real break of 10 to 15 minutes: no screen, no task, think of nothing | A session with a 10 or 15 minute target, or open-ended | Minutes | The owner's request; [6] |
-| Exercise | Anything that makes you breathe harder: fast walk, bike, gym, sport | A session, or minutes already done | Minutes | [4] |
-| Time outside | Time outdoors in daylight: a walk, a park, the yard | A session, or minutes already done | Minutes | [9] |
-| Reading | Minutes read on this reader | Nothing to do: the reader already knows the reading time | Minutes | An idea. It needs a hook in the reader's firmware, not checked yet |
-| Social | A real moment with someone: a meal, a call, a good talk. Messages do not count | One tap, or the evening question | Yes or no | [8] |
+| Deep work | Focused work on one thing, no interruptions | +30 minutes in one tap; or start and stop a session, which ends with "Are you satisfied with this session?" | Minutes, sessions, satisfying sessions | The owner's request; [7] |
+| Break | A real break of 10 to 15 minutes: no screen, no task, think of nothing | +10 minutes in one tap; or a session with a 10 or 15 minute target, or open-ended | Minutes | The owner's request; [6] |
+| Exercise | Anything that makes you breathe harder: fast walk, bike, gym, sport | +10 minutes in one tap; or a session | Minutes | [4] |
+| Time outside | Time outdoors in daylight: a walk, a park, the yard | +10 minutes in one tap; or a session | Minutes | [9] |
+| Reading | Minutes read, on this reader or elsewhere | +10 minutes in one tap. The reader would also count its own reading time | Minutes | The +10 is the owner's request. The automatic count is an idea: it needs a hook in the reader's firmware, not checked yet |
+| Family | The time you wanted with your family today | One tap when it is done, or the evening question | Yes or no | The owner's request. It is his own judgement, not a count of minutes. No source was read for it |
+| Social | A moment that felt good: sharing something, or taking a real interest in someone. Family counts | +1 for each moment, or the evening question | Count | The owner's request; [8]; [12] |
 | Strength | Muscle strengthening | One tap | Yes or no | [4] |
-| Stretching | A few minutes of stretching or mobility | One tap | Yes or no | The owner's note lists it. No source was read for it |
+| Stretching | A few minutes of stretching or mobility | One tap | Yes or no | The owner's note lists it. No source was read for it. It is on no layout of the mock at the moment |
 
-"Break" was called "Unwind" and "Time outside" was called "Outside" in the first mockup. The owner found both unclear. "Social" was called "Connection", which reads like a network setting.
+"Break" was called "Unwind" and "Time outside" was called "Outside" in the first mockup. The owner found both unclear. "Social" was called "Connection", which reads like a network setting. It was a yes or no on "a real moment with someone"; the owner asked for the moments that feel good, and for several a day.
 
 ### Bad habits
 
-One tap on a compact tile: +1 for a count, or a sheet to add minutes. They are never on the sleep screen, which anyone can see.
+The same gestures on a compact tile: the button adds +1 for a count, or +10 minutes for scroll. They are never on the sleep screen, which anyone can see.
 
 | Indicator | How it is logged | What is kept | Why |
 |---|---|---|---|
 | Alcohol | +1 for each drink of the owner's usual size | Count, shown also in standard drinks | [5] |
 | A habit under a label of the owner's choice | +1 each time | Count | The owner's request. The mock calls its example "Spice" |
 | Junk food | +1 each time | Count | The owner's request: one junk food is one entry. No source was read for it |
-| Scroll | Add the minutes lost in short videos or feeds: +5, +15, +30 or +60 | Minutes | The owner's request; [11] |
+| Scroll | +10 minutes in one tap for the time lost in short videos or feeds. A tap on the tile opens a sheet with +5, +15, +30 and +60 | Minutes | The owner's request; [11] |
 
 - **The names are free text.** A label can be as discreet as its owner wants: the tile is on a screen that others may see.
 - **The family measure is "days without":** a day counts when at least one bad habit was answered and none is above zero. It is shown on the Today page for the current week, and in Trends above the bad habits.
@@ -120,14 +125,15 @@ About a minute: 10 questions, or 11 on a day with pain.
 7. Calm
 8. Motivation
 9. Each bad habit marked "ask about last night", when yesterday has no entry. The owner's example: "Did you drink alcohol last night?"
-10. The priority of the day: one of the good habits, or none. It is not a measure.
+10. The priority of the day: one of the good habits, or none. The evening asks whether it was kept.
 
 ### Evening routine
 
 Half a minute.
 
-1. The day rating.
-2. Each habit with no entry today, good or bad. "No" saves a zero, so a zero day and a forgotten day stay different.
+1. The priority chosen in the morning: did you keep it? Yes, partly or no. It is asked only when a priority was chosen. A daily study of planning at work found that its benefit depends on how many interruptions the day brings [13], so "partly" is an ordinary answer.
+2. The day rating.
+3. Each habit with no entry today, good or bad. "No" saves a zero, so a zero day and a forgotten day stay different.
 
 A habit already logged during the day is not asked again.
 
@@ -135,6 +141,7 @@ A habit already logged during the day is not asked again.
 
 - **Readiness (0 to 100):** the mean of the answered gauges, shown with at least 3 answers. The rule of D-029 is unchanged. Habits and pain are not part of it.
 - **Days without a bad habit.**
+- **Priority kept:** the days answered yes, with partly and no shown apart. It opens the Good habits page of Trends, as "days without" opens the Bad habits page.
 - **Where pain comes back:** a count by place over the period.
 - **Weekly totals** next to their reference point: exercise, time outside, alcohol in standard drinks, hours slept. The reference is context. It is never a goal, a score or a streak.
 - **Share of satisfying deep work sessions.**
@@ -145,17 +152,18 @@ A habit already logged during the day is not asked again.
 
 Tried in the simulator on the 480 × 800 screen. One pixel is about 0.12 mm.
 
-![Four, six and eight good habits, each with the bad habits row](img/pocket-habit-ui/tiles-compared.png)
+![Four, six, seven and eight good habits, each with the bad habits row](img/pocket-habit-ui/tiles-compared.png)
 
 | Good habits | Tile | What a tile shows |
 |---|---|---|
 | 4 | Large | Name, today's value, the action, the last three days, the week's total |
 | 6 | Medium | The same, tighter |
+| 7 | Small, and the first tile takes the full width | Small tiles as for 8. The wide tile keeps the day marks and has two buttons: start a session, and add |
 | 8 | Small, about 8.5 mm high | Name, today's value, the action, the week's total. The day marks are gone |
 
 - Each layout also holds a row of up to four bad habits.
-- **The proposal is six good habits and up to four bad ones:** ten entries on the page.
-- More than ten entries is too tight for a finger. The other habits can still be asked in the evening routine and read in Trends.
+- **The proposal is now seven good habits and four bad ones.** The seven are the ones the owner named: deep work, break, exercise, time outside, reading, family and social. Deep work, his work, has the wide tile.
+- The small tile is the tightest size tried. Only the device can say whether it is comfortable for a finger. A habit that is not on the page can still be asked in the evening routine and read in Trends.
 
 ## What changes compared with RC4
 
@@ -184,8 +192,9 @@ New indicators: hours slept, pain, day rating, social, time outside, break, stre
 - **Reference points are population guidance.** They are not personal targets and they are not medical advice.
 - **The pain scale [10]** comes from trials of treatments for chronic pain. Here it is a diary entry. A pain that lasts or worries is a reason to see a professional, whatever the number.
 - **The short-video analysis [11]** was read from its abstract and from a news report. Its studies are mostly cross-sectional: they show a link, not a cause.
-- **Junk food and stretching** have no source read in this session.
-- **Two sources were not read at the source.** The advisory [8] and the nature study [9] refused automated reading in this session. Their figures are quoted as secondary sources report them.
+- **Junk food, stretching and family time** have no source read in this session.
+- **Three sources were not read at the source.** The advisory [8] and the nature study [9] refused automated reading in this session. Their figures are quoted as secondary sources report them. The study of social interactions [12] was seen through a search summary only.
+- **The planning study [13]** was read from its abstract. It observes employees over two weeks; the abstract gives no sample size.
 - **The progress principle [7]** was read from an article about the study, not from the study.
 - **The nature study [9]** observes one week in one country. Its lead author calls the result an association.
 - **The micro-break analysis [6]** rests on 22 samples.
@@ -204,3 +213,5 @@ New indicators: hours slept, pain, day rating, social, time outside, break, stre
 9. White MP, et al. *Spending at least 120 minutes a week in nature is associated with good health and wellbeing*. Scientific Reports, 2019. <https://www.nature.com/articles/s41598-019-44097-3>. Not read at the source. The figures are quoted from the publisher's news release: <https://www.eurekalert.org/news-releases/565027>
 10. Dworkin RH, et al. *Interpreting the clinical importance of treatment outcomes in chronic pain clinical trials: IMMPACT recommendations*. The Journal of Pain, 9(2), 105–121, 2008. Abstract read through Europe PMC: <https://europepmc.org/article/MED/18055266>
 11. Nguyen L, et al. *Feeds, feelings, and focus: A systematic review and meta-analysis examining the cognitive and mental health correlates of short-form video use*. Psychological Bulletin, 151(9), 1125–1146, 2025. Abstract: <https://ifp.nyu.edu/2025/journal-article-abstracts/bul0000498/>. The limits are quoted from PsyPost: <https://www.psypost.org/large-meta-analysis-links-tiktok-and-instagram-reels-to-poorer-cognitive-and-mental-health/>
+12. Sun J, Harris K, Vazire S. *Is well-being associated with the quantity and quality of social interactions?* Journal of Personality and Social Psychology, 119, 1478–1496, 2020. DOI 10.1037/pspp0000272. Not read at the source: seen through a search summary. It reports that both more frequent and deeper interactions go with greater well-being, in a study that cannot show a cause.
+13. Parke MR, Weinhardt JM, Brodsky A, Tangirala S, DeVoe SE. *When daily planning improves employee performance: The importance of planning type, engagement, and interruptions*. Journal of Applied Psychology, 103(3), 300–312, 2018. DOI 10.1037/apl0000278. Abstract read through Europe PMC: <https://europepmc.org/article/MED/29154579>

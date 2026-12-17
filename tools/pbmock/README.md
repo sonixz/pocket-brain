@@ -42,12 +42,12 @@ The page asks Google Fonts for the Ubuntu typeface. Offline, it uses a local Ubu
 | Parameter | Effect |
 |---|---|
 | `lang=en` or `lang=fr` | Language. English is the default |
-| `screen=<name>` | Opens one screen: `today`, `tiles4`, `tiles8`, `morning`, `routine`, `painq`, `painlevel`, `question`, `summary`, `evening`, `eveningq`, `minutes`, `scroll`, `timer`, `unwind`, `rate`, `checkin`, `trends`, `habits`, `bad`, `dots`, `dotsbad`, `detail`, `pain`, `guide`, `guidedid`, `guidebad`, `journal`, `entry`, `sleep` |
-| `tiles=4`, `6` or `8` | The number of good habits on the Today page. 6 is the default |
+| `screen=<name>` | Opens one screen: `today`, `tiles4`, `tiles6`, `tiles8`, `morning`, `routine`, `painq`, `painlevel`, `question`, `summary`, `evening`, `kept`, `eveningq`, `minutes`, `scroll`, `timer`, `unwind`, `rate`, `checkin`, `trends`, `habits`, `bad`, `dots`, `dotsbad`, `detail`, `pain`, `guide`, `guidedid`, `guidebad`, `journal`, `entry`, `sleep` |
+| `tiles=4`, `6`, `7` or `8` | The number of good habits on the Today page. 7 is the default |
 | `shot=1` | Shows the bare 480 × 800 screen, for screenshots |
 | `sheet=1` | Shows every screen on one page |
 | `period=7`, `30` or `90` | The period of the Trends pages |
-| `detail=<key>` | The indicator of the detail page, for example `deepwork`, `pain` or `badfree` (the days without a bad habit) |
+| `detail=<key>` | The indicator of the detail page, for example `deepwork`, `pain`, `kept` (the priority of the day) or `badfree` (the days without a bad habit) |
 | `tap=x,y;x,y` | Plays taps at these screen positions, through the real hit-testing |
 
 A hash also selects a screen: `index.html#trends`.

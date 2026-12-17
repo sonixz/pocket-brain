@@ -17,7 +17,10 @@ Then, while the mockup took shape:
 - two sections: « je voudrais une section good habits puis bad habits » ;
 - context for every indicator: « peut-être une table information sur le contexte de tout ça » ;
 - a second way to read the trends: « une vue avec des points [...] pour chacun des jours » ;
-- pain: « j'aimerais ça quantifier, voir si j'ai mal à quelque part ».
+- pain: « j'aimerais ça quantifier, voir si j'ai mal à quelque part » ;
+- the priority of the day, closed in the evening: « établir mes priorités le matin, [...] arriver le soir puis dire oui, c'était ça que je voulais faire » ;
+- one gesture everywhere: « J'aime le fait que ce soit facile à ajouter comme ça. [...] Plus d'uniformité. » ;
+- a device that stands alone: « je veux pas trop rendre le device dépendant de Claude Code ».
 
 Each try on the device needs an install with the owner present. So the design is drawn first in a browser simulator that keeps the reader's limits (D-030).
 
@@ -41,9 +44,10 @@ All of them on one sheet:
 
 - **The top card** shows how I feel: the companion, the readiness score, the gap with my 30-day average and the six gauges. Its last line names what needs attention: today's pain if there is one, or else the lowest gauge.
 - Before the morning routine, the card invites to start it. In the evening, it offers the evening routine.
-- **Good habits** are tiles. Each has today's value, one action button, the last three days and the week's total.
+- **Good habits** are tiles. Each has today's value, the week's total and one button. With seven habits the first tile, deep work, takes the full width: it keeps the marks of the last days and has two buttons, start a session and add.
+- **The same two gestures on every tile.** The button adds in one tap: +10 minutes (+30 for deep work), +1 for a count, or done for a yes or no. A tap on the rest of the tile opens the sheet: start a timed session, or add another amount.
 - **Bad habits** are a row of compact tiles: the name, the week's total, today's value and one button. The line above the row counts the days without any of them this week.
-- A bad habit counted in times takes **+1** for each time. One counted in minutes opens a sheet to add the minutes already spent; it has no session to start.
+- A bad habit counted in times takes **+1** for each time. One counted in minutes takes **+10** in one tap; a tap on its tile opens a sheet to add another amount. It has no session to start.
 
 ![Add minutes to a bad habit](img/pocket-habit-ui/scroll.png)
 
@@ -51,11 +55,11 @@ All of them on one sheet:
 - A tile marked "priority" is the one picked in the morning.
 - **"?"** in the corner opens the Guide.
 
-The page holds four, six or eight good habits, each time with the row of bad habits:
+The page holds four, six, seven or eight good habits, each time with the row of bad habits:
 
-![Four, six and eight good habits](img/pocket-habit-ui/tiles-compared.png)
+![Four, six, seven and eight good habits](img/pocket-habit-ui/tiles-compared.png)
 
-The small tile, used for eight, is about 8.5 mm high and loses the day marks. Six good habits and up to four bad ones is the proposal. See [pocket-habit-indicators.md](pocket-habit-indicators.md).
+The small tile, used for seven and eight, is about 8.5 mm high and loses the day marks. Seven good habits and four bad ones is the proposal: the seven are the habits the owner named. See [pocket-habit-indicators.md](pocket-habit-indicators.md).
 
 ### Morning routine
 
@@ -81,16 +85,19 @@ The small tile, used for eight, is about 8.5 mm high and loses the day marks. Si
 |---|---|---|---|
 | ![Start or add a session](img/pocket-habit-ui/minutes.png) | ![Deep work in progress](img/pocket-habit-ui/timer.png) | ![A break in progress](img/pocket-habit-ui/unwind.png) | ![End of a session](img/pocket-habit-ui/rate.png) |
 
-- A tile's play button opens a sheet: **start a session**, or **add time already done** with +5, +15, +30 and +60.
+- A tap on a tile opens a sheet: **start a session**, or **add time already done** with +5, +15, +30 and +60. The wide deep work tile also starts a session from its own play button.
 - A running session shows a calm screen: the elapsed time and one square for each 5 minutes. Nothing else moves.
 - **Break** offers 10 or 15 minutes, or an open session. Its screen says one thing: think of nothing.
 - **Deep work** ends with one question: are you satisfied with this session? Yes, I moved forward; so-so; not really; or skip.
 
 ### Evening routine
 
-![Evening routine](img/pocket-habit-ui/eveningq.png)
+| The priority of the morning | A habit with no entry today |
+|---|---|
+| ![Evening: was the priority kept?](img/pocket-habit-ui/kept.png) | ![Evening routine](img/pocket-habit-ui/eveningq.png) |
 
-- It opens with the day: how satisfied are you?
+- It opens with the priority chosen in the morning: did you keep it? Yes, partly or no. The line under the question shows what was logged for it today.
+- Then the day: how satisfied are you?
 - Then it asks only the habits with no entry today, good and bad. "No" saves a zero.
 
 ### Trends
@@ -102,7 +109,7 @@ Three pages: **How I feel**, **Good habits** and **Bad habits**. Each covers 7, 
 | ![Trends: how I feel](img/pocket-habit-ui/trends.png) | ![Trends: good habits](img/pocket-habit-ui/habits.png) | ![Trends: bad habits](img/pocket-habit-ui/bad.png) |
 
 - **Bars:** each line has a small chart, a figure and a mark against the previous period.
-- The Bad habits page opens with the family: the days without any of them. Each bad habit follows on its own line.
+- The Good habits page opens with the priority of the day: the days it was kept. The Bad habits page opens with the days without any bad habit. Each habit follows on its own line.
 
 **Dots** shows the same pages as a grid, one dot per day, the way a paper habit tracker looks:
 
@@ -146,6 +153,8 @@ Three pages: **How I feel**, **Good habits** and **Bad habits**. Each covers 7, 
 ## Rules of the design
 
 - **One tap to log, one tap to undo.**
+- **The same gesture everywhere.** A button adds one step; the tile opens the rest.
+- **The device works on its own.** What is logged and read every day needs no agent and no network. An agent adds what the device cannot do: text, such as a journal entry or the reason for an unusual period, settings, and questions across the data. It can do so later, with a past date.
 - **Every question can be skipped.**
 - **Zero, no and not recorded are three different things.**
 - **No guilt.** No streak, no goal, no lost point, no sad or punished companion. Reference points are context. "Bad habits" is the owner's own word for his list; the screen counts, it does not judge.
@@ -184,7 +193,8 @@ The design asks the firmware and the note format for things RC4 does not have:
 - **Sessions:** a start, a length and, for deep work, a satisfaction value.
 - **Two families of habits,** and more of them: RC4 holds 8 habits in one list. The proposal is up to 8 good and 4 bad.
 - **A sixth gauge,** if calm is kept. Notes written by RC4 must stay readable.
-- **New fields:** hours slept, day rating, the priority of the day, a pain place and a pain strength.
+- **New fields:** hours slept, day rating, the priority of the day and whether it was kept, a pain place and a pain strength.
+- **A step on a habit in minutes:** what one tap adds.
 - **A unit on a count:** the size and strength of one drink, to show standard drinks.
 - **An entry dated yesterday,** for "alcohol last night".
 - **Undo.** Notes are append-only today. Undo needs a short buffer before the write, or a correction entry.
@@ -196,11 +206,13 @@ The design asks the firmware and the note format for things RC4 does not have:
 
 1. **Calm.** Keep it as a sixth gauge next to motivation, or drop it?
 2. **The bad habits as a family.** Is "days without" the measure you meant, or do you want sub-items under one habit?
-3. **How many on the Today page.** Six good habits and four bad ones, or another split?
+3. **How many on the Today page.** Seven good habits with deep work as a wide tile, and four bad ones, or another split?
 4. **Pain.** One place a day, or several? Asked in the morning only, or also in the evening?
 5. **Sleep.** Two questions (hours and quality), or one?
 6. **Scale.** 1 to 10 as today, or 1 to 5 with larger targets?
-7. **Deep work.** Does a session name a project? Should it reach your time tracking, and through which tool?
+7. **Deep work.** Its button adds 30 minutes where the others add 10: keep it, or +10 everywhere? Should a session reach your time tracking, and through which tool?
 8. **Trends.** Loop 009 chose no arrows. The mockup shows a neutral mark against the previous period. Keep it?
 9. **The companion.** Which direction for your avatar?
 10. **Side keys.** What should they do on the Today page?
+11. **Family.** A yes or no on the time you wanted, or minutes like the others?
+12. **Unusual periods.** An agent will be able to mark a period and its reason. Should those days leave the 30-day average?

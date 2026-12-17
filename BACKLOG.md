@@ -17,4 +17,4 @@ In order. Items need the owner's go before they start. Device writes need a new 
     - No pause button and no recurring question: the owner refused both.
     - Today `pb_habit_log` can already save a journal text on a past date; it covers one day and the device does not show it on the trends.
     - Open: whether the marked days leave the 30-day average.
-13. **Work priorities** (proposed on 2026-12-16, waits for the owner): in the morning, pick up to three work fronts from a short list set through MCP; in the evening, answer yes, partly or no for each; a deep work session belongs to a front. It is not a task list, and nothing is typed on the device.
+13. **The device works on its own** (the owner's rule, 2026-12-16): daily logging and reading never wait for an agent. An agent adds text, settings and context, and can do it later with a past date. Check each new feature against it. A list of work fronts set through an agent was proposed and refused for this reason; the priority of the day stays one of the good habits.
