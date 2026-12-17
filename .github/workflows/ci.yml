@@ -56,6 +56,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # The page's own logic tests (hub/tests/web) run with Node's built-in runner; no package is installed.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       - name: Lint and type tools (dev only; the Hub has no run-time dependency)
         run: pip install ruff==0.8.6 mypy==1.14.1
       - name: Format check
@@ -64,7 +68,7 @@ jobs:
         run: ruff check .
       - name: Strict types
         run: mypy
-      - name: Unit, HTTP and safety tests (127.0.0.1 only, simulated devices)
+      - name: Unit, HTTP, safety and page tests (127.0.0.1 only, simulated devices; no browser)
         run: python -m unittest discover -s tests -t . -v
 
   firmware:

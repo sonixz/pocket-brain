@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Brain · Loop 015 — Pocket Hub, a real dashboard: navigation, identity, honest states</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+figure{margin:18px 0}figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+.pair{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0}.pair figure{margin:0;flex:1 1 300px;min-width:0}.pair figure.narrow{flex:0 1 230px}
+img.wide{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+img.phone{width:230px;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+.signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}.signs div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.signs strong{display:block}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 015 — Pocket Hub, a real dashboard: navigation, identity, honest states</h1>
+<p class="lead">2026-12-17 · Pocket Hub's page stops being a column of text. It is now a dashboard with six sections in the look of the reader, and it says SIMULATION in every one of them. What the Hub can do has not changed: the readers are made up and every run is a dry run.</p>
+
+<h2>Why</h2>
+<blockquote lang="fr">« L'utilisateur veut un dashboard nettement plus riche, distinctif, moderne et clairement marqué Pocket Brain, en harmonie avec le site et le produit Pocket Habit, sans se limiter à une interface textuelle. […] navigation structurée Accueil/Appareil/Firmware/Sauvegardes/Assistant/Paramètres, cartes d'état lisibles, onboarding, états vides et erreurs, accessibilité, affichage très explicite SIMULATION versus APPAREIL RÉEL. […] ne jamais faire croire que le X4 Pro est détecté quand le simulateur fonctionne. Ne pas inventer d'intégration USB ou IA opérationnelle; boutons non fonctionnels doivent être honnêtement désactivés ou explicitement indiqués à venir. »</blockquote>
+<p>The page of <a href="loop-013.html">Loop 013</a> worked, and looked like a form. This loop is the owner's request above, taken as the go to build (he was not asked a second time; the report says so).</p>
+
+<figure><img class="wide" src="img/loop-015/home-1280.png" alt="Pocket Hub's Home section at 1280 pixels: a sidebar with the mark and six sections, a strip reading SIMULATION and Real device none, the drawn reader, and four cards for the reader, the firmware, the backups and the Hub itself"><figcaption>Home, as the page opens. <strong>Every reader in the pictures of this page is simulated</strong>; no reader was plugged in, looked for or touched. The address in the card « This Hub » is the real one of that launch.</figcaption></figure>
+
+<h2>What changed</h2>
+
+<div class="signs">
+  <div><strong>Checkerboard = simulated</strong>The grey an e-ink screen makes from ink and paper. It is on the strip, on the tag « Simulated », and it is the shadow of every made-up reader.</div>
+  <div><strong>Dashed line = not built</strong>The real device, the firmware file picker, the assistant: shown, disabled, each with its reason beside it.</div>
+  <div><strong>Solid ink = real and working</strong>The Hub, its address, its journal. No colour carries meaning anywhere.</div>
+</div>
+
+<ul>
+  <li><strong>Six sections, each with an address.</strong> Home, Device, Firmware, Backups, Assistant, Settings: <code>#/home</code> to <code>#/settings</code>, so Back, a bookmark and a reload work.</li>
+  <li><strong>The mode is said everywhere.</strong> A strip stays at the top of every section: « SIMULATION · Hardware actions are disabled in this version. » and beside it « REAL DEVICE · None. This version never looks at USB. » The page has no way to say « real »: if the Hub reported a source it does not know, the strip would read « Unknown state », every device « Unverified », and the rehearsals would switch off.</li>
+  <li><strong>Status cards and first steps.</strong> Four cards say where things stand; a list of four steps walks through one rehearsal and ticks from the Hub's journal, not from a click.</li>
+  <li><strong>Empty states and errors have words.</strong> No simulated reader; no backup; a refusal shown beside the form with the Hub's own sentence quoted; an expired plan; a Hub that stops answering; a Hub started again, whose key is new; a page opened without its key.</li>
+  <li><strong>English and French, light and dark.</strong> They follow the browser and the system, can be chosen in Settings, and are kept in the page's address. Nothing is stored in the browser.</li>
+  <li><strong>Its own typeface.</strong> The Hub serves the Ubuntu font the project already carries; the page still asks no other host for anything.</li>
+  <li><strong>The Hub itself:</strong> one new read-only address, <code>/api/rules</code>, so the page shows the Hub's limits and not a copy; a page in place of a bare line when the key is missing; version 0.2.0. Nothing new can reach hardware.</li>
+</ul>
+
+<div class="pair">
+  <figure><img class="wide" src="img/loop-015/device-two-1280.png" alt="The Device section with the scenario of two readers: on the left the simulation and its five scenarios, on the right a dashed card for the real device with a disabled button, below two simulated readers drawn with checkerboard shadows"><figcaption>Device: the simulation on the left, the real device on the right, dashed and disabled.</figcaption></figure>
+  <figure><img class="wide" src="img/loop-015/device-none-1280.png" alt="The Device section with the scenario without reader: an empty state reading No simulated reader, and that a real reader plugged in would not appear either"><figcaption>No reader: said plainly, and it adds that a real one would not appear either.</figcaption></figure>
+</div>
+
+<div class="pair">
+  <figure><img class="wide" src="img/loop-015/backups-done-1280.png" alt="The Backups section after a rehearsal: step 1 prepare, step 2 the plan with its steps and the line Confirmed with its phrase, step 3 a result box reading Nothing was sent to a device"><figcaption>A backup rehearsed to its end: « Nothing was sent to a device. »</figcaption></figure>
+  <figure><img class="wide" src="img/loop-015/firmware-refused-1280.png" alt="The Firmware section after a refusal: under the form a box reads The Hub refused, Check the image's SHA-256 and its size, and quotes the Hub's own words"><figcaption>A refusal sits beside the form and quotes the Hub.</figcaption></figure>
+</div>
+
+<figure><img class="wide" src="img/loop-015/home-after-rehearsal-1280.png" alt="Home after one rehearsal: the first steps read 4 of 4, and the journal lists a refusal, a plan made, a confirmation and a dry run, with the tag Chain verified"><figcaption>Home after one rehearsal: four steps ticked from the journal, which also kept the refusal.</figcaption></figure>
+
+<div class="pair">
+  <figure><img class="wide" src="img/loop-015/assistant-1280.png" alt="The Assistant section: a sleeping face, the sentence It is asleep and it has never been awake, a disabled message box and a disabled Send button"><figcaption>Assistant: not built, and it does not pretend.</figcaption></figure>
+  <figure><img class="wide" src="img/loop-015/settings-1280.png" alt="The Settings section: language and appearance as radio buttons, the facts the Hub reports, how it keeps to itself, and what is not in this version"><figcaption>Settings: two choices, and the Hub's own facts.</figcaption></figure>
+</div>
+
+<div class="pair">
+  <figure><img class="wide" src="img/loop-015/home-1280-dark-fr.png" alt="Home in the dark theme and in French: Accueil, Appareil, Firmware, Sauvegardes, Assistant, Paramètres"><figcaption>Dark and French, from the browser's own settings.</figcaption></figure>
+  <figure><img class="wide" src="img/loop-015/no-key-1280.png" alt="The page served without the launch key: a low face, This page needs this launch's key, and the same in French"><figcaption>Opened without its key.</figcaption></figure>
+</div>
+
+<div class="pair">
+  <figure class="narrow"><img class="phone" src="img/loop-015/home-390.png" alt="Home at 390 pixels wide: the sections as a row of pills that scrolls, the strip, the lead and two full-width buttons"><figcaption>390 px.</figcaption></figure>
+  <figure class="narrow"><img class="phone" src="img/loop-015/device-390.png" alt="The Device section at 390 pixels wide, in one column"><figcaption>Device, 390 px.</figcaption></figure>
+  <figure class="narrow"><img class="phone" src="img/loop-015/home-390-dark-fr.png" alt="Home at 390 pixels wide, dark and in French"><figcaption>390 px, dark, French.</figcaption></figure>
+</div>
+
+<h2>What is proposed, not decided</h2>
+<ul>
+  <li><strong>The look (D-038).</strong> The mark, the colours, the typeface and the drawn reader are the identity the owner chose in Loop 012. The lockup « Pocket Hub », the three signs, the icons and the use of the companion's moods are this loop's proposal. None is an official mark; the owner has not seen them on his own screen.</li>
+  <li><strong>Two languages (D-037)</strong> is an assumption: the owner speaks French and the repository is in English.</li>
+  <li><strong>The go.</strong> The method asks for a « Go? » after the mission. The owner's message asked for the work in automatic mode, so it was taken as the go.</li>
+</ul>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Command</th><th>Result</th><th>Notes</th></tr>
+  <tr><td><code>make hub-test</code> (WSL, Python 3.12.3, Node 20.20.2, no Playwright)</td><td>passed</td><td>Ran 69 tests, OK, 1 skipped (the browser class, which says Playwright is not installed). 43 before this loop.</td></tr>
+  <tr><td><code>make hub-test PYTHON=…/venv/bin/python</code> with Playwright 1.66 and headless Chromium</td><td>passed</td><td>Ran 83 tests, OK: the 69 above and 14 in the browser (one only writes these pictures). Eight runs in a row passed once the two defects below were fixed.</td></tr>
+  <tr><td><code>node --test hub/tests/web/</code></td><td>passed</td><td>27 tests: routing, mode, cards, first steps, plan request, the countdown's start, both languages complete, no sentence claiming a reader was found, contrast of the colour tokens.</td></tr>
+  <tr><td>Browser: backup rehearsal with the keyboard only</td><td>passed</td><td>Tab to « Rehearse a backup », Enter, plan, phrase typed, Enter, Enter; focus lands on the field, the phrase, the Run button, the result; journal: planned, confirmed, dry_run.</td></tr>
+  <tr><td>Browser: the Tab key through every section</td><td>passed</td><td>Every enabled control is reached in the page's order, 30 in all, each with a focus ring at least 2 px thick.</td></tr>
+  <tr><td><code>make hub</code>, then the printed address opened in Chromium</td><td>passed</td><td>Real use, as written in the README: the address opened, a backup rehearsed with the keyboard, « Nothing was sent to a device. », first steps 4 of 4, journal chain verified, no request to another host. The Hub started for this check was stopped afterwards.</td></tr>
+  <tr><td>Browser: Hub stopped, then started again on the same port</td><td>passed</td><td>The real command, killed and relaunched: « The Hub is not answering. », then « This page's key is no longer valid. »; a reload gives the 401 page.</td></tr>
+  <tr><td>Browser: 390 px, both languages, six sections</td><td>passed</td><td>No sideways scroll; every control at least 44 by 44 px (links inside a sentence left out).</td></tr>
+  <tr><td>Browser: contrast of every text shown, both themes</td><td>passed</td><td>Every text shown in the six sections, more than 600 measurements (the test requires it); the lowest found: 6.46 to 1 (light) and 6.74 to 1 (dark). WCAG AA asks 4.5.</td></tr>
+  <tr><td>Browser: no request to another host, no console error</td><td>passed</td><td>Checked at the end of each of the 13 browser tests. A refusal's HTTP status, which Chromium logs itself, is not counted.</td></tr>
+  <tr><td><code>make hub-lint</code>, <code>make hub-format-check</code></td><td>passed</td><td>ruff 0.8.6 clean; mypy 1.14.1 strict clean with and without Playwright installed.</td></tr>
+  <tr><td><code>make scan</code></td><td>passed</td><td>Public-safety scan of the tracked files, the new ones included.</td></tr>
+  <tr><td>Native Windows</td><td>not_run</td><td>This machine has no Python on its Windows side (only the Store's placeholder). Loop 013 ran there; this loop did not.</td></tr>
+  <tr><td>CI</td><td>not_run</td><td>The branch is local: nothing was pushed. The hub job now installs Node 20; that change has not run.</td></tr>
+  <tr><td>Firefox, Safari, a screen reader</td><td>not_run</td><td>Chromium only. Roles, names and focus are tested; nobody listened to it.</td></tr>
+  <tr><td><code>make test</code>, <code>make lint</code> (C++)</td><td>not_run</td><td>No C++ file changed.</td></tr>
+  <tr><td>Any command on the reader</td><td>not_run</td><td>Forbidden in this loop, and nothing in the Hub can issue one.</td></tr>
+</table>
+
+<h2>What the browser checks found</h2>
+<ul>
+  <li><strong>« Hub answering » came too early.</strong> On the first load the page said the Hub was answering before the scenarios and the limits had arrived, for a fraction of a second. It now says so only once the whole picture is in. Found because a browser test failed one run in three.</li>
+  <li><strong>A five-minute plan that showed « expires in 6:02 ».</strong> The page compared the Hub's absolute expiry time with the browser's clock. On the development machine the time of day jumps by 62 seconds and back every five seconds (measured against the steady clock), so a plan stamped during a jump looked a minute longer. The countdown now runs on the browser's steady clock from the Hub's own limit. The Hub itself still measures expiry with the time of day: recorded in the backlog, not changed in this loop.</li>
+</ul>
+
+<h2>What is left</h2>
+<ul>
+  <li>The owner's eye on the look and on the two languages; then D-036 to D-038 confirmed or changed.</li>
+  <li>The branch is local, on top of pull request #9. Pushing it and opening a pull request wait for the owner's word. Shared documents (decisions, status, backlog, tracker, this devlog's index) will need a careful merge with the reader's portal branch (pull request #10).</li>
+  <li>A run on native Windows and in Firefox; a pass with a screen reader.</li>
+  <li>The browser tests are not in CI.</li>
+  <li>The Hub's own expiry on a steady clock (see above).</li>
+  <li>Still not built, as before: a real USB listing, real backups and restores, a real flash, the assistant.</li>
+</ul>
+
+<p class="nav">Mission: <code>loops/015-mission.md</code> · Report: <code>loops/015-report.json</code> · Code: <code>hub/</code> · Decisions: D-036, D-037, D-038</p>
+</main>
+</body>
+</html>

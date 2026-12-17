@@ -1,0 +1,304 @@
+// Pocket Hub: the page's reasoning, with no page in it. Everything here is a plain function of
+// what the Hub's server returned, so it is tested without a browser (hub/tests/web/).
+// Rule of this file: it never decides that a device is real. Only the server can say so, and in
+// this version the server only ever says "simulated".
+
+export const SECTIONS = ["home", "device", "firmware", "backups", "assistant", "settings"];
+export const LANGUAGES = ["en", "fr"];
+export const THEMES = ["light", "dark"];
+
+/** The device sources this page knows how to describe. A real one will be added with its loop. */
+export const KNOWN_SOURCES = ["simulated"];
+
+/** The journal's events that tick a first step, in order. "opened" is true as soon as the page runs. */
+export const FIRST_STEPS = ["opened", "planned", "confirmed", "dry_run"];
+
+// --- address: section, language and theme live after the # ------------------------------------
+
+/** "#/device?lang=fr&theme=dark" -> { section, lang, theme }. Anything unknown falls back. */
+export function parseRoute(hash) {
+  const text = String(hash || "").replace(/^#\/?/, "");
+  const [path, query = ""] = text.split("?");
+  const section = SECTIONS.includes(path) ? path : "home";
+  const params = new URLSearchParams(query);
+  const lang = LANGUAGES.includes(params.get("lang")) ? params.get("lang") : "auto";
+  const theme = THEMES.includes(params.get("theme")) ? params.get("theme") : "auto";
+  return { section, lang, theme };
+}
+
+/** The reverse of parseRoute. Choices left on "auto" are not written. */
+export function buildHash(route) {
+  const section = SECTIONS.includes(route.section) ? route.section : "home";
+  const params = [];
+  if (LANGUAGES.includes(route.lang)) params.push(`lang=${route.lang}`);
+  if (THEMES.includes(route.theme)) params.push(`theme=${route.theme}`);
+  return `#/${section}${params.length ? "?" + params.join("&") : ""}`;
+}
+
+/** The language to show: the chosen one, else the browser's first known one, else English. */
+export function pickLanguage(choice, browserLanguages) {
+  if (LANGUAGES.includes(choice)) return choice;
+  for (const tag of browserLanguages || []) {
+    const base = String(tag).toLowerCase().split("-")[0];
+    if (LANGUAGES.includes(base)) return base;
+  }
+  return "en";
+}
+
+// --- words ---------------------------------------------------------------------------------------
+
+/** "{n} of {total}" with { n: 2, total: 4 } -> "2 of 4". Unknown names are left as they are. */
+export function fill(template, params) {
+  return String(template).replace(/\{(\w+)\}/g, (whole, name) =>
+    params && Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : whole,
+  );
+}
+
+/** Splits "a {x} b" into ["a ", {name: "x"}, " b"], for text that holds an element. */
+export function parts(template) {
+  const out = [];
+  let last = 0;
+  for (const match of String(template).matchAll(/\{(\w+)\}/g)) {
+    if (match.index > last) out.push(template.slice(last, match.index));
+    out.push({ name: match[1] });
+    last = match.index + match[0].length;
+  }
+  if (last < template.length) out.push(template.slice(last));
+  return out;
+}
+
+// --- simulation or not ---------------------------------------------------------------------------
+
+/**
+ * What the page may claim about the devices it shows.
+ * - "loading": the Hub has not answered yet.
+ * - "simulation": the Hub says its devices are simulated and its hardware actions disabled.
+ * - "unknown": anything else. The page then claims nothing and switches the rehearsals off.
+ * There is no "real" answer in this version: no real source exists.
+ */
+export function sourceMode(status) {
+  if (!status) return "loading";
+  const simulated = status.device_source === "simulated" && status.hardware_actions === "disabled";
+  return simulated ? "simulation" : "unknown";
+}
+
+/** True only when the server itself marked this device as simulated. */
+export function isSimulated(device) {
+  return Boolean(device) && device.simulated === "yes";
+}
+
+/** The tag a device carries: never empty, never "real". */
+export function deviceTag(mode, device) {
+  return mode === "simulation" && isSimulated(device) ? "tag.simulated" : "tag.unverified";
+}
+
+// --- Home ----------------------------------------------------------------------------------------
+
+/** The sentence under the Home title. */
+export function homeLead(conn, mode, devices) {
+  if (conn === "offline" || conn === "unauthorized") return { key: "home.lead.offline" };
+  if (mode === "loading") return { key: "home.lead.loading" };
+  if (mode === "unknown") return { key: "home.lead.unknown" };
+  const n = devices.length;
+  if (n === 0) return { key: "home.lead.none" };
+  return n === 1 ? { key: "home.lead.one" } : { key: "home.lead.many", params: { n } };
+}
+
+/** The Reader card: what it shows, and under which tag. `text` is server text, `key` is ours. */
+export function readerCard(mode, devices) {
+  if (mode === "loading") return { value: { key: "home.wait" }, note: null, tag: null, sim: false };
+  if (mode === "unknown") {
+    return { value: { key: "home.unknown.value" }, note: { key: "home.unknown.note" }, tag: "tag.unverified", sim: false };
+  }
+  if (devices.length === 0) {
+    return { value: { key: "home.reader.none" }, note: { key: "home.reader.none.note" }, tag: "tag.simulated", sim: true };
+  }
+  const first = devices[0];
+  const note = { key: modeKey("device.mode", first.mode) };
+  const more = devices.length > 1 ? { key: "home.reader.more", params: { n: devices.length - 1 } } : null;
+  return { value: { text: first.label }, note, more, tag: deviceTag(mode, first), sim: true };
+}
+
+/** The Firmware card. A simulated reader's firmware is a claim of the simulation, and says so. */
+export function firmwareCard(mode, devices) {
+  if (mode === "loading") return { value: { key: "home.wait" }, note: null, tag: null, sim: false };
+  if (mode === "unknown") {
+    return { value: { key: "home.unknown.value" }, note: { key: "home.unknown.note" }, tag: "tag.unverified", sim: false };
+  }
+  if (devices.length === 0) {
+    return { value: { key: "home.firmware.none" }, note: { key: "home.firmware.note.none" }, tag: null, sim: false };
+  }
+  const first = devices[0];
+  if (first.mode === "app" && first.firmware && first.firmware !== "unknown") {
+    return { value: { text: first.firmware }, note: { key: "home.firmware.note" }, tag: deviceTag(mode, first), sim: true };
+  }
+  const why = first.mode === "busy" ? "home.firmware.note.busy" : "home.firmware.note.download";
+  return { value: { key: "home.firmware.unknown" }, note: { key: why }, tag: deviceTag(mode, first), sim: true };
+}
+
+/** "device.mode" + "app" -> "device.mode.app"; an unknown mode -> "device.mode.other". */
+export function modeKey(prefix, mode) {
+  return `${prefix}.${["app", "download", "busy"].includes(mode) ? mode : "other"}`;
+}
+
+/** How one device is drawn and described. */
+export function deviceView(mode, device) {
+  const known = ["app", "download", "busy"].includes(device.mode);
+  return {
+    tag: deviceTag(mode, device),
+    simulated: mode === "simulation" && isSimulated(device),
+    status: modeKey("device.mode", device.mode),
+    explain: modeKey("device.explain", device.mode),
+    screen: known ? `device.screen.${device.mode}` : null,
+    icon: { app: "i-check", download: "i-download", busy: "i-lock" }[device.mode] || "i-info",
+    face: device.mode === "app",
+    firmwareKnown: Boolean(device.firmware) && device.firmware !== "unknown",
+  };
+}
+
+// --- first steps and journal ---------------------------------------------------------------------
+
+/** The first steps, ticked from what the Hub's journal holds. */
+export function firstSteps(entries) {
+  const seen = new Set((entries || []).map((entry) => entry.event));
+  const steps = FIRST_STEPS.map((id) => ({ id, done: id === "opened" || seen.has(id) }));
+  const done = steps.filter((step) => step.done).length;
+  const next = steps.find((step) => !step.done);
+  return { steps, done, total: steps.length, next: next ? next.id : null };
+}
+
+/** Which label the first-steps button carries. */
+export function firstCta(progress) {
+  if (progress.done >= progress.total) return "first.cta.again";
+  return progress.done > 1 ? "first.cta.continue" : "first.cta.start";
+}
+
+/** The journal, newest first, cut to `limit` lines unless `all`. */
+export function journalRows(entries, limit, all) {
+  const rows = (entries || []).slice().reverse();
+  return all ? rows : rows.slice(0, limit);
+}
+
+/** The chain's state: "empty", "ok" or "broken". Only the server verifies the chain. */
+export function chainState(journal) {
+  if (!journal || !journal.entries || journal.entries.length === 0) return "empty";
+  return journal.chain_ok === true ? "ok" : "broken";
+}
+
+// --- planner -------------------------------------------------------------------------------------
+
+/** The form of a SHA-256 as typed: for a hint under the field, never to block the request. */
+export function digestState(value) {
+  const text = String(value || "").trim().toLowerCase();
+  if (text.length === 0) return { state: "empty", length: 0 };
+  if (!/^[0-9a-f]*$/.test(text)) return { state: "bad", length: text.length };
+  if (text.length < 64) return { state: "short", length: text.length };
+  if (text.length > 64) return { state: "long", length: text.length, extra: text.length - 64 };
+  return { state: "ok", length: 64 };
+}
+
+/** "1.5" hours ago -> Unix seconds, or 0 when the text is not a number (the Hub then refuses). */
+export function backupTakenAt(hoursText, nowMs) {
+  const text = String(hoursText ?? "").trim().replace(",", ".");
+  if (text === "" || !/^\d+(\.\d+)?$/.test(text)) return 0;
+  return Math.floor(nowMs / 1000 - Number.parseFloat(text) * 3600);
+}
+
+/** The JSON body of POST /api/plans. A backup carries no image and no earlier backup. */
+export function planRequest(kind, deviceId, fields, nowMs) {
+  const body = { kind, device_id: deviceId };
+  if (kind === "backup") return body;
+  const size = String(fields.image_size ?? "").replace(/[\s\u00a0\u202f,.]/g, "");
+  body.image_sha256 = String(fields.image_sha256 || "").trim().toLowerCase();
+  body.image_size = /^\d+$/.test(size) ? Number.parseInt(size, 10) : 0;
+  body.backup_sha256 = String(fields.backup_sha256 || "").trim().toLowerCase();
+  body.backup_taken_at = backupTakenAt(fields.backup_age, nowMs);
+  return body;
+}
+
+/** Which fields a refusal is about, so the page can point at them. */
+export function refusalFields(code) {
+  return (
+    {
+      bad_image: ["image_sha256", "image_size"],
+      backup_required: ["backup_sha256", "backup_age"],
+      backup_too_old: ["backup_age"],
+      no_device: ["device"],
+      port_busy: ["device"],
+      wrong_phrase: ["phrase"],
+    }[code] || []
+  );
+}
+
+/** The key of the plain-words explanation of a refusal. */
+export function refusalKey(code) {
+  const known = [
+    "bad_request", "unknown_operation", "no_device", "port_busy", "bad_image", "backup_required",
+    "backup_too_old", "unknown_plan", "plan_expired", "wrong_phrase", "not_confirmed", "device_changed",
+    "offline", "unauthorized",
+  ];
+  return `refusal.${known.includes(code) ? code : "other"}`;
+}
+
+/**
+ * Made-up values for a write, so a rehearsal needs no real file. `hex64` gives 64 hex digits.
+ * The sizes come from the Hub's own limits: nothing is hard-coded here.
+ */
+export function exampleValues(kind, rules, hex64) {
+  if (kind === "backup" || !rules) return null;
+  const size = kind === "restore" ? rules.flash_size : Math.min(rules.app_slot_size, 4 * 1024 * 1024);
+  return { image_sha256: hex64(), image_size: String(size), backup_sha256: hex64(), backup_age: "1" };
+}
+
+/**
+ * How long a plan made just now lasts, in seconds: the Hub's own limit when the page has it,
+ * otherwise what the Hub's absolute time leaves against this computer's clock.
+ *
+ * The countdown then runs on the browser's steady clock (performance.now()), not on the time of
+ * day: a clock that is set while the page is open, or that jumps, must not show « 6:02 » for a plan
+ * that lasts five minutes. The Hub stays the judge of what has expired.
+ */
+export function planLifetime(rules, expiresAt, wallMs) {
+  if (rules && Number.isFinite(rules.plan_ttl_s) && rules.plan_ttl_s > 0) return rules.plan_ttl_s;
+  const left = Number(expiresAt) - wallMs / 1000;
+  return Number.isFinite(left) ? Math.max(0, left) : 0;
+}
+
+/** Whole seconds left before a deadline, never below zero; both in milliseconds of one steady clock. */
+export function secondsLeft(deadlineMs, nowMs) {
+  return Math.max(0, Math.ceil((deadlineMs - nowMs) / 1000));
+}
+
+/** 272 -> "4:32". */
+export function formatCountdown(seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** 65536 -> "0x10000". */
+export function formatAddress(n) {
+  return `0x${Number(n).toString(16)}`;
+}
+
+/** Whether rehearsals can be asked for right now. */
+export function plannerOff(conn, mode) {
+  if (conn === "offline" || conn === "unauthorized") return "plan.off.offline";
+  if (mode === "unknown") return "plan.off.unknown";
+  return null;
+}
+
+// --- colours (for the contrast test) -------------------------------------------------------------
+
+/** WCAG 2 contrast ratio of two "#rrggbb" colours. */
+export function contrast(a, b) {
+  const lum = (hex) => {
+    const n = Number.parseInt(hex.replace("#", ""), 16);
+    const channel = (v) => {
+      const c = v / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}

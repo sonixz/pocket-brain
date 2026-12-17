@@ -1,0 +1,300 @@
+// The page's reasoning, without a browser. Run by `make hub-test` (through tests/test_web_logic.py)
+// or directly: node --test hub/tests/web/core.test.mjs
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import * as core from "../../pocket_hub/web/core.mjs";
+
+const SIM = { device_source: "simulated", hardware_actions: "disabled" };
+const x4 = (over = {}) => ({
+  id: "sim-x4pro-1",
+  label: "Xteink X4 Pro (simulated #1)",
+  chip: "ESP32-S3",
+  flash_size: "16MB",
+  mode: "app",
+  port: "SIM1",
+  vid: "303A",
+  pid: "1001",
+  firmware: "Pocket Brain RC5 (0.6.0)",
+  status: "Running its firmware",
+  simulated: "yes",
+  ...over,
+});
+const RULES = {
+  kinds: ["backup", "restore", "flash_app"],
+  write_kinds: ["flash_app", "restore"],
+  plan_ttl_s: 300,
+  backup_max_age_s: 86400,
+  flash_size: 16777216,
+  app_offset: 65536,
+  app_slot_size: 6553600,
+};
+
+test("the six sections, in the owner's order", () => {
+  assert.deepEqual(core.SECTIONS, ["home", "device", "firmware", "backups", "assistant", "settings"]);
+});
+
+test("parseRoute reads section, language and theme, and falls back on anything else", () => {
+  assert.deepEqual(core.parseRoute(""), { section: "home", lang: "auto", theme: "auto" });
+  assert.deepEqual(core.parseRoute("#/device"), { section: "device", lang: "auto", theme: "auto" });
+  assert.deepEqual(core.parseRoute("#/backups?lang=fr&theme=dark"), { section: "backups", lang: "fr", theme: "dark" });
+  assert.deepEqual(core.parseRoute("#settings?theme=light"), { section: "settings", lang: "auto", theme: "light" });
+  assert.deepEqual(core.parseRoute("#/nowhere?lang=de&theme=pink"), { section: "home", lang: "auto", theme: "auto" });
+  assert.deepEqual(core.parseRoute("#main"), { section: "home", lang: "auto", theme: "auto" });
+  assert.deepEqual(core.parseRoute(undefined), { section: "home", lang: "auto", theme: "auto" });
+});
+
+test("buildHash is the reverse of parseRoute and leaves automatic choices out", () => {
+  assert.equal(core.buildHash({ section: "home", lang: "auto", theme: "auto" }), "#/home");
+  assert.equal(core.buildHash({ section: "device", lang: "fr", theme: "auto" }), "#/device?lang=fr");
+  assert.equal(core.buildHash({ section: "nope", lang: "xx", theme: "dark" }), "#/home?theme=dark");
+  for (const section of core.SECTIONS) {
+    for (const lang of ["auto", ...core.LANGUAGES]) {
+      for (const theme of ["auto", ...core.THEMES]) {
+        const route = { section, lang, theme };
+        assert.deepEqual(core.parseRoute(core.buildHash(route)), route);
+      }
+    }
+  }
+});
+
+test("pickLanguage: the choice, else the browser's first known language, else English", () => {
+  assert.equal(core.pickLanguage("fr", ["en-US"]), "fr");
+  assert.equal(core.pickLanguage("auto", ["fr-CA", "en-US"]), "fr");
+  assert.equal(core.pickLanguage("auto", ["de-DE", "fr"]), "fr");
+  assert.equal(core.pickLanguage("auto", ["de-DE"]), "en");
+  assert.equal(core.pickLanguage("auto", []), "en");
+  assert.equal(core.pickLanguage("auto", undefined), "en");
+  assert.equal(core.pickLanguage("xx", ["en"]), "en");
+});
+
+test("fill and parts replace named places only", () => {
+  assert.equal(core.fill("{done} of {total}", { done: 2, total: 4 }), "2 of 4");
+  assert.equal(core.fill("{a} and {b}", { a: "x" }), "x and {b}");
+  assert.equal(core.fill("plain", null), "plain");
+  assert.deepEqual(core.parts("a {x} b {y}"), ["a ", { name: "x" }, " b ", { name: "y" }]);
+  assert.deepEqual(core.parts("no place"), ["no place"]);
+});
+
+test("sourceMode never says real: simulation needs both of the server's facts", () => {
+  assert.equal(core.sourceMode(null), "loading");
+  assert.equal(core.sourceMode(SIM), "simulation");
+  assert.equal(core.sourceMode({ device_source: "usb", hardware_actions: "disabled" }), "unknown");
+  assert.equal(core.sourceMode({ device_source: "simulated", hardware_actions: "enabled" }), "unknown");
+  assert.equal(core.sourceMode({}), "unknown");
+  for (const source of ["real", "usb", "serial", "", undefined, 1, "SIMULATED"]) {
+    const mode = core.sourceMode({ device_source: source, hardware_actions: "disabled" });
+    assert.ok(["simulation", "unknown"].includes(mode), String(source));
+    assert.notEqual(mode, "real");
+  }
+  assert.deepEqual(core.KNOWN_SOURCES, ["simulated"]);
+});
+
+test("a device is tagged simulated only when the server marked it, otherwise unverified", () => {
+  assert.equal(core.isSimulated(x4()), true);
+  assert.equal(core.isSimulated(x4({ simulated: "no" })), false);
+  assert.equal(core.isSimulated(null), false);
+  assert.equal(core.deviceTag("simulation", x4()), "tag.simulated");
+  assert.equal(core.deviceTag("simulation", x4({ simulated: undefined })), "tag.unverified");
+  assert.equal(core.deviceTag("unknown", x4()), "tag.unverified");
+});
+
+test("homeLead follows the connection, the mode and the number of readers", () => {
+  assert.deepEqual(core.homeLead("ok", "loading", []), { key: "home.lead.loading" });
+  assert.deepEqual(core.homeLead("ok", "simulation", []), { key: "home.lead.none" });
+  assert.deepEqual(core.homeLead("ok", "simulation", [x4()]), { key: "home.lead.one" });
+  assert.deepEqual(core.homeLead("ok", "simulation", [x4(), x4()]), { key: "home.lead.many", params: { n: 2 } });
+  assert.deepEqual(core.homeLead("ok", "unknown", [x4()]), { key: "home.lead.unknown" });
+  assert.deepEqual(core.homeLead("offline", "simulation", [x4()]), { key: "home.lead.offline" });
+  assert.deepEqual(core.homeLead("unauthorized", "simulation", [x4()]), { key: "home.lead.offline" });
+});
+
+test("the Reader card always carries a tag when it shows something", () => {
+  const one = core.readerCard("simulation", [x4()]);
+  assert.deepEqual(one.value, { text: "Xteink X4 Pro (simulated #1)" });
+  assert.equal(one.tag, "tag.simulated");
+  assert.equal(one.sim, true);
+  assert.deepEqual(one.note, { key: "device.mode.app" });
+
+  const none = core.readerCard("simulation", []);
+  assert.deepEqual(none.value, { key: "home.reader.none" });
+  assert.deepEqual(none.note, { key: "home.reader.none.note" });
+  assert.equal(none.tag, "tag.simulated");
+
+  const two = core.readerCard("simulation", [x4(), x4({ id: "sim-x4pro-2", mode: "download" })]);
+  assert.deepEqual(two.more, { key: "home.reader.more", params: { n: 1 } });
+
+  const unknown = core.readerCard("unknown", [x4()]);
+  assert.equal(unknown.tag, "tag.unverified");
+  assert.equal(unknown.value.text, undefined, "an unverified source shows no device name as a fact");
+  assert.equal(core.readerCard("loading", []).tag, null);
+});
+
+test("the Firmware card says where its value comes from", () => {
+  const running = core.firmwareCard("simulation", [x4()]);
+  assert.deepEqual(running.value, { text: "Pocket Brain RC5 (0.6.0)" });
+  assert.deepEqual(running.note, { key: "home.firmware.note" });
+  assert.equal(running.tag, "tag.simulated");
+
+  const download = core.firmwareCard("simulation", [x4({ mode: "download", firmware: "unknown" })]);
+  assert.deepEqual(download.value, { key: "home.firmware.unknown" });
+  assert.deepEqual(download.note, { key: "home.firmware.note.download" });
+
+  const busy = core.firmwareCard("simulation", [x4({ mode: "busy", firmware: "unknown" })]);
+  assert.deepEqual(busy.note, { key: "home.firmware.note.busy" });
+
+  assert.deepEqual(core.firmwareCard("simulation", []).value, { key: "home.firmware.none" });
+  assert.equal(core.firmwareCard("unknown", [x4()]).tag, "tag.unverified");
+});
+
+test("deviceView describes each mode and never calls an unmarked device simulated", () => {
+  const app = core.deviceView("simulation", x4());
+  assert.deepEqual(
+    { status: app.status, screen: app.screen, icon: app.icon, face: app.face, simulated: app.simulated },
+    { status: "device.mode.app", screen: "device.screen.app", icon: "i-check", face: true, simulated: true },
+  );
+  const download = core.deviceView("simulation", x4({ mode: "download", firmware: "unknown" }));
+  assert.equal(download.icon, "i-download");
+  assert.equal(download.face, false);
+  assert.equal(download.firmwareKnown, false);
+  const busy = core.deviceView("simulation", x4({ mode: "busy", firmware: "unknown" }));
+  assert.equal(busy.status, "device.mode.busy");
+  assert.equal(busy.explain, "device.explain.busy");
+  const odd = core.deviceView("simulation", x4({ mode: "sleeping" }));
+  assert.equal(odd.status, "device.mode.other");
+  assert.equal(odd.screen, null);
+  const unmarked = core.deviceView("simulation", x4({ simulated: "no" }));
+  assert.equal(unmarked.simulated, false);
+  assert.equal(unmarked.tag, "tag.unverified");
+});
+
+test("first steps tick from the journal, and a refusal ticks nothing", () => {
+  const start = core.firstSteps([]);
+  assert.deepEqual(start.steps.map((s) => s.done), [true, false, false, false]);
+  assert.equal(start.done, 1);
+  assert.equal(start.next, "planned");
+  assert.equal(core.firstCta(start), "first.cta.start");
+
+  const refused = core.firstSteps([{ event: "refused" }]);
+  assert.equal(refused.done, 1);
+
+  const half = core.firstSteps([{ event: "planned" }, { event: "confirmed" }]);
+  assert.equal(half.done, 3);
+  assert.equal(half.next, "dry_run");
+  assert.equal(core.firstCta(half), "first.cta.continue");
+
+  const all = core.firstSteps([{ event: "planned" }, { event: "confirmed" }, { event: "dry_run" }]);
+  assert.equal(all.done, 4);
+  assert.equal(all.next, null);
+  assert.equal(core.firstCta(all), "first.cta.again");
+  assert.equal(core.firstSteps(undefined).done, 1);
+});
+
+test("journal rows are newest first; the chain's state is the server's verdict", () => {
+  const entries = [1, 2, 3, 4, 5, 6, 7, 8].map((seq) => ({ seq }));
+  assert.deepEqual(core.journalRows(entries, 3, false).map((e) => e.seq), [8, 7, 6]);
+  assert.equal(core.journalRows(entries, 3, true).length, 8);
+  assert.equal(entries[0].seq, 1, "the input is not reordered");
+  assert.equal(core.chainState({ entries: [], chain_ok: true }), "empty");
+  assert.equal(core.chainState({ entries, chain_ok: true }), "ok");
+  assert.equal(core.chainState({ entries, chain_ok: false }), "broken");
+  assert.equal(core.chainState({ entries }), "broken", "no verdict is not a good verdict");
+  assert.equal(core.chainState(null), "empty");
+});
+
+test("digestState describes what is typed without deciding anything", () => {
+  assert.deepEqual(core.digestState(""), { state: "empty", length: 0 });
+  assert.deepEqual(core.digestState("abc"), { state: "short", length: 3 });
+  assert.deepEqual(core.digestState("xyz"), { state: "bad", length: 3 });
+  assert.deepEqual(core.digestState("a".repeat(64)), { state: "ok", length: 64 });
+  assert.deepEqual(core.digestState(" " + "A".repeat(64) + " "), { state: "ok", length: 64 });
+  assert.deepEqual(core.digestState("a".repeat(66)), { state: "long", length: 66, extra: 2 });
+});
+
+test("planRequest builds exactly what the Hub expects", () => {
+  const now = 1_800_000_000_000;
+  assert.deepEqual(core.planRequest("backup", "sim-x4pro-1", { image_sha256: "ignored" }, now), {
+    kind: "backup",
+    device_id: "sim-x4pro-1",
+  });
+  const flash = core.planRequest(
+    "flash_app",
+    "sim-x4pro-1",
+    { image_sha256: " ABCDEF ", image_size: "5 673 104", backup_sha256: "0f", backup_age: "1,5" },
+    now,
+  );
+  assert.deepEqual(flash, {
+    kind: "flash_app",
+    device_id: "sim-x4pro-1",
+    image_sha256: "abcdef",
+    image_size: 5673104,
+    backup_sha256: "0f",
+    backup_taken_at: 1_800_000_000 - 5400,
+  });
+  const empty = core.planRequest("restore", "d", {}, now);
+  assert.equal(empty.image_size, 0);
+  assert.equal(empty.backup_taken_at, 0);
+  assert.equal(core.planRequest("restore", "d", { image_size: "12x" }, now).image_size, 0);
+  assert.equal(core.backupTakenAt("abc", now), 0);
+  assert.equal(core.backupTakenAt("-1", now), 0);
+  assert.equal(core.backupTakenAt("0", now), 1_800_000_000);
+});
+
+test("refusals point at their fields and at plain words", () => {
+  assert.deepEqual(core.refusalFields("bad_image"), ["image_sha256", "image_size"]);
+  assert.deepEqual(core.refusalFields("backup_too_old"), ["backup_age"]);
+  assert.deepEqual(core.refusalFields("port_busy"), ["device"]);
+  assert.deepEqual(core.refusalFields("something_new"), []);
+  assert.equal(core.refusalKey("wrong_phrase"), "refusal.wrong_phrase");
+  assert.equal(core.refusalKey("something_new"), "refusal.other");
+});
+
+test("example values come from the Hub's limits and are made up", () => {
+  let calls = 0;
+  const hex = () => String(++calls).repeat(64).slice(0, 64);
+  assert.equal(core.exampleValues("backup", RULES, hex), null);
+  assert.equal(core.exampleValues("flash_app", null, hex), null);
+  const flash = core.exampleValues("flash_app", RULES, hex);
+  assert.equal(Number(flash.image_size) <= RULES.app_slot_size, true);
+  assert.equal(Number(flash.image_size) > 0, true);
+  assert.notEqual(flash.image_sha256, flash.backup_sha256);
+  assert.equal(core.digestState(flash.image_sha256).state, "ok");
+  const restore = core.exampleValues("restore", RULES, hex);
+  assert.equal(restore.image_size, String(RULES.flash_size));
+  const small = core.exampleValues("flash_app", { ...RULES, app_slot_size: 1000 }, hex);
+  assert.equal(small.image_size, "1000");
+});
+
+test("countdown, address and the planner's switch", () => {
+  assert.equal(core.secondsLeft(1_000_000, 700_000), 300);
+  assert.equal(core.secondsLeft(1_000_000, 700_001), 300);
+  assert.equal(core.secondsLeft(1_000_000, 999_999), 1);
+  assert.equal(core.secondsLeft(1_000_000, 1_000_000), 0);
+  assert.equal(core.secondsLeft(1_000_000, 2_000_000), 0);
+  assert.equal(core.formatCountdown(272), "4:32");
+  assert.equal(core.formatCountdown(5), "0:05");
+  assert.equal(core.formatCountdown(-3), "0:00");
+  assert.equal(core.formatAddress(65536), "0x10000");
+  assert.equal(core.plannerOff("ok", "simulation"), null);
+  assert.equal(core.plannerOff("offline", "simulation"), "plan.off.offline");
+  assert.equal(core.plannerOff("unauthorized", "simulation"), "plan.off.offline");
+  assert.equal(core.plannerOff("ok", "unknown"), "plan.off.unknown");
+});
+
+test("a plan's countdown starts from the Hub's limit, not from the time of day", () => {
+  // The Hub's limit is used as it is, whatever the two clocks say.
+  assert.equal(core.planLifetime(RULES, 1_800_000_362, 1_800_000_000_000), 300);
+  assert.equal(core.planLifetime(RULES, 1_800_000_238, 1_800_000_000_000), 300);
+  // Without the limits, the Hub's absolute time against this computer's clock is all there is.
+  assert.equal(core.planLifetime(null, 1_800_000_300, 1_800_000_000_000), 300);
+  assert.equal(core.planLifetime({}, 1_800_000_120.5, 1_800_000_000_000), 120.5);
+  assert.equal(core.planLifetime(null, 1_799_999_000, 1_800_000_000_000), 0);
+  assert.equal(core.planLifetime(null, undefined, 1_800_000_000_000), 0);
+  assert.equal(core.planLifetime({ plan_ttl_s: 0 }, 1_800_000_060, 1_800_000_000_000), 60);
+});
+
+test("contrast follows the WCAG formula", () => {
+  assert.equal(Math.round(core.contrast("#000000", "#ffffff")), 21);
+  assert.equal(core.contrast("#777777", "#777777"), 1);
+  assert.ok(core.contrast("#202020", "#efeeea") > 13);
+});

@@ -8,9 +8,15 @@ import threading
 import unittest
 from typing import Any
 
+from pocket_hub import operations
 from pocket_hub.devices import SCENARIOS, SimulatedSource
 from pocket_hub.operations import OperationsService
-from pocket_hub.server import HOST, HubHandler, HubServer
+from pocket_hub.server import HOST, STATIC, WEB_DIR, HubHandler, HubServer
+
+# The only address a page file may name that is not this server: the SVG namespace, which is a
+# name and not a request.
+SVG_NAMESPACE = b"http://www.w3.org/2000/svg"
+TEXT_TYPES = ("text/", "image/svg+xml")
 
 
 class ServerTests(unittest.TestCase):
@@ -121,11 +127,17 @@ class ServerTests(unittest.TestCase):
             self.assertIn(part, cookie)
 
     def test_page_without_token_is_401(self) -> None:
-        status, _, body = self.request("GET", "/", auth=False)
+        status, headers, body = self.request("GET", "/", auth=False)
         self.assertEqual(status, 401)
         self.assertIn(b"printed in the terminal", body)
         status, _, _ = self.request("GET", "/?t=wrong", auth=False)
         self.assertEqual(status, 401)
+        # It is a page now, and it gives nothing away: no script, no key, not the dashboard.
+        self.assertTrue(headers["content-type"].startswith("text/html"))
+        self.assertNotIn(b"<script", body.lower())
+        self.assertNotIn(self.server.token.encode(), body)
+        self.assertNotIn(b'id="main"', body)
+        self.assertNotIn("set-cookie", headers)
 
     def test_wrong_host_is_421(self) -> None:
         for host in ("evil.example:8780", f"192.168.1.10:{self.server.port}", "127.0.0.1:1"):
@@ -159,18 +171,87 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(headers["x-content-type-options"], "nosniff")
         self.assertEqual(headers["cache-control"], "no-store")
 
+    def test_policy_lets_the_page_load_only_its_own_files(self) -> None:
+        for path in ("/", "/static/app.js", "/static/fonts/ubuntu.ttf"):
+            _, headers, _ = self.request("GET", path)
+            policy = dict(
+                part.strip().split(" ", 1) for part in headers["content-security-policy"].split(";")
+            )
+            self.assertEqual(policy["default-src"], "'none'", path)
+            for kind in ("script-src", "style-src", "font-src", "connect-src"):
+                self.assertEqual(policy[kind], "'self'", f"{path} {kind}")
+            self.assertEqual(policy["img-src"], "'self' data:", path)
+        self.assertNotIn("unsafe", headers["content-security-policy"])
+
     # --- pages and API ----------------------------------------------------------
 
     def test_page_and_assets_have_no_external_reference(self) -> None:
         status, _, page = self.request("GET", "/")
         self.assertEqual(status, 200)
         self.assertIn(b"Hardware actions are disabled in this version.", page)
-        for path in ("/static/app.js", "/static/style.css"):
+        _, _, gate = self.request("GET", "/", auth=False)
+        served = {"/": page, "/ (no key)": gate}
+        for path, (_, ctype) in STATIC.items():
             status, _, body = self.request("GET", path)
-            self.assertEqual(status, 200)
-            page += body
-        for needle in (b"http://", b"https://", b"//cdn", b"@import"):
-            self.assertNotIn(needle, page)
+            self.assertEqual(status, 200, path)
+            if ctype.startswith(TEXT_TYPES):
+                served[path] = body
+        for path in ("/static/app.js", "/static/core.mjs", "/static/strings.mjs", "/static/style.css"):
+            self.assertIn(path, served)
+        for path, body in served.items():
+            text = body.replace(SVG_NAMESPACE, b"") if path.endswith(".svg") else body
+            for needle in (b"http://", b"https://", b"//cdn", b"@import", b"url(//", b"ws://", b"wss://"):
+                self.assertNotIn(needle, text, f"{path}: {needle!r}")
+
+    def test_static_files_are_an_exact_list(self) -> None:
+        for path, (name, ctype) in STATIC.items():
+            status, headers, body = self.request("GET", path, auth=False)
+            self.assertEqual(status, 200, path)
+            self.assertEqual(headers["content-type"], ctype, path)
+            self.assertEqual(body, (WEB_DIR / name).read_bytes(), path)
+        self.assertEqual(STATIC["/static/fonts/ubuntu.ttf"][1], "font/ttf")
+        self.assertEqual(STATIC["/static/icon.svg"][1], "image/svg+xml")
+        for path in (
+            "/static/index.html",
+            "/static/401.html",
+            "/static/fonts/LICENCE.txt",
+            "/static/fonts/",
+            "/static/../server.py",
+            "/static/%2e%2e/server.py",
+            "/static/app.js/",
+            "/static/APP.JS",
+            "/index.html",
+            "/favicon.ico",
+        ):
+            status, _, _ = self.request("GET", path)
+            self.assertEqual(status, 404, path)
+
+    def test_every_file_of_the_page_is_served_or_is_a_page(self) -> None:
+        served = {name for name, _ in STATIC.values()} | {"index.html", "401.html", "fonts/LICENCE.txt"}
+        present = {p.relative_to(WEB_DIR).as_posix() for p in WEB_DIR.rglob("*") if p.is_file()}
+        self.assertEqual(present, served)
+
+    def test_rules_are_the_ones_the_checks_use(self) -> None:
+        status, _, _ = self.request("GET", "/api/rules", auth=False)
+        self.assertEqual(status, 401)
+        rules = self.get_json("/api/rules")
+        self.assertEqual(
+            rules,
+            {
+                "kinds": list(operations.KINDS),
+                "write_kinds": sorted(operations.WRITE_KINDS),
+                "plan_ttl_s": operations.PLAN_TTL_S,
+                "backup_max_age_s": operations.BACKUP_MAX_AGE_S,
+                "flash_size": operations.FLASH_SIZE,
+                "app_offset": operations.APP_OFFSET,
+                "app_slot_size": operations.APP_SLOT_SIZE,
+            },
+        )
+        self.assertEqual(rules["kinds"], ["backup", "restore", "flash_app"])
+        for word in ("erase", "efuse", "unlock"):
+            self.assertNotIn(word, json.dumps(rules).lower())
+        status, _, _ = self.request("POST", "/api/rules", {})
+        self.assertEqual(status, 404)
 
     def test_status_says_hardware_disabled(self) -> None:
         status = self.get_json("/api/status")

@@ -57,6 +57,22 @@ class Refused(Exception):  # noqa: N818 (a refusal, not an error)
         self.message = message
 
 
+def rules() -> dict[str, Any]:
+    """The limits every plan is checked against, for the page to show.
+
+    The page never enforces them: the checks are in ``build_plan`` and nowhere else.
+    """
+    return {
+        "kinds": list(KINDS),
+        "write_kinds": sorted(WRITE_KINDS),
+        "plan_ttl_s": PLAN_TTL_S,
+        "backup_max_age_s": BACKUP_MAX_AGE_S,
+        "flash_size": FLASH_SIZE,
+        "app_offset": APP_OFFSET,
+        "app_slot_size": APP_SLOT_SIZE,
+    }
+
+
 def canonical(obj: Any) -> str:
     """The one JSON spelling used for digests: sorted keys, no spaces, ASCII."""
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)

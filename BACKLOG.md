@@ -31,6 +31,13 @@ In order. Items need the owner's go before they start. Device writes need a new 
     - [STATUS.md](STATUS.md) carries rows from the first loops that later rows correct; it needs a rewrite, not more rows.
 15. **Desktop Hub (Pocket Hub) and RC6** (the owner's go of 2026-12-17: the Hub first; the order is proposed, D-034). Each step is its own loop and needs its own go; none touches the device unless the owner authorises that exact action.
     - ~~L013 · Hub base~~: done in Loop 013 (simulated devices, dry run only).
+    - ~~L015 · The Hub's page as a dashboard~~: done in Loop 015 (six sections, SIMULATION said everywhere, English and French; D-036 to D-038). Left from it, each small:
+        - the owner's eye on the look (D-038 is a proposal) and on the two languages (an assumption);
+        - a run on native Windows and in Firefox; a pass with a real screen reader (NVDA or Orca);
+        - the browser tests in CI, if a 150 MB Chromium per run is worth it;
+        - the three other moods of the face are drawn from the reader's numbers by hand: generate them from `tools/brand/mark.py` as the mark is;
+        - **found in Loop 015, not fixed:** the Hub measures a plan's five minutes and a backup's age with the time of day (`time.time`). On the development machine that clock was seen jumping by 62 seconds and back every five seconds; a plan can then expire a minute early or late. The page's countdown no longer depends on it; the Hub's own expiry should use a steady clock, and keep the time of day for the journal only;
+        - when a real device source arrives (the USB listing below): the page's `sourceMode`, its strip and D-036 change on purpose, and the page may need to ask the Hub on a timer.
     - **M7 · Backup, restore and flash in the Hub, against a fake flasher**: the executor that would call esptool, tested only against a stand-in; a real run is a separate authorisation.
     - **Real, read-only USB listing** (the logic of `tools/windows-usb-inventory.ps1` and its Linux counterpart), never opening a port.
     - **M2 · Shared core for the RC6 portal** on the host: one write lock for the screen, MCP and the web; ETag; an OpenAPI description; `/api/v1` served by `pbsim`.

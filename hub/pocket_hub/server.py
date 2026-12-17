@@ -10,7 +10,8 @@ Defences, all on by default and none optional:
 - The ``Host`` header must name this server (against DNS rebinding): 421.
 - A POST must carry ``Origin`` of this server and ``Content-Type:
   application/json`` (against cross-site requests from other pages): 403/415.
-- A strict Content-Security-Policy; no request to another host.
+- A strict Content-Security-Policy; no request to another host. The page's
+  files, its typeface included, come from this server only.
 - On Windows the socket is bound with SO_EXCLUSIVEADDRUSE, so no other program
   can bind the same port.
 """
@@ -31,20 +32,26 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import __version__
 from .devices import SimulatedSource
-from .operations import OperationRequest, OperationsService, Refused
+from .operations import OperationRequest, OperationsService, Refused, rules
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8780
 COOKIE = "pocket_hub"
 MAX_BODY = 16 * 1024
 WEB_DIR = Path(__file__).resolve().parent / "web"
+# The only files the server gives out, by exact address. Nothing else under web/ is reachable.
 STATIC = {
     "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/static/core.mjs": ("core.mjs", "text/javascript; charset=utf-8"),
+    "/static/strings.mjs": ("strings.mjs", "text/javascript; charset=utf-8"),
     "/static/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/static/icon.svg": ("icon.svg", "image/svg+xml"),
+    "/static/fonts/ubuntu.ttf": ("fonts/Ubuntu[wdth,wght].ttf", "font/ttf"),
 }
 CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-    "img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    "img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; "
+    "frame-ancestors 'none'"
 )
 REFUSAL_STATUS = {
     "unknown_plan": HTTPStatus.NOT_FOUND,
@@ -185,11 +192,8 @@ class HubHandler(BaseHTTPRequestHandler):
                 self._send(303, b"", "text/plain", {"Location": "/", "Set-Cookie": cookie})
                 return
             if not self._token_ok():
-                self._send(
-                    401,
-                    b"Pocket Hub: open the address printed in the terminal.\n",
-                    "text/plain; charset=utf-8",
-                )
+                # A page, not a bare line: it holds no key and asks for nothing but its own style.
+                self._file("401.html", "text/html; charset=utf-8", status=401)
                 return
             self._file("index.html", "text/html; charset=utf-8")
             return
@@ -210,6 +214,8 @@ class HubHandler(BaseHTTPRequestHandler):
             self._json(200, {"scenario": self.server.source.scenario, "devices": devices})
         elif url.path == "/api/scenarios":
             self._json(200, {"scenarios": SimulatedSource.scenarios()})
+        elif url.path == "/api/rules":
+            self._json(200, rules())
         elif url.path == "/api/journal":
             entries = self.server.ops.journal.entries()
             self._json(200, {"entries": entries, "chain_ok": self.server.ops.journal.verify(entries)})
@@ -265,8 +271,8 @@ class HubHandler(BaseHTTPRequestHandler):
     do_DELETE = do_PUT  # noqa: N815 (stdlib name)
     do_PATCH = do_PUT  # noqa: N815 (stdlib name)
 
-    def _file(self, name: str, ctype: str) -> None:
-        self._send(200, (WEB_DIR / name).read_bytes(), ctype)
+    def _file(self, name: str, ctype: str, status: int = 200) -> None:
+        self._send(status, (WEB_DIR / name).read_bytes(), ctype)
 
     def _status(self) -> dict[str, Any]:
         return {

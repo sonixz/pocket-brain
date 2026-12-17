@@ -12,6 +12,9 @@ import unittest
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parents[1] / "pocket_hub"
+REPO = PACKAGE.parents[1]
+WEB_TEXT = {".html", ".js", ".mjs", ".css", ".svg", ".txt"}
+WEB_FONT = "Ubuntu[wdth,wght].ttf"
 
 FORBIDDEN_MODULES = {
     "subprocess",
@@ -116,10 +119,67 @@ class SafetyTests(unittest.TestCase):
 
     def test_frontend_holds_no_key(self) -> None:
         web = PACKAGE / "web"
-        for path in web.iterdir():
+        files = sorted(path for path in web.rglob("*") if path.is_file())
+        self.assertIn(web / "index.html", files)
+        for path in files:
+            if path.suffix not in WEB_TEXT:
+                # The one file that is not text: the typeface, checked below.
+                self.assertEqual(path.relative_to(web).as_posix(), f"fonts/{WEB_FONT}")
+                continue
             text = path.read_text(encoding="utf-8").lower()
-            for needle in ("sk-", "api_key", "apikey", "openai", "localstorage", "document.cookie"):
+            for needle in (
+                "sk-",
+                "api_key",
+                "apikey",
+                "openai",
+                "anthropic",
+                "bearer",
+                "localstorage",
+                "sessionstorage",
+                "indexeddb",
+                "document.cookie",
+            ):
                 self.assertNotIn(needle, text, f"{path.name}: {needle}")
+
+    def test_typeface_is_the_projects_own_unmodified(self) -> None:
+        """The Ubuntu Font Licence asks that a changed font change its name: ours is not changed."""
+        ours = PACKAGE / "web" / "fonts" / WEB_FONT
+        self.assertTrue((ours.parent / "LICENCE.txt").is_file())
+        reference = REPO / "tools" / "pbmock" / "fonts" / WEB_FONT
+        if not reference.is_file():
+            self.skipTest("the Hub is used outside the Pocket Brain repository")
+        self.assertEqual(ours.read_bytes(), reference.read_bytes())
+        self.assertEqual(
+            (ours.parent / "LICENCE.txt").read_bytes(), (reference.parent / "LICENCE.txt").read_bytes()
+        )
+
+    def test_page_scripts_send_nothing_but_to_their_own_server(self) -> None:
+        """The page talks to its server through one function, and to nothing else."""
+        web = PACKAGE / "web"
+        scripts = {path.name: path.read_text(encoding="utf-8") for path in web.glob("*.js")}
+        scripts.update({path.name: path.read_text(encoding="utf-8") for path in web.glob("*.mjs")})
+        self.assertEqual(sorted(scripts), ["app.js", "core.mjs", "strings.mjs"])
+        for name, text in scripts.items():
+            for needle in (
+                "XMLHttpRequest",
+                "WebSocket",
+                "EventSource",
+                "sendBeacon",
+                "navigator.usb",
+                "navigator.serial",
+                "navigator.bluetooth",
+                "navigator.hid",
+                "eval(",
+                "new Function",
+                "innerHTML",
+                "outerHTML",
+                "insertAdjacentHTML",
+                "document.write",
+                "import(",
+            ):
+                self.assertNotIn(needle, text, f"{name}: {needle}")
+        self.assertEqual(scripts["app.js"].count("fetch("), 1, "one way out, in api()")
+        self.assertNotIn("fetch(", scripts["core.mjs"] + scripts["strings.mjs"])
 
 
 if __name__ == "__main__":
