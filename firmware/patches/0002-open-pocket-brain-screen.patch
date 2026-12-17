@@ -1,5 +1,5 @@
 diff --git a/src/activities/network/CrossPointWebServerActivity.cpp b/src/activities/network/CrossPointWebServerActivity.cpp
-index 2478767..7b53400 100644
+index 2478767..4f25820 100644
 --- a/src/activities/network/CrossPointWebServerActivity.cpp
 +++ b/src/activities/network/CrossPointWebServerActivity.cpp
 @@ -15,6 +15,8 @@
@@ -18,7 +18,7 @@ index 2478767..7b53400 100644
 +  } else if (mode == NetworkMode::POCKET_BRAIN) {
 +    modeName = "Pocket Brain";
 +  } else if (mode == NetworkMode::POCKET_CHECKIN) {
-+    modeName = "Pocket Brain check-in";
++    modeName = "Pocket Habit";
  #if FREEINK_CAP_USB_MSC
    } else if (mode == NetworkMode::USB_DRIVE) {
      modeName = "USB Drive";

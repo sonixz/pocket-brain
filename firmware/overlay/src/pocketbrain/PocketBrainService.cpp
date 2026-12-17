@@ -2,6 +2,7 @@
 #include "PocketBrainService.h"
 
 #include <ESPmDNS.h>
+#include <HalClock.h>
 #include <Logging.h>
 #include <Preferences.h>
 #include <esp_heap_caps.h>
@@ -9,10 +10,14 @@
 #include <esp_random.h>
 #include <lwip/sockets.h>
 
+#include <ctime>
+#include <optional>
+
 #include <pb/mcp/http.hpp>
 #include <pb/mcp/notebook_tools.hpp>
 #include <pb/mcp/rate_limit.hpp>
 #include <pb/mcp/server.hpp>
+#include <pb/memory/habit_tools.hpp>
 #include <pb/memory/memory_tools.hpp>
 #include <pb/tls/identity.hpp>
 
@@ -202,6 +207,14 @@ esp_err_t PocketBrainService::Impl::handle(httpd_req_t* req) {
 PocketBrainService::PocketBrainService() : impl_(new Impl) {
   pb::mcp::register_notebook_tools(impl_->server, impl_->memory);
   pb::memory::register_memory_tools(impl_->server, impl_->memory);
+  pb::memory::register_habit_tools(impl_->server, impl_->memory, [] {
+    struct tm now {};
+    std::optional<pb::memory::LocalStamp> stamp;
+    if (halClock.localTime(now)) {
+      stamp = pb::memory::LocalStamp{now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min};
+    }
+    return stamp;  // checked by the tools (valid_stamp)
+  });
 }
 
 PocketBrainService::~PocketBrainService() { stopServer(); }

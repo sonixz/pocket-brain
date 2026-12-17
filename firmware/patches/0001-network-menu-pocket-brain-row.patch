@@ -1,5 +1,5 @@
 diff --git a/src/activities/network/NetworkModeSelectionActivity.cpp b/src/activities/network/NetworkModeSelectionActivity.cpp
-index fbb075d..9fb2f00 100644
+index fbb075d..d17dcbf 100644
 --- a/src/activities/network/NetworkModeSelectionActivity.cpp
 +++ b/src/activities/network/NetworkModeSelectionActivity.cpp
 @@ -21,6 +21,8 @@ struct ModeRow {
@@ -7,12 +7,12 @@ index fbb075d..9fb2f00 100644
  constexpr ModeRow MODE_ROWS[] = {
      {NetworkMode::JOIN_NETWORK, StrId::STR_JOIN_NETWORK, StrId::STR_JOIN_DESC, UIIcon::Wifi},
 +    {NetworkMode::POCKET_BRAIN, StrId::STR_POCKET_BRAIN, StrId::STR_POCKET_BRAIN_DESC, UIIcon::Text},
-+    {NetworkMode::POCKET_CHECKIN, StrId::STR_PB_CHECKIN, StrId::STR_PB_CHECKIN_DESC, UIIcon::Bookmark},
++    {NetworkMode::POCKET_CHECKIN, StrId::STR_PB_HABIT, StrId::STR_PB_HABIT_DESC, UIIcon::Bookmark},
      {NetworkMode::CONNECT_CALIBRE, StrId::STR_CALIBRE_WIRELESS, StrId::STR_CALIBRE_DESC, UIIcon::Library},
      {NetworkMode::CREATE_HOTSPOT, StrId::STR_CREATE_HOTSPOT, StrId::STR_HOTSPOT_DESC, UIIcon::Hotspot},
      {NetworkMode::OPDS_BROWSER, StrId::STR_OPDS_BROWSER, StrId::STR_OPDS_DESC, UIIcon::Book},
 diff --git a/src/activities/network/NetworkModeSelectionActivity.h b/src/activities/network/NetworkModeSelectionActivity.h
-index f23de81..3bd7416 100644
+index f23de81..d8c185f 100644
 --- a/src/activities/network/NetworkModeSelectionActivity.h
 +++ b/src/activities/network/NetworkModeSelectionActivity.h
 @@ -4,11 +4,13 @@
@@ -26,7 +26,7 @@ index f23de81..3bd7416 100644
   * NetworkModeSelectionActivity presents the user with a choice:
   * - "Join a Network" - Connect to an existing WiFi network (STA mode)
 + * - "Pocket Brain" - Notebook memory for coding agents (Pocket Brain addition)
-+ * - "Daily check-in" - Daily check-in saved as a note, no Wi-Fi (Pocket Brain addition)
++ * - "Pocket Habit" - Check-in, trends and habits saved as notes, no Wi-Fi (Pocket Brain addition)
   * - "Calibre Wireless" - Use Calibre wireless device transfers
   * - "Create Hotspot" - Create an Access Point that others can connect to (AP mode)
   * - "OPDS Browser" - Browse OPDS catalogs, or add a server when none is configured.
