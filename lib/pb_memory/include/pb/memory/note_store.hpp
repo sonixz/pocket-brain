@@ -34,6 +34,15 @@ class NoteStore {
   virtual StoreStatus create(std::string_view path, std::string_view content) = 0;
 };
 
+// Writes a note in place of an earlier one (or creates it). Kept apart from
+// NoteStore on purpose: the MCP engine holds a NoteStore, so no agent request
+// can reach this. Only the device's own screens use it, for the day note.
+class NoteReplacer {
+ public:
+  virtual ~NoteReplacer() = default;
+  virtual StoreStatus replace(std::string_view path, std::string_view content) = 0;
+};
+
 std::string_view describe(StoreStatus status) noexcept;
 
 }  // namespace pb::memory

@@ -10,8 +10,44 @@ namespace {
 
 constexpr const char* kModule = "PBNOTE";
 constexpr std::size_t kMaxNameBytes = 96;
+constexpr const char* kTmpSuffix = ".tmp";
 
 std::string card_path(std::string_view relative) { return "/" + std::string(relative); }
+
+// Writes the whole note under a temporary name, then moves it into place: a power cut never
+// leaves half a note. With `over`, an older note of that name gives way; the card's file
+// system cannot swap the two in one step, so recover() covers the moment in between.
+bool write_whole(const std::string& full, std::string_view content, bool over) {
+  resetTaskWatchdogIfSubscribed();
+  const std::size_t slash = full.rfind('/');
+  if (slash > 0 && !Storage.ensureDirectoryExists(full.substr(0, slash).c_str())) {
+    return false;
+  }
+  const std::string tmp = full + kTmpSuffix;
+  Storage.remove(tmp.c_str());  // left by an earlier cut
+  HalFile file;
+  if (!Storage.openFileForWrite(kModule, tmp, file)) {
+    return false;
+  }
+  const std::size_t written = file.write(content.data(), content.size());
+  file.close();
+  if (written != content.size()) {
+    Storage.remove(tmp.c_str());
+    return false;
+  }
+  if (over && Storage.exists(full.c_str()) && !Storage.remove(full.c_str())) {
+    Storage.remove(tmp.c_str());
+    return false;
+  }
+  if (!Storage.rename(tmp.c_str(), full.c_str())) {
+    // With `over` the old note is gone already: keep the temporary copy for recover().
+    if (!over) {
+      Storage.remove(tmp.c_str());
+    }
+    return false;
+  }
+  return true;
+}
 
 void walk(HalFile& dir, const std::string& relative, std::size_t depth, std::size_t max_depth,
           std::size_t max_entries, std::vector<pb::memory::NoteInfo>& out) {
@@ -73,23 +109,20 @@ pb::memory::StoreStatus HalNoteStore::create(std::string_view path, std::string_
   if (Storage.exists(full.c_str())) {
     return pb::memory::StoreStatus::Exists;
   }
-  const std::size_t slash = full.rfind('/');
-  if (slash > 0 && !Storage.ensureDirectoryExists(full.substr(0, slash).c_str())) {
-    return pb::memory::StoreStatus::IoError;
+  return write_whole(full, content, false) ? pb::memory::StoreStatus::Ok : pb::memory::StoreStatus::IoError;
+}
+
+pb::memory::StoreStatus HalNoteReplacer::replace(std::string_view path, std::string_view content) {
+  const std::string full = card_path(path);
+  return write_whole(full, content, true) ? pb::memory::StoreStatus::Ok : pb::memory::StoreStatus::IoError;
+}
+
+void HalNoteReplacer::recover(std::string_view path) {
+  const std::string full = card_path(path);
+  const std::string tmp = full + kTmpSuffix;
+  if (!Storage.exists(full.c_str()) && Storage.exists(tmp.c_str())) {
+    Storage.rename(tmp.c_str(), full.c_str());
   }
-  // Write to a temporary name, then move into place: a power cut never leaves half a note.
-  const std::string tmp = full + ".tmp";
-  HalFile file;
-  if (!Storage.openFileForWrite(kModule, tmp, file)) {
-    return pb::memory::StoreStatus::IoError;
-  }
-  const std::size_t written = file.write(content.data(), content.size());
-  file.close();
-  if (written != content.size() || !Storage.rename(tmp.c_str(), full.c_str())) {
-    Storage.remove(tmp.c_str());
-    return pb::memory::StoreStatus::IoError;
-  }
-  return pb::memory::StoreStatus::Ok;
 }
 
 }  // namespace pocketbrain

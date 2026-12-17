@@ -231,8 +231,9 @@ void register_memory_tools(pb::mcp::McpServer& server, MemoryEngine& engine) {
 
   ToolDefinition checkins = make(
       "pb_habit_checkins", "Daily check-ins",
-      "The owner's daily check-ins from the device, newest first: energy, recovery, mood, comfort "
-      "and motivation from 1 to 10 (10 is the favourable state; a missing key was skipped), and a "
+      "The owner's daily check-ins from the device, newest first: energy, recovery (sleep "
+      "quality), mood, comfort (body), calm and motivation from 1 to 10 (10 is the favourable "
+      "state; a missing key was skipped), and a "
       "readiness score 0-100 when at least 3 were answered. Subjective self-reports: describe "
       "trends and associations, never causes or diagnoses.",
       R"({"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":200}},"additionalProperties":false})");

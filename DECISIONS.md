@@ -240,3 +240,34 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - a validated questionnaire as it is (WHO-5): it covers two weeks, and its score is used for clinical screening. Pocket Habit is a journal.
 - **Still to confirm:** yes, partly or no as the evening answer on the priority; yes or no for Family; +30 on deep work where the others add 10; calm as a sixth gauge; "days without" as the family measure; the list of habits and how many are on the Today page; the neutral mark against the previous period in Trends (Loop 009 chose no arrows).
 - **Who decides:** the owner. Proposed by the agent in Loop 010; revised with his answers of 2026-12-16.
+
+## D-032 · Pocket Habit on the device: one day note that is rewritten, and screens in a portable library — proposed (2026-12-17), built in Loop 011
+- **Context:** on 2026-12-16 the owner asked for the Loop 010 design on his device: « Si on est rendu au RC5, let's go. Lance le RC5. » The simulator had no storage behind it, and RC4 could only add notes: one log note per entry.
+- **Storage:**
+  - **One day note** per day for the device's own entries: `Areas/Habits/<yyyy-mm>/<yyyy-mm-dd>-day.md`. It holds the habit values, the sessions, the session in progress and the answers of the routines. It is **rewritten** at each entry.
+  - **Only the Pocket Habit screen can rewrite a note**, through a separate `NoteReplacer` interface. The MCP server is never given one: an agent still only adds notes.
+  - **Check-ins stay one note each**, never changed. Their keys are those of RC4 with `calm` added, so RC4 notes are read as they are. The screens show the gauges in their own order: sleep, energy, mood, body, calm, motivation.
+  - **Agents keep writing log notes.** The history of a day adds the day note and the log notes.
+  - **A logged zero is kept apart from nothing logged.**
+  - **Up to 12 habits**, each with a kind (good or bad) and, for minutes, the step of one tap. An RC4 config note is still read.
+- **Screens:**
+  - **A library, `lib/pb_ui`** (MIT, plain C++17). It draws through a `Canvas` interface, takes taps as coordinates and the time as an argument. The firmware activity only maps these to the reader.
+  - **The same code runs on a computer:** `test_ui` drives it with taps on a card held in memory, and `tools/pbshots` draws every screen to an image with the reader's fonts.
+  - **The interface texts live in the library**, generated from the simulator, in English and French. The reader's translation files keep only the menu entry.
+  - **RC5 is what logs, RC6 is what reads.** RC5 has the Today page, the minutes sheet, sessions, both routines, the quick check-in and a plain Trends page. The dots view, the detail page, the Guide and the journal tab wait for RC6.
+- **Why:**
+  - Undo, one-tap adds and a session in progress need a state that changes. With add-only notes, ten taps would leave ten notes and Undo would need a note that cancels another.
+  - One readable note per day is also what the owner opens on a computer: the day on one page.
+  - An agent that cannot rewrite cannot damage a day, by mistake or through a prompt injection.
+  - A screen that runs on a computer can be tested and looked at before an install. An install is a write to the device and needs the owner each time.
+- **Alternatives:**
+  - one log note per tap, as in RC4, and a cancelling note for Undo: many small files, slow to read back, and a history that is hard to read;
+  - one file that only grows (a line per entry): not a note, and not readable as a day;
+  - rewriting through the same store the MCP server uses: simpler, but it puts a rewrite within reach of every agent;
+  - writing the screens straight against the reader's renderer, as in RC4: they could then only be seen on the device.
+- **Costs:**
+  - A rewrite is two steps on the card's file system (remove, then rename). A power cut between them is repaired when Pocket Habit opens.
+  - The simulator and the library are two implementations of the same design. The texts are shared; the layout numbers were copied by hand.
+  - `tools/pbshots` is labelled GPLv3, the cautious choice: it is built against the reader's font layout header (LGPLv3) and font tables. The libraries stay MIT.
+- **Still to confirm by the owner:** the choices carried from D-031 that RC5 builds as proposed: calm as a sixth gauge, +30 on deep work, Family as yes or no, « yes, partly, no » for the priority, seven good habits by default.
+- **Who decides:** the owner. He asked for RC5; the storage and the split into RC5 and RC6 were proposed and built by the agent in Loop 011.

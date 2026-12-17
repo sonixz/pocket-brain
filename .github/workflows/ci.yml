@@ -85,7 +85,7 @@ jobs:
       - name: Patch scope
         run: bash firmware/scripts/check-patches.sh
       - name: Release candidate (build, size gate, source bundle, SHA256SUMS)
-        run: bash firmware/release.sh rc4 build/crosspoint
+        run: bash firmware/release.sh rc5 build/crosspoint
       - name: Reproducible (second build in another directory, same bytes)
         run: |
           bash firmware/build.sh build/crosspoint-b
@@ -96,8 +96,16 @@ jobs:
       - name: Release folder as a workflow artifact (never a GitHub Release)
         uses: actions/upload-artifact@v4
         with:
-          name: pocket-brain-x4pro-rc4-${{ github.sha }}
-          path: build/release/pocket-brain-x4pro-rc4/
+          name: pocket-brain-x4pro-rc5-${{ github.sha }}
+          path: build/release/pocket-brain-x4pro-rc5/
+          retention-days: 30
+      - name: Pocket Habit screens drawn with the reader's fonts (fails on a missing character)
+        run: make shots CROSSPOINT_DIR=build/crosspoint
+      - name: Screen images as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocket-habit-screens-${{ github.sha }}
+          path: build/pbshots/
           retention-days: 30
 
   gitleaks:

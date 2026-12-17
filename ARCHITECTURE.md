@@ -1,6 +1,6 @@
 # Architecture · Pocket Brain
 
-> Last reviewed: 2026-12-15 (Loop 004). Built: `lib/pb_core` (Loop 001); `lib/pb_mcp`, `tools/pbsim`, the X4 Pro firmware skeleton (Loop 002); `lib/pb_memory` and the CrossPoint-based firmware build in `firmware/` (Loop 003); `lib/pb_tls`, pinned HTTPS, `pb-pair` and the device agent server (Loop 004). Everything marked *proposed* is a plan (see [DECISIONS.md](DECISIONS.md)).
+> Last reviewed: 2026-12-17 (Loop 011) for Pocket Habit on the device: its component rows and its section below. The rest was last reviewed on 2026-12-15 (Loop 004) and does not yet cover Loops 005 to 010; [STATUS.md](STATUS.md) is current. Built: `lib/pb_core` (Loop 001); `lib/pb_mcp`, `tools/pbsim`, the X4 Pro firmware skeleton (Loop 002); `lib/pb_memory` and the CrossPoint-based firmware build in `firmware/` (Loop 003); `lib/pb_tls`, pinned HTTPS, `pb-pair` and the device agent server (Loop 004). Everything marked *proposed* is a plan (see [DECISIONS.md](DECISIONS.md)).
 
 ## Vision in one paragraph
 
@@ -59,6 +59,10 @@ The diagram shows who can talk to the notebook. Agents on the home network reach
 | `lib/pb_mcp` rate limit | Back-off per client address on bad tokens and pairing codes (429, Retry-After) | **Built (004)** |
 | `tools/pb-pair.sh` | One-command pairing from the QR text over pinned HTTPS; token saved 0600 | **Built (004)** |
 | Device agent server (`firmware/overlay`) | `esp_https_server` on 8765, mDNS, pairing QR with pin, approve/deny, agent list, NVS persistence | **Compiled (004); never run** |
+| `lib/pb_memory` habits | Check-in, log, journal and config notes under `Areas/Habits/`; the day note and its `NoteReplacer`; history over both; the `pb_habit_*` tools | **Built (008 to 011)**; day note not yet on the device |
+| `lib/pb_ui` | The Pocket Habit screens as portable C++: `HabitApp` draws through a `Canvas` interface, takes taps as coordinates and the time as a value | **Built (011)**; in RC5, never run on the reader |
+| Pocket Habit activity (`firmware/overlay`) | Thin host: maps `Canvas` to the reader's drawing calls, passes taps and the clock, holds the render lock around state changes | **Compiled (011); never run** |
+| `tools/pbshots` | Draws every Pocket Habit screen to a PNG on a computer with the reader's font tables (GPLv3 label) | **Built (011)** |
 | V2 index | Compact embeddings index on microSD; PARA classification by remote API / archivist | Proposed (later) |
 
 ## Main flow: pairing, then an authenticated call
@@ -85,6 +89,47 @@ sequenceDiagram
 ```
 
 The diagram shows the security promise of V1: no agent gets a token unless the owner, holding the device, approves it; the token is delivered once, and only over TLS checked against the pin the owner carried from the device screen. A wrong code five times or two minutes without an answer closes the pairing. It leaves out revocation (the owner removes a token on the device, the next call gets 401), the back-off after bad credentials (429) and the 2026-07-28 header checks. `tools/pb-pair.sh` plays the agent side of the pairing in one command.
+
+## Pocket Habit on the device
+
+```mermaid
+---
+title: Pocket Habit, who writes what (scope: built in Loop 011 for RC5, never run on the reader) · Last reviewed: 2026-12-17
+---
+flowchart LR
+  owner([Owner: taps on the reader])
+  agent([Paired agent with the habits permission])
+  subgraph fw[Firmware on the reader]
+    host[Pocket Habit activity: thin host]
+    ui[pb_ui: HabitApp, screens, tap zones]
+    tools[pb_mcp server and pb_memory habit tools]
+  end
+  subgraph card[microSD, Areas/Habits]
+    day[(Day note: one per day, rewritten)]
+    chk[(Check-in notes: added, never changed)]
+    log[(Log, journal and config notes: added)]
+  end
+  owner -- tap --> host
+  host -- tap, time --> ui
+  ui -- replace --> day
+  ui -- add --> chk
+  ui -- read --> log
+  agent -- MCP over pinned HTTPS --> tools
+  tools -- add only --> log
+  tools -- read --> day
+  tools -- read --> chk
+```
+
+*Two writers, two doors. The owner's taps go through the Pocket Habit screen, which is the only code that may rewrite a note, and only the day note. An agent goes through the MCP tools, which can add notes and never change one. Both read everything under `Areas/Habits/`, so the history adds the device's day notes and the agents' log notes.*
+
+- **Why a rewritten note (D-032):** one tap per entry would mean dozens of files a day, and Undo would have to delete files. The day note makes Undo a rewrite.
+- **Why a separate door:** the MCP engine is built without the `NoteReplacer`, so no tool call can reach it, whatever the request says.
+- **Why a portable library:** the screens run unchanged on a computer. `test_ui` drives them by taps on a card held in memory, and `tools/pbshots` draws them with the reader's fonts. That checks the logic and the layout before any write to the device.
+- **Two tasks on the reader:** drawing runs on a task with an 8 KB stack, input on another with 24 KB. Drawing never touches the card; every card read or write happens on the input task, under the render lock when it changes what the drawing reads.
+- **Trade-off:** rewriting on FAT is "remove, then rename". A power cut between the two leaves a temporary file; the screen puts it back for today's note when it opens.
+- **Not verified:** everything that needs the reader: the look of the greys, touch-target sizes, card and refresh times.
+
+Details: [docs/pocket-habit.md](docs/pocket-habit.md).
 
 ## MCP protocol handling
 

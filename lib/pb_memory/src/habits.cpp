@@ -5,21 +5,53 @@
 #include <cmath>
 #include <cstdio>
 
+#include "habit_detail.hpp"
 #include "pb/front_matter.hpp"
 #include "pb/note_path.hpp"
 #include "pb/para.hpp"
 
 namespace pb::memory {
-namespace {
+// Helpers of this file; the few that day_note.cpp shares are declared in habit_detail.hpp.
+namespace detail {
 
-constexpr std::array<const char*, kGaugeCount> kGaugeLabels = {"Energy", "Recovery", "Mood",
-                                                               "Comfort", "Motivation"};
-constexpr std::string_view kConfigFolder = "Areas/Habits/config/";
+// Same order as kGaugeKeys. The keys are those of RC4; the names are what the screen says.
+constexpr std::array<const char*, kGaugeCount> kGaugeLabels = {"Energy", "Sleep quality", "Mood",
+                                                               "Body",   "Motivation",    "Calm"};
 constexpr std::string_view kJournalHeading = "## Journal\n\n";
-constexpr std::size_t kMaxHabitNoteBytes = 16 * 1024;
-// Front matter keys a habit may not use.
-constexpr std::array<std::string_view, 7> kReservedKeys = {"title", "type",   "date",   "time",
-                                                           "tags",  "source", "journal"};
+// Front matter keys a habit may not use: those of every habit note, then those of the day note.
+constexpr std::array<std::string_view, 16> kReservedKeys = {
+    "title",       "type",       "date", "time",     "tags", "source", "journal",  "evening",
+    "sleep_hours", "pain_place", "pain", "priority", "kept", "day",    "sessions", "running"};
+
+struct BuiltIn {
+  std::string_view key;
+  bool bad;
+  int step;       // minutes a tap adds
+  bool sessions;  // a timer can be started
+};
+// The habits the device knows. A habit under another key is a plain one.
+constexpr std::array<BuiltIn, 13> kBuiltIns = {{{"deepwork", false, 30, true},
+                                                {"unwind", false, 10, true},
+                                                {"exercise", false, 10, true},
+                                                {"strength", false, 0, false},
+                                                {"outside", false, 10, true},
+                                                {"reading", false, 10, false},
+                                                {"family", false, 0, false},
+                                                {"connection", false, 0, false},
+                                                {"stretching", false, 0, false},
+                                                {"alcohol", true, 0, false},
+                                                {"herb", true, 0, false},
+                                                {"junkfood", true, 0, false},
+                                                {"scrolling", true, 10, false}}};
+
+const BuiltIn* built_in(std::string_view key) noexcept {
+  for (const BuiltIn& b : kBuiltIns) {
+    if (b.key == key) {
+      return &b;
+    }
+  }
+  return nullptr;
+}
 
 bool leap(int year) noexcept { return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0; }
 
@@ -154,7 +186,9 @@ std::optional<int> readiness_of_means(const std::array<std::optional<double>, kG
   return static_cast<int>(std::lround(sum * 100.0 / static_cast<double>(recorded)));
 }
 
-}  // namespace
+}  // namespace detail
+
+using namespace detail;  // NOLINT(google-build-using-namespace): this file's own helpers
 
 bool valid_stamp(const LocalStamp& w) noexcept {
   return w.year >= 2024 && w.year <= 2099 && w.month >= 1 && w.month <= 12 && w.day >= 1 &&
@@ -249,7 +283,7 @@ std::string checkin_markdown(const CheckIn& checkin) {
     }
   }
   text += "tags: [checkin, habits]\n---\n# " + title + "\n\n";
-  for (std::size_t i = 0; i < kGaugeCount; ++i) {
+  for (const std::size_t i : kGaugeOrder) {
     text += std::string("- ") + kGaugeLabels[i] + ": ";
     const auto& gauge = checkin.gauges[i];
     text += gauge.has_value() ? std::to_string(*gauge) + "/10\n" : "not recorded\n";
@@ -298,9 +332,50 @@ pb::mcp::CaptureResult save_checkin(NoteStore& store, const CheckIn& checkin) {
 }
 
 std::vector<HabitDef> default_habits() {
-  return {HabitDef{"exercise", "Exercise", HabitUnit::Minutes},
-          HabitDef{"alcohol", "Alcohol", HabitUnit::Count},
-          HabitDef{"projects", "Personal projects", HabitUnit::Minutes}};
+  const auto make = [](const char* key, const char* label, HabitUnit unit) {
+    return HabitDef{key, label, unit, default_bad(key), default_step(key, unit)};
+  };
+  return {make("deepwork", "Deep work", HabitUnit::Minutes),
+          make("unwind", "Break", HabitUnit::Minutes),
+          make("exercise", "Exercise", HabitUnit::Minutes),
+          make("outside", "Time outside", HabitUnit::Minutes),
+          make("reading", "Reading", HabitUnit::Minutes),
+          make("family", "Family", HabitUnit::YesNo),
+          make("connection", "Social", HabitUnit::Count),
+          make("alcohol", "Alcohol", HabitUnit::Count),
+          make("herb", "Spice", HabitUnit::Count),
+          make("junkfood", "Junk food", HabitUnit::Count),
+          make("scrolling", "Scroll", HabitUnit::Minutes)};
+}
+
+bool habit_has_sessions(const HabitDef& habit) noexcept {
+  if (habit.unit != HabitUnit::Minutes || habit.bad) {
+    return false;
+  }
+  const BuiltIn* known = built_in(habit.key);
+  return known == nullptr || known->sessions;
+}
+
+bool habit_rates_sessions(const HabitDef& habit) noexcept {
+  return habit.key == "deepwork" && habit_has_sessions(habit);
+}
+
+std::array<int, 2> habit_presets(const HabitDef& habit) noexcept {
+  return habit.key == "unwind" && habit_has_sessions(habit) ? std::array<int, 2>{10, 15}
+                                                            : std::array<int, 2>{0, 0};
+}
+
+int default_step(std::string_view key, HabitUnit unit) noexcept {
+  if (unit != HabitUnit::Minutes) {
+    return 0;
+  }
+  const BuiltIn* known = built_in(key);
+  return known != nullptr ? known->step : 10;
+}
+
+bool default_bad(std::string_view key) noexcept {
+  const BuiltIn* known = built_in(key);
+  return known != nullptr && known->bad;
 }
 
 std::string_view unit_name(HabitUnit unit) noexcept {
@@ -379,7 +454,7 @@ int max_value(HabitUnit unit) noexcept {
 
 std::string check_habits(const std::vector<HabitDef>& habits) {
   if (habits.empty() || habits.size() > kMaxHabits) {
-    return "give 1 to 8 habits";
+    return "give 1 to 12 habits";
   }
   for (std::size_t i = 0; i < habits.size(); ++i) {
     if (!valid_habit_key(habits[i].key)) {
@@ -390,6 +465,10 @@ std::string check_habits(const std::vector<HabitDef>& habits) {
     if (!valid_habit_label(habits[i].label)) {
       return "label of \"" + habits[i].key +
              "\" must be 1-32 bytes, without commas, brackets, quotes or #";
+    }
+    if (habits[i].step < 0 || habits[i].step > 120 ||
+        (habits[i].step != 0 && habits[i].unit != HabitUnit::Minutes)) {
+      return "step of \"" + habits[i].key + "\" must be 0 to 120 minutes, on a minutes habit";
     }
     for (std::size_t j = 0; j < i; ++j) {
       if (habits[j].key == habits[i].key) {
@@ -404,16 +483,23 @@ std::string habit_config_markdown(const std::vector<HabitDef>& habits, const Loc
   std::string keys;
   std::string labels;
   std::string units;
+  std::string kinds;
+  std::string steps;
   std::string table;
   for (const HabitDef& h : habits) {
     const std::string sep = keys.empty() ? "" : ", ";
     keys += sep + h.key;
     labels += sep + h.label;
     units += sep + std::string(unit_name(h.unit));
-    table += "- " + h.label + " (`" + h.key + "`): " + std::string(unit_name(h.unit)) + "\n";
+    kinds += sep + (h.bad ? "bad" : "good");
+    steps += sep + std::to_string(h.step);
+    table += "- " + h.label + " (`" + h.key + "`): " + std::string(unit_name(h.unit)) +
+             (h.bad ? ", to watch" : "") +
+             (h.step > 0 ? ", one tap adds " + std::to_string(h.step) + " min" : "") + "\n";
   }
   return header("Habits to track", "habit-config", when) + "habits: [" + keys + "]\nlabels: [" +
-         labels + "]\nunits: [" + units + "]\ntags: [habits]\n---\n# Habits to track\n\n" + table +
+         labels + "]\nunits: [" + units + "]\nkinds: [" + kinds + "]\nsteps: [" + steps +
+         "]\ntags: [habits]\n---\n# Habits to track\n\n" + table +
          "\nThe newest note in this folder is the one in use.\n";
 }
 
@@ -430,13 +516,36 @@ std::optional<std::vector<HabitDef>> parse_habit_config(std::string_view markdow
       keys->list.size() != units->list.size()) {
     return std::nullopt;
   }
+  // RC5 lists. A note from RC4 has neither: the built-in keys keep their usual family and step.
+  const pb::FrontMatterField* kinds = fm.find("kinds");
+  const pb::FrontMatterField* steps = fm.find("steps");
+  const std::size_t count = keys->list.size();
+  if ((kinds != nullptr && (!kinds->is_list || kinds->list.size() != count)) ||
+      (steps != nullptr && (!steps->is_list || steps->list.size() != count))) {
+    return std::nullopt;
+  }
   std::vector<HabitDef> habits;
-  for (std::size_t i = 0; i < keys->list.size(); ++i) {
+  for (std::size_t i = 0; i < count; ++i) {
     const std::optional<HabitUnit> unit = unit_from_name(units->list[i]);
     if (!unit) {
       return std::nullopt;
     }
-    habits.push_back(HabitDef{std::string(keys->list[i]), std::string(labels->list[i]), *unit});
+    HabitDef habit{std::string(keys->list[i]), std::string(labels->list[i]), *unit,
+                   default_bad(keys->list[i]), default_step(keys->list[i], *unit)};
+    if (kinds != nullptr) {
+      if (kinds->list[i] != "good" && kinds->list[i] != "bad") {
+        return std::nullopt;
+      }
+      habit.bad = kinds->list[i] == "bad";
+    }
+    if (steps != nullptr) {
+      const std::optional<int> step = parse_number(steps->list[i], 3);
+      if (!step) {
+        return std::nullopt;
+      }
+      habit.step = *step;
+    }
+    habits.push_back(std::move(habit));
   }
   if (!check_habits(habits).empty()) {
     return std::nullopt;
@@ -560,6 +669,78 @@ pb::mcp::CaptureResult save_habit_log(const CreateNote& create, const HabitLog& 
                      habit_log_markdown(log, habits));
 }
 
+namespace {
+
+// The notes under Areas, sorted by path (so by date within a folder).
+std::vector<NoteInfo> area_notes(NoteStore& store) {
+  std::vector<NoteInfo> notes;
+  store.list(pb::folder_name(pb::Place::Areas), pb::kMaxDepth, 4000, notes);
+  std::sort(notes.begin(), notes.end(),
+            [](const NoteInfo& a, const NoteInfo& b) { return a.path < b.path; });
+  return notes;
+}
+
+// The newest valid configuration among `notes`, else the defaults.
+std::vector<HabitDef> habits_from(NoteStore& store, const std::vector<NoteInfo>& notes,
+                                  std::size_t& notes_read) {
+  std::string text;
+  for (auto it = notes.rbegin(); it != notes.rend(); ++it) {
+    if (it->path.rfind(kConfigFolder, 0) != 0 || !pb::validate_note_path(it->path).ok() ||
+        store.read(it->path, kMaxHabitNoteBytes, text) != StoreStatus::Ok) {
+      continue;
+    }
+    ++notes_read;
+    if (auto habits = parse_habit_config(text); habits.has_value()) {
+      return std::move(*habits);
+    }
+  }
+  return default_habits();
+}
+
+bool ends_with(std::string_view text, std::string_view tail) noexcept {
+  return text.size() >= tail.size() && text.substr(text.size() - tail.size()) == tail;
+}
+
+// Adds a value to the day's total of a habit: a sum, or "any" for yes/no.
+void add_value(const HabitHistory& history, DaySummary& summary, std::string_view key, int value) {
+  for (std::size_t h = 0; h < history.habits.size(); ++h) {
+    if (history.habits[h].key != key) {
+      continue;
+    }
+    std::optional<int>& total = summary.habits[h];
+    const int before = total.value_or(0);
+    total = history.habits[h].unit == HabitUnit::YesNo ? std::max(before, value) : before + value;
+  }
+}
+
+void add_day_note(const HabitHistory& history, DaySummary& summary, const DayNote& note) {
+  for (const auto& [key, value] : note.values) {
+    add_value(history, summary, key, value);
+  }
+  for (const Session& session : note.sessions) {
+    for (std::size_t h = 0; h < history.habits.size(); ++h) {
+      if (history.habits[h].key == session.habit && summary.sessions[h] < 255) {
+        ++summary.sessions[h];
+        summary.satisfying[h] =
+            static_cast<std::uint8_t>(summary.satisfying[h] + (session.satisfaction == 3 ? 1 : 0));
+      }
+    }
+  }
+  summary.sleep_hours = note.sleep_hours;
+  summary.pain_place = note.pain_place;
+  summary.pain = note.pain;
+  summary.priority = note.priority;
+  summary.kept = note.kept;
+  summary.day_rating = note.day_rating;
+}
+
+}  // namespace
+
+std::vector<HabitDef> load_habits(NoteStore& store) {
+  std::size_t notes_read = 0;
+  return habits_from(store, area_notes(store), notes_read);
+}
+
 HabitHistory build_history(NoteStore& store, const LocalStamp& today, int days,
                            bool with_journals) {
   HabitHistory history;
@@ -567,30 +748,16 @@ HabitHistory build_history(NoteStore& store, const LocalStamp& today, int days,
   const long last = day_number(today.year, today.month, today.day);
   const long first = last - days + 1;
 
-  std::vector<NoteInfo> notes;
-  store.list(pb::folder_name(pb::Place::Areas), pb::kMaxDepth, 4000, notes);
-  std::sort(notes.begin(), notes.end(),
-            [](const NoteInfo& a, const NoteInfo& b) { return a.path < b.path; });
-
-  // The newest valid configuration, else the defaults.
-  history.habits = default_habits();
+  const std::vector<NoteInfo> notes = area_notes(store);
+  history.habits = habits_from(store, notes, history.notes_read);
   std::string text;
-  for (auto it = notes.rbegin(); it != notes.rend(); ++it) {
-    if (it->path.rfind(kConfigFolder, 0) != 0 || !pb::validate_note_path(it->path).ok() ||
-        store.read(it->path, kMaxHabitNoteBytes, text) != StoreStatus::Ok) {
-      continue;
-    }
-    ++history.notes_read;
-    if (auto habits = parse_habit_config(text); habits.has_value()) {
-      history.habits = std::move(*habits);
-      break;
-    }
-  }
 
   history.days.resize(static_cast<std::size_t>(days));
   for (std::size_t i = 0; i < history.days.size(); ++i) {
     history.days[i].date = stamp_from_day_number(first + static_cast<long>(i));
     history.days[i].habits.resize(history.habits.size());
+    history.days[i].sessions.resize(history.habits.size());
+    history.days[i].satisfying.resize(history.habits.size());
   }
   std::vector<std::array<int, kGaugeCount>> sums(history.days.size());
   std::vector<std::array<int, kGaugeCount>> counts(history.days.size());
@@ -615,8 +782,14 @@ HabitHistory build_history(NoteStore& store, const LocalStamp& today, int days,
     ++history.notes_read;
     const auto slot = static_cast<std::size_t>(day - first);
     DaySummary& summary = history.days[slot];
-    if (const std::optional<CheckIn> checkin = parse_checkin(text); checkin.has_value()) {
+    if (ends_with(p, kDayNoteSuffix)) {
+      if (const std::optional<DayNote> day_note = parse_day_note(text); day_note.has_value()) {
+        add_day_note(history, summary, *day_note);
+      }
+    } else if (const std::optional<CheckIn> checkin = parse_checkin(text); checkin.has_value()) {
       ++summary.checkins;
+      summary.last_checkin =
+          std::max(summary.last_checkin, checkin->when.hour * 60 + checkin->when.minute);
       for (std::size_t g = 0; g < kGaugeCount; ++g) {
         if (const auto& gauge = checkin->gauges[g]; gauge.has_value()) {
           sums[slot][g] += *gauge;
@@ -625,15 +798,7 @@ HabitHistory build_history(NoteStore& store, const LocalStamp& today, int days,
       }
     } else if (const std::optional<HabitLog> log = parse_habit_log(text); log.has_value()) {
       for (const auto& [key, value] : log->values) {
-        for (std::size_t h = 0; h < history.habits.size(); ++h) {
-          if (history.habits[h].key != key) {
-            continue;
-          }
-          std::optional<int>& total = summary.habits[h];
-          const int before = total.value_or(0);
-          total =
-              history.habits[h].unit == HabitUnit::YesNo ? std::max(before, value) : before + value;
-        }
+        add_value(history, summary, key, value);
       }
       if (with_journals && !log->journal.empty()) {
         summary.journals.push_back(time_text(log->when) + " " + log->journal);

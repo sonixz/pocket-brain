@@ -50,7 +50,7 @@ class CountingRandom : public pb::mcp::RandomSource {
 };
 
 // In-memory store; records every path it is asked about.
-class MapStore : public NoteStore {
+class MapStore : public NoteStore, public NoteReplacer {
  public:
   StoreStatus list(std::string_view folder, std::size_t, std::size_t max_entries,
                    std::vector<NoteInfo>& out) override {
@@ -82,6 +82,12 @@ class MapStore : public NoteStore {
     files[std::string(path)] = std::string(content);
     return StoreStatus::Ok;
   }
+  StoreStatus replace(std::string_view path, std::string_view content) override {
+    ++replaced;
+    files[std::string(path)] = std::string(content);
+    return StoreStatus::Ok;
+  }
+  int replaced = 0;
   std::map<std::string, std::string> files;
   std::vector<std::string> seen;
 };
@@ -331,7 +337,7 @@ void test_habits() {
   CHECK(md.find("time: \"07:05\"") != std::string::npos);
   CHECK(md.find("mood:") == std::string::npos);
   CHECK(md.find("- Mood: not recorded") != std::string::npos);
-  CHECK(md.find("Readiness: 61/100 (4 of 5 recorded)") != std::string::npos);
+  CHECK(md.find("Readiness: 61/100 (4 of 6 recorded)") != std::string::npos);
   const auto back = parse_checkin(md);
   CHECK(back && back->when.minute == 5 && back->gauges == morning.gauges);
   CHECK(!parse_checkin("# just a note"));
@@ -544,6 +550,172 @@ void test_habit_history() {
         true);
 }
 
+// Notes exactly as RC4 (0.5.0) wrote them: RC5 must keep reading them.
+constexpr const char* kRc4CheckIn =
+    "---\ntitle: Check-in 2026-12-14 07:42\ntype: checkin\ndate: 2026-12-14\ntime: \"07:42\"\n"
+    "energy: 7\nrecovery: 6\nmood: 8\nmotivation: 5\ntags: [checkin, habits]\n---\n"
+    "# Check-in 2026-12-14 07:42\n\n- Energy: 7/10\n- Recovery: 6/10\n- Mood: 8/10\n"
+    "- Comfort: not recorded\n- Motivation: 5/10\n\nReadiness: 61/100 (4 of 5 recorded). "
+    "Subjective, not a medical measure.\n";
+constexpr const char* kRc4Config =
+    "---\ntitle: Habits to track\ntype: habit-config\ndate: 2026-12-10\ntime: \"08:00\"\n"
+    "habits: [exercise, alcohol, projects]\nlabels: [Exercise, Alcohol, Personal projects]\n"
+    "units: [minutes, count, minutes]\ntags: [habits]\n---\n# Habits to track\n";
+constexpr const char* kRc4Log =
+    "---\ntitle: Habits 2026-12-14 18:30\ntype: habit-log\ndate: 2026-12-14\ntime: \"18:30\"\n"
+    "exercise: 30\nalcohol: 1\nsource: device\ntags: [habits]\n---\n# Habits 2026-12-14 18:30\n\n"
+    "- Exercise: 30 min\n- Alcohol: 1\n";
+
+void test_day_note() {
+  // RC4 notes read as before; the sixth gauge is simply absent.
+  const auto old = parse_checkin(kRc4CheckIn);
+  CHECK(old && old->gauges[0] == 7 && old->gauges[1] == 6 && old->gauges[2] == 8 &&
+        !old->gauges[3] && old->gauges[4] == 5 && !old->gauges[5]);
+  CHECK(readiness(*old).score == 61);
+  const auto old_config = parse_habit_config(kRc4Config);
+  CHECK(old_config && old_config->size() == 3 && (*old_config)[1].key == "alcohol");
+  // A configuration without families: the built-in keys keep their usual one.
+  CHECK(old_config && !(*old_config)[0].bad && (*old_config)[1].bad && !(*old_config)[2].bad);
+  CHECK(old_config && (*old_config)[0].step == 10 && (*old_config)[1].step == 0);
+  const auto old_log = parse_habit_log(kRc4Log);
+  CHECK(old_log && old_log->values.size() == 2 && old_log->values[0].second == 30);
+
+  // The sixth gauge round-trips, and the keys of RC4 stay where they were.
+  CHECK(kGaugeKeys[1] == "recovery" && kGaugeKeys[5] == "calm");
+  CheckIn six{LocalStamp{2026, 12, 16, 7, 40}, {7, 5, 8, 7, 6, 8}};
+  const auto six_back = parse_checkin(checkin_markdown(six));
+  CHECK(six_back && six_back->gauges[5] == 8 && six_back->gauges[4] == 6);
+  CHECK(checkin_markdown(six).find("- Sleep quality: 5/10\n- Energy: 7/10") != std::string::npos);
+
+  // The default set: seven good habits, four to watch, one tap adds a step.
+  const std::vector<HabitDef> habits = default_habits();
+  int bad = 0;
+  for (const HabitDef& h : habits) {
+    bad += h.bad ? 1 : 0;
+  }
+  CHECK(habits.size() == 11 && bad == 4 && check_habits(habits).empty());
+  CHECK(habits[0].key == "deepwork" && habits[0].step == 30 && habits[1].step == 10);
+  CHECK(habit_has_sessions(habits[0]) && habit_rates_sessions(habits[0]));
+  CHECK(habit_presets(habits[1])[0] == 10 && habit_presets(habits[0])[0] == 0);
+  CHECK(!habit_has_sessions(habits[4]) && !habit_has_sessions(habits[10]));  // reading, scrolling
+  const auto round =
+      parse_habit_config(habit_config_markdown(habits, LocalStamp{2026, 12, 16, 8, 0}));
+  CHECK(round && round->size() == 11 && (*round)[10].bad && (*round)[10].step == 10 &&
+        !(*round)[5].bad && (*round)[0].step == 30);
+  std::vector<HabitDef> many = habits;
+  many.push_back(HabitDef{"extra_a", "A", HabitUnit::Count});
+  CHECK(check_habits(many).empty());  // 12 is the limit
+  many.push_back(HabitDef{"extra_b", "B", HabitUnit::Count});
+  CHECK(check_habits(many) == "give 1 to 12 habits");
+  CHECK(!check_habits({HabitDef{"walks", "Walks", HabitUnit::Count, false, 10}}).empty());
+  // The fields of the day note cannot be habit keys.
+  CHECK(!valid_habit_key("pain") && !valid_habit_key("day") && !valid_habit_key("sessions") &&
+        !valid_habit_key("calm") && !valid_habit_key("kept") && valid_habit_key("deepwork"));
+
+  // The day note: everything the device records, and back.
+  DayNote note;
+  note.when = LocalStamp{2026, 12, 16, 21, 5};
+  note.set_value("deepwork", 80);
+  note.set_value("alcohol", 0);  // a logged zero
+  note.set_value("family", 1);
+  note.sessions = {Session{"deepwork", 9 * 60 + 10, 50, 3}, Session{"deepwork", 14 * 60, 30, 0}};
+  note.sleep_hours = 7;
+  note.pain_place = 2;
+  note.pain = 4;
+  note.priority = "deepwork";
+  note.kept = 2;
+  note.day_rating = 8;
+  note.evening_done = true;
+  note.running = RunningSession{"exercise", LocalStamp{2026, 12, 16, 20, 50}, 0};
+  CHECK(check_day_note(note).empty());
+  CHECK(day_note_path(note.when) == "Areas/Habits/2026-12/2026-12-16-day.md");
+  CHECK(is_habit_path(day_note_path(note.when)));
+  const std::string md = day_note_markdown(note, habits);
+  CHECK(md.find("alcohol: 0\n") != std::string::npos);
+  CHECK(md.find("sessions: [deepwork 0910 50 3, deepwork 1400 30 0]") != std::string::npos);
+  CHECK(md.find("running: exercise 2026-12-16 2050 0") != std::string::npos);
+  CHECK(md.find("- Pain: back, 4/10") != std::string::npos);
+  CHECK(md.find("- Priority of the day: Deep work (kept: yes)") != std::string::npos);
+  CHECK(md.find("- 09:10 Deep work, 50 min, moved forward") != std::string::npos);
+  const auto back = parse_day_note(md);
+  CHECK(back && back->values.size() == 3 && *back->value("deepwork") == 80 &&
+        *back->value("alcohol") == 0 && back->value("herb") == nullptr);
+  CHECK(back && back->sessions.size() == 2 && back->sessions[0].start == 550 &&
+        back->sessions[0].satisfaction == 3 && back->sessions[1].minutes == 30);
+  CHECK(back && back->sleep_hours == 7 && back->pain_place == 2 && back->pain == 4 &&
+        back->priority == "deepwork" && back->kept == 2 && back->day_rating == 8 &&
+        back->evening_done);
+  CHECK(back && back->running && back->running->habit == "exercise" &&
+        back->running->start.hour == 20 && back->running->start.minute == 50);
+  CHECK(back && day_note_markdown(*back, habits) == md);  // stable when rewritten
+  CHECK(!parse_day_note(kRc4Log) && !parse_habit_log(md) && !parse_checkin(md));
+  DayNote wrong = note;
+  wrong.pain = 11;
+  CHECK(!check_day_note(wrong).empty());
+  wrong = note;
+  wrong.sessions[0].minutes = 0;
+  CHECK(!check_day_note(wrong).empty());
+  // Damaged fields are dropped one by one; the rest of the note is kept.
+  const auto damaged = parse_day_note(
+      "---\ntitle: Day 2026-12-16\ntype: habit-day\ndate: 2026-12-16\ntime: \"09:00\"\n"
+      "sleep_hours: 12\npain_place: elbow\nkept: 7\ndeepwork: 30\nsessions: [deepwork 9999 5 0, "
+      "x]\n"
+      "running: deepwork yesterday\n---\n");
+  CHECK(damaged && !damaged->sleep_hours && !damaged->pain_place && !damaged->kept &&
+        damaged->sessions.empty() && !damaged->running && *damaged->value("deepwork") == 30);
+
+  // Saved in place of the earlier note of the day: one file, the latest content.
+  MapStore store;
+  CHECK(save_day_note(store, note, habits).ok);
+  note.set_value("deepwork", 110);
+  CHECK(save_day_note(store, note, habits).ok && store.replaced == 2 && store.files.size() == 1);
+  const auto loaded = load_day_note(store, LocalStamp{2026, 12, 16, 0, 0});
+  CHECK(loaded && *loaded->value("deepwork") == 110);
+  CHECK(!load_day_note(store, LocalStamp{2026, 12, 15, 0, 0}));
+
+  // History: the day note, an agent's log and RC4 notes together.
+  store.files["Areas/Habits/2026-12/2026-12-14-0742.md"] = kRc4CheckIn;
+  store.files["Areas/Habits/2026-12/2026-12-14-1830-log.md"] =
+      "---\ntitle: Habits 2026-12-14 18:30\ntype: habit-log\ndate: 2026-12-14\ntime: \"18:30\"\n"
+      "exercise: 30\nalcohol: 1\nsource: Claude\ntags: [habits]\n---\n";
+  auto create = [&store](std::string_view p, std::string_view c) { return store.create(p, c); };
+  HabitLog agent;
+  agent.when = LocalStamp{2026, 12, 16, 22, 0};
+  agent.values = {{"deepwork", 20}, {"junkfood", 1}};
+  agent.source = "Claude";
+  CHECK(save_habit_log(create, agent, habits).ok);
+  CHECK(save_checkin(store, six).ok);
+  const HabitHistory h = build_history(store, LocalStamp{2026, 12, 16, 23, 0}, 3, false);
+  CHECK(h.habits.size() == 11 && h.days.size() == 3);
+  const auto at = [&h](std::string_view key) {
+    for (std::size_t i = 0; i < h.habits.size(); ++i) {
+      if (h.habits[i].key == key) {
+        return i;
+      }
+    }
+    return std::size_t{0};
+  };
+  const DaySummary& d14 = h.days[0];
+  const DaySummary& d15 = h.days[1];
+  const DaySummary& d16 = h.days[2];
+  CHECK(d14.checkins == 1 && d14.gauges[1] == 6.0 && !d14.gauges[5] && d14.readiness == 61);
+  CHECK(d14.habits[at("exercise")] == 30 && d14.habits[at("alcohol")] == 1);
+  CHECK(d15.checkins == 0 && !d15.habits[at("alcohol")] && !d15.sleep_hours &&
+        d15.priority.empty());
+  CHECK(d16.habits[at("deepwork")] == 130);  // 110 on the device and 20 from the agent
+  // A logged zero is a value; a habit nobody logged is not.
+  CHECK(d16.habits[at("alcohol")].has_value() && *d16.habits[at("alcohol")] == 0);
+  CHECK(!d16.habits[at("herb")].has_value() && d16.habits[at("junkfood")] == 1);
+  CHECK(d16.sessions[at("deepwork")] == 2 && d16.satisfying[at("deepwork")] == 1 &&
+        d16.sessions[at("exercise")] == 0);
+  CHECK(d16.sleep_hours == 7 && d16.pain_place == 2 && d16.pain == 4 &&
+        d16.priority == "deepwork" && d16.kept == 2 && d16.day_rating == 8);
+  CHECK(d16.gauges[5] == 8.0 && d16.checkins == 1);
+  CHECK(load_habits(store).size() == 11);
+  store.files["Areas/Habits/config/habits-2026-12-10-0800.md"] = kRc4Config;
+  CHECK(load_habits(store).size() == 3);
+}
+
 }  // namespace
 
 int main() {
@@ -553,6 +725,7 @@ int main() {
   test_tools();
   test_habits();
   test_habit_history();
+  test_day_note();
   test_folder_store();
   std::printf("%d checks, %d failures\n", g_checks, g_failures);
   return g_failures == 0 ? 0 : 1;

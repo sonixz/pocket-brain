@@ -24,6 +24,8 @@ See [ROADMAP.md](ROADMAP.md).
 - `lib/pb_mcp`: the MCP service: per-agent tokens (stored as hashes), device-confirmed pairing, MCP 2026-07-28 and 2025-11-25, HTTP routing, and two tools (`pb_list_places`, `pb_capture_note`).
 - `lib/pb_tls`: the device identity for HTTPS: its own key, a self-signed certificate and the pin agents check. `tools/pb-pair.sh` pairs an agent in one command.
 - `lib/pb_memory`: the notebook memory: a bounded BM25 search over your notes, and the tools `pb_memory_search`, `pb_read_note` and `pb_list_notes`.
+- `lib/pb_ui`: the Pocket Habit screens for the reader, as plain C++ that also runs on a computer: the Today page, one-tap logging with Undo, routines, timed sessions and trends ([docs/pocket-habit.md](docs/pocket-habit.md)). Built into the RC5 firmware, which is **not installed yet**.
+- `pbshots`: draws every one of those screens to an image, with the reader's fonts and made-up data ([tools/pbshots/README.md](tools/pbshots/README.md)).
 - `pbmock`: the next Pocket Habit screens as a clickable page. Open `tools/pbmock/index.html` in a browser. It is a design mockup with example data ([docs/pocket-habit-ui.md](docs/pocket-habit-ui.md)).
 - `pbsim`: the device on your computer. It indexes a card folder, serves MCP over HTTP on 127.0.0.1, and your terminal plays the device's screen and buttons.
 - `firmware/`: the X4 Pro firmware, built from a pinned CrossPoint commit plus three small patches and a Pocket Brain screen ([firmware/README.md](firmware/README.md)). It only builds. **Do not upload it.**

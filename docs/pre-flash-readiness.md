@@ -473,3 +473,37 @@ RC3 (Loop 008) was built and verified but never installed: the owner asked for t
 **Not yet tested on the device:**
 - that a read-only agent does not see the habit notes;
 - pairing with `--habits --write`, then `pb_habit_log`, `pb_habit_summary` and `pb_habit_setup` over MCP.
+
+## 15. RC5 built, waiting for the owner's go (2026-12-17)
+
+The owner asked for RC5 on 2026-12-16: « Si on est rendu au RC5, let's go. Lance le RC5. Dis-moi quand il faut que je branche mon device. » That go covers the build. **The install is a write to the device and needs his go for that exact step.** Nothing below has been run.
+
+**What is ready (established, on a computer):**
+
+| Item | State |
+|---|---|
+| Host checks | `make test`, `make lint`, `make tidy`, `make format-check`, `make scan`, `make e2e` pass |
+| Screens | 30 screens in English and French drawn with the reader's fonts (`make shots`), compared with the simulator; no missing character |
+| Firmware | `firmware/build.sh` passes: `firmware.bin` 5 738 624 bytes, limit 6 553 600; SHA-256 `38d2d568cac421d6e140cc3c55a5d5d3e9657d22d322688f6bca9a8b976cac26` |
+| Release folder | `firmware/release.sh rc5`: `firmware.bin`, ELF, `build-info.json`, source bundle, `SHA256SUMS` |
+
+**Steps on the owner's go** (the same as §14, with the commands of [flash-procedure.md](flash-procedure.md) §5):
+
+1. Hashes of the RC5 folder (`sha256sum -c SHA256SUMS`) and the offline `check-app` against `x4-fourth.bin`.
+2. `flash-id`: the device answers, 16 MB flash.
+3. `write-flash` of `firmware.bin` at 0x10000. Only app0 is written.
+4. `verify-flash` of the bootloader, the partition table, otadata and `firmware.bin`, then a hard reset.
+
+**What to check on the device afterwards.** None of it can be checked before:
+
+- The reader starts, and Home → File Transfer → Pocket Habit opens on the Today page.
+- **The look:** the two greys, the thin frames, the big number, the companion; ghosting after ten taps.
+- **Touch:** each tile button, the four small tiles of the bad habits, the 1 to 10 cells of the check-in, the arrow at the top left.
+- **Speed:** opening (31 days are read), one tap on a tile, saving a check-in.
+- **A morning routine to the end**, then the notes on the card: a check-in note and `<date>-day.md` under `Areas/Habits/`.
+- **A session:** start, leave Pocket Habit, come back, end; the minutes are counted.
+- **Undo** after two taps.
+- **RC4 data:** the check-ins and logs made under RC4 show in Trends.
+- **The Pocket Brain screen** still starts its server, and the paired agents are still there.
+
+**Rollback.** Writing RC4's `firmware.bin` again at 0x10000 goes back to RC4; its release folder is kept. RC4 ignores day notes and refuses a config with more than 8 habits (it then uses its defaults); no note is lost. The full rollback is unchanged: [flash-procedure.md](flash-procedure.md) §6.

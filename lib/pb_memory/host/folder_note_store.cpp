@@ -64,4 +64,23 @@ StoreStatus FolderNoteStore::create(std::string_view path, std::string_view cont
   return written == static_cast<ssize_t>(content.size()) ? StoreStatus::Ok : StoreStatus::IoError;
 }
 
+StoreStatus FolderNoteStore::replace(std::string_view path, std::string_view content) {
+  const fs::path target = root_ / std::string(path);
+  const fs::path tmp = target.string() + ".tmp";
+  std::error_code ec;
+  fs::create_directories(target.parent_path(), ec);
+  const int fd = ::open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+  if (fd < 0) {
+    return StoreStatus::IoError;
+  }
+  const ssize_t written = ::write(fd, content.data(), content.size());
+  ::close(fd);
+  if (written != static_cast<ssize_t>(content.size())) {
+    fs::remove(tmp, ec);
+    return StoreStatus::IoError;
+  }
+  fs::rename(tmp, target, ec);  // replaces the earlier note in one step
+  return ec ? StoreStatus::IoError : StoreStatus::Ok;
+}
+
 }  // namespace pb::memory
