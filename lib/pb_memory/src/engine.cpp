@@ -264,6 +264,17 @@ pb::mcp::CaptureResult MemoryEngine::capture(std::string_view title, std::string
   return pb::mcp::CaptureResult{false, {}, "could not find a free note name"};
 }
 
+StoreStatus MemoryEngine::create_note(std::string_view path, std::string_view markdown) {
+  if (!pb::validate_note_path(path).ok()) {
+    return StoreStatus::IoError;
+  }
+  const StoreStatus status = store_.create(path, markdown);
+  if (status == StoreStatus::Ok) {
+    index_note(std::string(path), markdown);
+  }
+  return status;
+}
+
 std::string_view describe(StoreStatus status) noexcept {
   switch (status) {
     case StoreStatus::Ok:

@@ -22,8 +22,14 @@
 
 namespace {
 
-const char* scopeText(std::uint8_t scopes) {
-  return (scopes & pb::mcp::kScopeWrite) != 0 ? tr(STR_PB_READ_WRITE) : tr(STR_PB_READ_ONLY);
+// "Read notes", "Read and write notes", plus "and daily check-ins" for the habits scope.
+std::string scopeText(std::uint8_t scopes) {
+  std::string text = (scopes & pb::mcp::kScopeWrite) != 0 ? tr(STR_PB_READ_WRITE) : tr(STR_PB_READ_ONLY);
+  if ((scopes & pb::mcp::kScopeHabits) != 0) {
+    text += " ";
+    text += tr(STR_PB_READ_HABITS);
+  }
+  return text;
 }
 
 }  // namespace
@@ -335,7 +341,7 @@ void PocketBrainActivity::renderPairing(int top) {
                                                     pageWidth - 2 * x, EpdFontFamily::BOLD);
     renderer.drawText(UI_12_FONT_ID, x, y, name.c_str(), true, EpdFontFamily::BOLD);
     y += line;
-    renderer.drawText(UI_12_FONT_ID, x, y, scopeText(pending->requested_scopes));
+    renderer.drawText(UI_12_FONT_ID, x, y, scopeText(pending->requested_scopes).c_str());
     return;
   }
   char text[64];

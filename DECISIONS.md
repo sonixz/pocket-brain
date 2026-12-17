@@ -170,3 +170,23 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - the AI outside the device, as a « brain » service over MCP: no key on the device, but it needs a computer;
   - rules only.
 - **Who decided:** the owner, on the agent's options, 2026-12-16. The design comes before any code, after RC2.
+
+## D-029 · Pocket Habit is a feature of Pocket Brain: a daily check-in saved as a note — accepted (2026-12-16)
+- **Context:**
+  - The owner brainstormed « Pocket Habit » (habit and well-being tracking) and thought of it as « une continuité de notre repo », available « à travers le MCP ».
+  - His two idea notes in the Second Brain already ask for the same public repository, the existing MCP, no cloud and small concrete steps.
+- **Decision:**
+  - Pocket Habit is not a second product. A check-in is a small dated note under `Areas/Habits/<yyyy-mm>/`, with its values in the front matter. Storage, search, reading and MCP access are reused as they are.
+  - First step (Loop 008): a check-in screen in the File Transfer menu. It asks five gauges from 1 to 10, each of which can be skipped: energy, sleep and recovery, mood, physical comfort and motivation. It writes one note and needs no Wi-Fi.
+  - A skipped gauge is absent from the note. « Not recorded » is never stored as a number.
+  - A transparent readiness score (0–100) is the mean of the answered gauges, shown only with at least 3 answers. It is subjective and never medical.
+  - Health data needs its own permission: `habits`, granted at pairing. Without it, habit notes are left out of search and lists, and reading one is refused. The new tool `pb_habit_checkins` needs it.
+- **Why:**
+  - It stays inside the product: Pocket Brain is the owner's private memory, and a check-in is memory.
+  - It is offline and needs no API key and no outgoing TLS, whose internal RAM margin is thin (§13 of the readiness document). That is why it comes before the archivist (D-028).
+- **Alternatives:**
+  - a separate product or repository: rejected, it drifts from the product;
+  - a custom data file (JSON lines): rejected for V1, Markdown notes reuse search and MCP;
+  - a permission-free design: rejected, sleep, pain or alcohol data must not reach every agent that reads notes.
+- **Who decided:** the owner (« Ok go »), on the agent's proposal, 2026-12-16.
+- **Next, after a two-week personal trial:** +1 habits during the day, 7/30/90-day graphs, then the personal avatar.

@@ -150,6 +150,10 @@ void test_tokens() {
   CHECK(parsed.has_value() && *parsed == (kScopeRead | kScopeWrite));
   CHECK(!scopes_from_words({"admin"}).has_value());
   CHECK(scopes_to_string(kScopeRead | kScopeWrite) == "read write");
+  const auto habits = scopes_from_words({"read", "habits"});
+  CHECK(habits.has_value() && *habits == (kScopeRead | kScopeHabits));
+  CHECK(scopes_to_string(kScopeHabits) == "habits");
+  CHECK(scopes_to_string(kAllScopes) == "read write habits");
 }
 
 void test_pairing() {
@@ -172,6 +176,7 @@ void test_pairing() {
   start = pairing.start();
   CHECK(pairing.request(start.code, "", kScopeRead).error == PairingRequestError::BadName);
   CHECK(pairing.request(start.code, "agent", kScopeNone).error == PairingRequestError::BadScopes);
+  CHECK(pairing.request(start.code, "agent", 1U << 5).error == PairingRequestError::BadScopes);
   const auto request = pairing.request(start.code, "Codex", kScopeRead | kScopeWrite);
   CHECK(request.error == PairingRequestError::None);
   CHECK(pairing.request(start.code, "other", kScopeRead).error ==

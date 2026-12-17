@@ -22,6 +22,7 @@ inline constexpr std::size_t kMaxNoteReadBytes = 256 * 1024;  // same as pbcard 
 inline constexpr std::size_t kMaxListedNotes = 4000;
 inline constexpr std::size_t kExcerptBytes = 200;
 inline constexpr std::size_t kMaxSearchResults = 20;
+inline constexpr std::size_t kMaxCheckinsListed = 200;
 
 struct RebuildReport {
   std::size_t listed = 0;
@@ -53,6 +54,9 @@ class MemoryEngine : public pb::mcp::NoteSink {
   // Notes under one PARA folder ("" = all five), sorted by path.
   std::vector<NoteInfo> list(std::string_view folder, std::size_t limit, bool& truncated);
   pb::mcp::CaptureResult capture(std::string_view title, std::string_view markdown) override;
+  // Creates a note at a checked path and indexes it (habit notes, D-029).
+  StoreStatus create_note(std::string_view path, std::string_view markdown);
+  NoteStore& store() noexcept { return store_; }
 
   [[nodiscard]] IndexStats stats() const { return index_.stats(); }
 

@@ -451,3 +451,25 @@ Fix (commit `f807959`, PR #3):
 **Open:**
 - **The margin is thin.** The largest internal block is 47 KB for a need of about 45 KB. The internal RAM is fragmented, so any new feature that uses TLS needs to measure this first. That includes the AI archivist (D-028), which needs an outgoing HTTPS client.
 - **Layout.** The owner finds the layout « pas parfaite »; details still to collect.
+
+## 14. RC4 installed: Pocket Habit on the device (2026-12-16, night, authorisation « let's go »)
+
+RC3 (Loop 008) was built and verified but never installed: the owner asked for the dashboard and the journal first, so RC4 (Loops 008 and 009, PR #4) replaced it. The owner attached the device and said « si t'es prêt pour le RC4, let's go ».
+
+| Command | Result |
+|---|---|
+| CI run 49941859219 | 4 of 4 jobs green |
+| Hashes of the RC4 folder and offline `check-app` against `x4-fourth.bin` | 4 of 4 OK; PASS, 1 known warning |
+| `flash-id` | Passed |
+| `write-flash` of `firmware.bin` (5 673 104 B, SHA-256 `2a53edd9…`) at 0x10000 | Written in 40.5 s; `Hash of data verified.` |
+| `verify-flash` of the bootloader, partition table, otadata and `firmware.bin`, then hard reset | 4 of 4 `digest matched` |
+
+**Established (owner's report):** the Pocket Habit screen works on the device: « j'aime ce que je vois. Je pense que ça peut fonctionner. »
+
+**Owner's feedback, for the next loop:**
+- Logging a habit is not clear enough: the lists « personal project », then « 5 min, 10 min… » lack context.
+- He wants a much richer screen, « un dashboard de vie », with a clearer touch interface.
+
+**Not yet tested on the device:**
+- that a read-only agent does not see the habit notes;
+- pairing with `--habits --write`, then `pb_habit_log`, `pb_habit_summary` and `pb_habit_setup` over MCP.

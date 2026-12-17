@@ -28,6 +28,9 @@ std::string scopes_to_string(std::uint8_t scopes) {
   if ((scopes & kScopeWrite) != 0) {
     out += out.empty() ? "write" : " write";
   }
+  if ((scopes & kScopeHabits) != 0) {
+    out += out.empty() ? "habits" : " habits";
+  }
   return out.empty() ? "none" : out;
 }
 
@@ -38,6 +41,8 @@ std::optional<std::uint8_t> scopes_from_words(const std::vector<std::string_view
       scopes = static_cast<std::uint8_t>(scopes | kScopeRead);
     } else if (word == "write") {
       scopes = static_cast<std::uint8_t>(scopes | kScopeWrite);
+    } else if (word == "habits") {
+      scopes = static_cast<std::uint8_t>(scopes | kScopeHabits);
     } else {
       return std::nullopt;
     }
@@ -150,7 +155,7 @@ bool TokenStore::from_json(std::string_view json) {
     record.last_used_ms = item["last_used_ms"].as<std::uint64_t>();
     const bool valid = record.id.rfind("tk_", 0) == 0 && !record.client_name.empty() &&
                        is_hex64(record.hash_hex) && record.scopes != kScopeNone &&
-                       (record.scopes & ~(kScopeRead | kScopeWrite)) == 0;
+                       (record.scopes & ~kAllScopes) == 0;
     if (!valid || loaded.size() >= kMaxTokens) {
       return false;
     }

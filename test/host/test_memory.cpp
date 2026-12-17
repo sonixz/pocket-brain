@@ -15,6 +15,8 @@
 #include "pb/mcp/notebook_tools.hpp"
 #include "pb/mcp/server.hpp"
 #include "pb/memory/engine.hpp"
+#include "pb/memory/habit_tools.hpp"
+#include "pb/memory/habits.hpp"
 #include "pb/memory/index.hpp"
 #include "pb/memory/memory_tools.hpp"
 
@@ -293,6 +295,255 @@ void test_folder_store() {
   fs::remove_all(root);
 }
 
+void test_habits() {
+  // Dates and paths.
+  CHECK(valid_stamp(LocalStamp{2024, 2, 29, 23, 59}));
+  CHECK(!valid_stamp(LocalStamp{2026, 2, 29, 7, 0}));
+  CHECK(!valid_stamp(LocalStamp{2026, 4, 31, 7, 0}));
+  CHECK(!valid_stamp(LocalStamp{1970, 1, 1, 0, 0}));  // clock never set
+  CHECK(!valid_stamp(LocalStamp{2026, 12, 17, 24, 0}));
+  CHECK(checkin_path(LocalStamp{2026, 12, 17, 7, 42}) == "Areas/Habits/2026-12/2026-12-17-0742.md");
+  CHECK(checkin_path(LocalStamp{2026, 13, 1, 7, 42}).empty());
+  CHECK(is_habit_path("Areas/Habits/2026-12/2026-12-17-0742.md"));
+  CHECK(!is_habit_path("Areas/health.md"));
+  CHECK(!is_habit_path("Areas/Habit"));
+
+  // Readiness: 1 -> 0, 10 -> 100, rounded; at least 3 answers.
+  CheckIn c;
+  c.when = LocalStamp{2026, 12, 17, 7, 42};
+  CHECK(readiness(c).recorded == 0 && !readiness(c).score);
+  c.gauges[0] = 10;
+  c.gauges[1] = 1;
+  CHECK(!readiness(c).score);
+  c.gauges[3] = 7;
+  CHECK(readiness(c).recorded == 3 && readiness(c).score == 56);  // (9+0+6)/27 = 55.6
+  c.gauges = {10, 10, 10, 10, 10};
+  CHECK(readiness(c).score == 100);
+  c.gauges = {1, 1, 1, 1, 1};
+  CHECK(readiness(c).score == 0);
+
+  // Markdown round trip; a skipped gauge is absent, never a number.
+  CheckIn morning;
+  morning.when = LocalStamp{2026, 12, 17, 7, 5};
+  morning.gauges = {7, 6, std::nullopt, 8, 5};
+  const std::string md = checkin_markdown(morning);
+  CHECK(md.rfind("---\ntitle: Check-in 2026-12-17 07:05\ntype: checkin\n", 0) == 0);
+  CHECK(md.find("time: \"07:05\"") != std::string::npos);
+  CHECK(md.find("mood:") == std::string::npos);
+  CHECK(md.find("- Mood: not recorded") != std::string::npos);
+  CHECK(md.find("Readiness: 61/100 (4 of 5 recorded)") != std::string::npos);
+  const auto back = parse_checkin(md);
+  CHECK(back && back->when.minute == 5 && back->gauges == morning.gauges);
+  CHECK(!parse_checkin("# just a note"));
+  CHECK(!parse_checkin("---\ntype: checkin\ndate: 2026-02-30\ntime: \"07:00\"\n---\n"));
+  const auto odd = parse_checkin(
+      "---\ntype: checkin\ndate: 2026-12-17\ntime: \"07:00\"\nenergy: 11\nmood: 0\ncomfort: "
+      "x\n---\n");
+  CHECK(odd && !odd->gauges[0] && !odd->gauges[2] && !odd->gauges[3]);
+
+  // Saving: same minute gets -2, then -3; invalid clock refused.
+  MapStore store;
+  auto first = save_checkin(store, morning);
+  CHECK(first.ok && first.path == "Areas/Habits/2026-12/2026-12-17-0705.md");
+  auto second = save_checkin(store, morning);
+  CHECK(second.ok && second.path == "Areas/Habits/2026-12/2026-12-17-0705-2.md");
+  CheckIn unset;
+  CHECK(!save_checkin(store, unset).ok);
+  CheckIn evening = morning;
+  evening.when.hour = 21;
+  evening.gauges = {4, std::nullopt, 6, std::nullopt, std::nullopt};
+  CHECK(save_checkin(store, evening).ok);
+  store.files["Areas/health.md"] = "# Health\nWalk every day. Energy matters.";
+  store.files["Projects/plan.md"] = "# Plan\nMorning energy routine.";
+
+  // Tools: habit notes need the habits scope.
+  CountingRandom random;
+  MemoryEngine engine(store, random);
+  engine.rebuild();
+  pb::mcp::McpServer server{pb::mcp::ServerInfo{}};
+  register_memory_tools(server, engine);
+  const pb::mcp::Principal reader{"tk_R", "reader", pb::mcp::kScopeRead};
+  const pb::mcp::Principal coach{
+      "tk_H", "coach", static_cast<std::uint8_t>(pb::mcp::kScopeRead | pb::mcp::kScopeHabits)};
+  const pb::mcp::Principal habits_only{"tk_O", "habits", pb::mcp::kScopeHabits};
+
+  auto hidden = call(server, reader, "pb_memory_search", R"({"query":"check-in energy"})");
+  bool leaked = false;
+  for (JsonVariantConst r : hidden["result"]["structuredContent"]["results"].as<JsonArrayConst>()) {
+    leaked = leaked || is_habit_path(r["path"].as<std::string_view>());
+  }
+  CHECK(!leaked);
+  CHECK(hidden["result"]["structuredContent"]["results"].size() == 2);
+  auto shown = call(server, coach, "pb_memory_search", R"({"query":"check-in","limit":20})");
+  CHECK(shown["result"]["structuredContent"]["results"].size() == 3);
+  CHECK(call(server, reader, "pb_read_note",
+             R"({"path":"Areas/Habits/2026-12/2026-12-17-0705.md"})")["result"]["isError"] == true);
+  CHECK(call(server, coach, "pb_read_note",
+             R"({"path":"Areas/Habits/2026-12/2026-12-17-0705.md"})")["result"]["isError"] ==
+        false);
+  auto areas = call(server, reader, "pb_list_notes", R"({"folder":"Areas"})");
+  CHECK(areas["result"]["structuredContent"]["notes"].size() == 1);
+  CHECK(call(server, coach, "pb_list_notes",
+             R"({"folder":"Areas"})")["result"]["structuredContent"]["notes"]
+            .size() == 4);
+
+  CHECK(call(server, reader, "pb_habit_checkins", "{}")["result"]["isError"] == true);
+  auto list = call(server, habits_only, "pb_habit_checkins", R"({"limit":2})");
+  JsonVariantConst items = list["result"]["structuredContent"]["checkins"];
+  CHECK(items.size() == 2);
+  CHECK(items[0]["time"] == "21:05" && items[0]["energy"] == 4 && items[0]["recorded"] == 2);
+  CHECK(items[0]["readiness"].isNull());
+  CHECK(items[1]["date"] == "2026-12-17" && items[1]["readiness"] == 61);
+  CHECK(items[1]["mood"].isNull());
+  CHECK(list["result"]["structuredContent"]["truncated"] == true);
+  CHECK(
+      call(server, habits_only, "pb_memory_search", R"({"query":"energy"})")["result"]["isError"] ==
+      true);  // habits alone does not open the notebook
+}
+
+void test_habit_history() {
+  // Calendar arithmetic.
+  CHECK(day_number(1970, 1, 1) == 0);
+  CHECK(day_number(2026, 3, 1) - day_number(2026, 2, 28) == 1);
+  CHECK(day_number(2024, 3, 1) - day_number(2024, 2, 28) == 2);
+  const LocalStamp back = stamp_from_day_number(day_number(2026, 12, 31) + 1);
+  CHECK(back.year == 2027 && back.month == 1 && back.day == 1);
+
+  // Habit definitions.
+  CHECK(valid_habit_key("exercise") && valid_habit_key("cafe_2"));
+  CHECK(!valid_habit_key("Exercise") && !valid_habit_key("2x") && !valid_habit_key("mood") &&
+        !valid_habit_key("journal") && !valid_habit_key("a-b") && !valid_habit_key(""));
+  CHECK(valid_habit_label("Vélo") && !valid_habit_label("a, b") && !valid_habit_label(" x"));
+  CHECK(check_habits(default_habits()).empty());
+  CHECK(!check_habits({HabitDef{"a", "A", HabitUnit::Count}, HabitDef{"a", "B", HabitUnit::Count}})
+             .empty());
+  const std::vector<HabitDef> mine = {HabitDef{"velo", "Vélo", HabitUnit::Minutes},
+                                      HabitDef{"alcool", "Alcool", HabitUnit::Count},
+                                      HabitDef{"etirements", "Étirements", HabitUnit::YesNo}};
+  const LocalStamp t0{2026, 12, 15, 8, 0};
+  const auto config = parse_habit_config(habit_config_markdown(mine, t0));
+  CHECK(config && config->size() == 3 && (*config)[0].label == "Vélo" &&
+        (*config)[2].unit == HabitUnit::YesNo);
+
+  // Logs: checked against the habits, journal kept.
+  HabitLog log;
+  log.when = LocalStamp{2026, 12, 16, 18, 30};
+  log.values = {{"velo", 30}, {"alcool", 2}};
+  log.journal = "Bonne sortie.\nUn peu fatigué.";
+  log.source = "Claude";
+  CHECK(check_log(log, mine).empty());
+  HabitLog bad = log;
+  bad.values = {{"running", 10}};
+  CHECK(check_log(bad, mine).find("tracked habits: velo, alcool, etirements") != std::string::npos);
+  bad.values = {{"etirements", 2}};
+  CHECK(!check_log(bad, mine).empty());
+  bad.values.clear();
+  bad.journal.clear();
+  CHECK(!check_log(bad, mine).empty());
+  const std::string md = habit_log_markdown(log, mine);
+  CHECK(md.find("- Vélo: 30 min") != std::string::npos);
+  const auto parsed = parse_habit_log(md);
+  CHECK(parsed && parsed->values.size() == 2 && parsed->journal == log.journal &&
+        parsed->source == "Claude");
+  CHECK(!parse_habit_log(checkin_markdown(CheckIn{t0, {}})));
+
+  // History: config, two check-ins on the 16th (means), a log, a gap.
+  MapStore store;
+  auto create = [&store](std::string_view p, std::string_view c) { return store.create(p, c); };
+  CHECK(save_habit_config(create, default_habits(), LocalStamp{2026, 12, 1, 8, 0}).ok);
+  CHECK(save_habit_config(create, mine, t0).ok);  // newest wins
+  CheckIn morning{LocalStamp{2026, 12, 16, 7, 0}, {8, 6, 7, std::nullopt, 5}};
+  CheckIn evening{LocalStamp{2026, 12, 16, 21, 0}, {6, std::nullopt, 9, std::nullopt, 5}};
+  CHECK(save_checkin(store, morning).ok && save_checkin(store, evening).ok);
+  CHECK(
+      save_checkin(store, CheckIn{LocalStamp{2026, 12, 10, 7, 0}, {5, 5, 5, 5, 5}}).ok);  // too old
+  CHECK(save_habit_log(create, log, mine).ok);
+  HabitLog more = log;
+  more.when.hour = 20;
+  more.values = {{"velo", 15}, {"etirements", 1}};
+  more.journal.clear();
+  CHECK(save_habit_log(create, more, mine).ok);
+  store.files["Areas/Habits/notes.md"] = "# loose note";
+  const HabitHistory h = build_history(store, LocalStamp{2026, 12, 17, 9, 0}, 3, true);
+  CHECK(h.habits.size() == 3 && h.habits[0].key == "velo");
+  CHECK(h.days.size() == 3 && h.days[0].date.day == 15 && h.days[2].date.day == 17);
+  const DaySummary& d16 = h.days[1];
+  CHECK(d16.checkins == 2 && d16.gauges[0] == 7.0 && d16.gauges[1] == 6.0 && d16.gauges[2] == 8.0);
+  CHECK(!d16.gauges[3]);
+  CHECK(d16.readiness == 61);  // means 7, 6, 8, 5: (6 + 5 + 7 + 4) / 36 = 0.611
+  CHECK(d16.habits[0] == 45 && d16.habits[1] == 2 && d16.habits[2] == 1);
+  CHECK(d16.journals.size() == 1 && d16.journals[0].rfind("18:30 Bonne sortie.", 0) == 0);
+  CHECK(h.days[0].checkins == 0 && !h.days[0].habits[0] && !h.days[2].readiness);
+
+  // MCP: summary, log and setup.
+  CountingRandom random;
+  MemoryEngine engine(store, random);
+  engine.rebuild();
+  pb::mcp::McpServer server{pb::mcp::ServerInfo{}};
+  register_habit_tools(server, engine,
+                       [] { return std::optional<LocalStamp>(LocalStamp{2026, 12, 17, 9, 0}); });
+  const pb::mcp::Principal coach{
+      "tk_H", "coach", static_cast<std::uint8_t>(pb::mcp::kScopeRead | pb::mcp::kScopeHabits)};
+  const pb::mcp::Principal scribe{
+      "tk_S", "Claude",
+      static_cast<std::uint8_t>(pb::mcp::kScopeRead | pb::mcp::kScopeWrite |
+                                pb::mcp::kScopeHabits)};
+  const pb::mcp::Principal writer{
+      "tk_W", "writer", static_cast<std::uint8_t>(pb::mcp::kScopeRead | pb::mcp::kScopeWrite)};
+
+  auto sum = call(server, coach, "pb_habit_summary", R"({"days":3})");
+  JsonVariantConst sc = sum["result"]["structuredContent"];
+  CHECK(sc["from"] == "2026-12-15" && sc["to"] == "2026-12-17");
+  CHECK(sc["days"][1]["energy"] == 7.0 && sc["days"][1]["habits"]["velo"] == 45);
+  CHECK(sc["totals"]["velo"]["sum"] == 45 && sc["totals"]["velo"]["days"] == 1);
+  CHECK(sc["averages"]["mood"] == 8.0 && sc["days_with_checkin"] == 1);
+  CHECK(sc["days"][1]["journal"][0].as<std::string>().find("Bonne sortie") != std::string::npos);
+  CHECK(call(server, writer, "pb_habit_summary", "{}")["result"]["isError"] == true);
+  CHECK(call(server, coach, "pb_habit_summary", R"({"days":91})")["result"]["isError"] == true);
+
+  CHECK(call(server, coach, "pb_habit_log", R"({"values":{"velo":20}})")["result"]["isError"] ==
+        true);  // habits without write
+  auto logged = call(server, scribe, "pb_habit_log",
+                     R"({"values":{"velo":20,"etirements":true},"journal":"Matin calme."})");
+  CHECK(logged["result"]["isError"] == false);
+  CHECK(logged["result"]["structuredContent"]["path"] ==
+        "Areas/Habits/2026-12/2026-12-17-0900-log.md");
+  CHECK(call(server, scribe, "pb_habit_log", R"({"values":{"running":5}})")["result"]["isError"] ==
+        true);
+  auto past = call(server, scribe, "pb_habit_log",
+                   R"({"values":{"alcool":1},"date":"2026-12-15","time":"22:10"})");
+  CHECK(past["result"]["structuredContent"]["path"] ==
+        "Areas/Habits/2026-12/2026-12-15-2210-log.md");
+  CHECK(call(server, scribe, "pb_habit_log",
+             R"({"values":{"alcool":1},"date":"15/12"})")["result"]["isError"] == true);
+  auto after = call(server, coach, "pb_habit_summary", R"({"days":3,"journal":false})");
+  JsonVariantConst ac = after["result"]["structuredContent"];
+  CHECK(ac["days"][2]["habits"]["velo"] == 20 && ac["days"][0]["habits"]["alcool"] == 1);
+  CHECK(ac["days"][2]["journal"].isNull());
+  // The new notes are indexed at once, and hidden from a read-only agent.
+  register_memory_tools(server, engine);
+  const pb::mcp::Principal reader{"tk_R", "reader", pb::mcp::kScopeRead};
+  CHECK(call(server, coach, "pb_memory_search",
+             R"({"query":"calme"})")["result"]["structuredContent"]["results"]
+            .size() == 1);
+  CHECK(call(server, reader, "pb_memory_search",
+             R"({"query":"calme"})")["result"]["structuredContent"]["results"]
+            .size() == 0);
+
+  auto setup = call(server, scribe, "pb_habit_setup",
+                    R"({"habits":[{"key":"lecture","label":"Lecture","unit":"minutes"}]})");
+  CHECK(setup["result"]["isError"] == false);
+  auto now = call(server, coach, "pb_habit_summary", R"({"days":1})");
+  CHECK(now["result"]["structuredContent"]["habits"][0]["key"] == "lecture");
+  CHECK(
+      call(server, scribe, "pb_habit_setup",
+           R"({"habits":[{"key":"Bad Key","label":"x","unit":"minutes"}]})")["result"]["isError"] ==
+      true);
+  CHECK(call(server, scribe, "pb_habit_setup",
+             R"({"habits":[{"key":"x","label":"x","unit":"hours"}]})")["result"]["isError"] ==
+        true);
+}
+
 }  // namespace
 
 int main() {
@@ -300,6 +551,8 @@ int main() {
   test_index();
   test_engine();
   test_tools();
+  test_habits();
+  test_habit_history();
   test_folder_store();
   std::printf("%d checks, %d failures\n", g_checks, g_failures);
   return g_failures == 0 ? 0 : 1;
