@@ -1,0 +1,195 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-014",
+  "summary": "Loop 014 frames the RC6 web portal that the reader will serve on the home Wi-Fi, and builds the part that can be proven on a computer. Four documents specify the interface and API, the security architecture, the flash, RAM, TLS and card limits with their sources, and the Markdown and Pocket Habit data contract. A new library, lib/pb_portal, holds the sign-in by a code shown on the reader, the single session, the idle stop, the request guard, the check of a note before any write and the routes for session, notes and import check; the simulator serves it over HTTPS and six contract files are replayed by the tests and shared with the Desktop Hub. Everything ran on the host: no command was sent to the device, nothing under firmware/ or hub/ changed, and the library is not part of the firmware. The portal's real page, its screen on the reader and the firmware routing are not built. Six decisions (D-040 to D-045) are proposed and wait for the owner.",
+  "delivered": [
+    "docs/web-portal.md: what the portal is and never does, the proposed journey, what is built and what is not, the flash, RAM, TLS, card and power limits each with its source and status, where the page lives, the list of firmware changes a later loop needs, the coordination with the Desktop Hub.",
+    "docs/web-portal-api.md: the API contract v1 (pocket-brain-portal/1): limits, the order of checks, every route with request, response and errors, the error codes, the fixture format, a section for programs such as the Desktop Hub, and the routes that are specified and not built.",
+    "docs/web-portal-security.md: threat model, the certificate question with five options and a recommendation, sign-in code, session, the layers against requests from other sites (Host, Origin, Sec-Fetch-Site, JSON only, SameSite cookie, CSRF token), DNS rebinding, the page's Content-Security-Policy, the separation from MCP, residual risks.",
+    "docs/web-portal-data.md: how the portal sees the card, the revision of a note (SHA-256 of its bytes), the note check, the replace flow with the kept version, who may write what, the Pocket Habit kinds and their rules, the export manifest, what the portal never does.",
+    "lib/pb_portal (MIT, C++17, no Arduino): PortalAuth and IdleStop; the request guard and security headers; note revision, strict UTF-8 and check_note; PortalService with GET /portal and the routes session, session/login, session/logout, notes/list, notes/read, notes/write and import/check.",
+    "test/host/test_portal.cpp: 469 checks under ASan and UBSan on a card held in memory, and a replayer for the contract files.",
+    "test/fixtures/portal-api: six files, 92 exchanges, no token in them (placeholders are captured and reused), replayed on every make test and usable by a client in any language.",
+    "tools/pbsim: the portal on the simulator's HTTPS server, device commands portal, portal-off and portal-status, options --portal-page, --max-header-bytes and --idle-stop-s.",
+    "test/e2e/portal_e2e.sh (15 steps with curl over pinned HTTPS, part of make e2e) and test/e2e/portal_browser_probe.py with its test page (optional, headless Chromium, not in CI).",
+    "Makefile: test, lint, tidy, format and e2e cover the new code; an optional portal-probe target.",
+    "Shared documents, by additions: DECISIONS (D-040 to D-045, all proposed), ARCHITECTURE (components and a portal section with a diagram), STATUS, BACKLOG (item 17), loops/TRACKER, devlog/loop-014.html and its card.",
+    "Second Brain proposals: the owner's directive, the six decisions, the pitfalls, the contract note for the Desktop Hub, the session journal and a project card update."
+  ],
+  "changedFiles": [
+    "ARCHITECTURE.md",
+    "BACKLOG.md",
+    "DECISIONS.md",
+    "Makefile",
+    "STATUS.md",
+    "devlog/img/loop-014/test-page.png",
+    "devlog/index.html",
+    "devlog/loop-014.html",
+    "docs/web-portal-api.md",
+    "docs/web-portal-data.md",
+    "docs/web-portal-security.md",
+    "docs/web-portal.md",
+    "lib/pb_portal/include/pb/portal/auth.hpp",
+    "lib/pb_portal/include/pb/portal/guard.hpp",
+    "lib/pb_portal/include/pb/portal/note_check.hpp",
+    "lib/pb_portal/include/pb/portal/service.hpp",
+    "lib/pb_portal/src/auth.cpp",
+    "lib/pb_portal/src/guard.cpp",
+    "lib/pb_portal/src/note_check.cpp",
+    "lib/pb_portal/src/service.cpp",
+    "loops/014-mission.md",
+    "loops/014-report.json",
+    "loops/TRACKER.md",
+    "test/e2e/portal_browser_probe.py",
+    "test/e2e/portal_e2e.sh",
+    "test/e2e/portal_probe.html",
+    "test/fixtures/portal-api/01-browser-session.json",
+    "test/fixtures/portal-api/02-program-session.json",
+    "test/fixtures/portal-api/03-notes.json",
+    "test/fixtures/portal-api/04-import-and-habits.json",
+    "test/fixtures/portal-api/05-guard.json",
+    "test/fixtures/portal-api/06-expiry.json",
+    "test/host/test_portal.cpp",
+    "tools/pbsim/pbsim.cpp"
+  ],
+  "decisions": [
+    "D-040 (proposed): the portal is a third door on the reader's own HTTPS server, under /portal, apart from MCP; neither door's token opens the other; JSON over POST with note paths in the body.",
+    "D-041 (proposed, waits for the owner): a browser reaches the reader over HTTPS with the self-signed certificate, warning included, fingerprint shown on the reader; the Desktop Hub is the verified path on a computer; plain HTTP and a public certificate are refused.",
+    "D-042 (proposed): sign-in by a code shown on the reader (8 characters, 2 minutes, one use, 5 tries), one session at a time, cookie plus CSRF token for a browser or bearer token for a program, ended by 15 quiet minutes or after 8 hours; the same 15 minutes stop the server.",
+    "D-043 (proposed, amends D-032): the portal may replace a note, only for the revision that was read, keeping the replaced version under .pocketbrain/history/; every write is checked first, Pocket Habit notes by Pocket Habit's own parsers.",
+    "D-044 (proposed, differs from the owner's lean toward the card): the page is one file inside the firmware; exports, archives and charts are built by the client.",
+    "D-045 (proposed): one API for the browser and the Desktop Hub, defined by the API document and by replayable exchanges.",
+    "Assumed by the agent: this loop is 014 and its decisions start at D-040; 013, D-034 and D-035 belong to the Desktop Hub loop; D-036 to D-039 are left free for it.",
+    "Assumed by the agent: « ne pas démarrer d'autres agents » was read as no helper agent of any kind; facts were fetched with curl or read from local files.",
+    "Changed during the tests, by the agent: a navigation from another site may open GET /portal (the API stays closed to other sites); a write of bytes the card already holds succeeds without writing; a habit configuration is accepted only under the file name the reader itself gives.",
+    "Differences with the scoping list quoted in D-034 (M2, M3), to confirm: revisions and a kept copy instead of one write lock; a document plus replayable exchanges instead of an OpenAPI file; /portal/api/v1/ instead of /api/v1/."
+  ],
+  "tests": [
+    {
+      "command": "make test (g++ 13 C++17, ASan and UBSan, BUILD on a Linux folder, default flags as CI)",
+      "result": "passed",
+      "notes": "1,167 checks, 0 failures: test_core 55, test_mcp 209, test_memory 229, test_tls 27, test_ui 178 (the same counts as Loop 012), test_portal 469 with 6 contract files and 92 exchanges replayed; check-log-secrets clean (34 files); test_flashimg 8 tests OK; pbcard good and bad fixtures. Run twice; the second run followed the last code change."
+    },
+    {
+      "command": "test_portal on a copy of the fixtures with four deliberate changes (cookie without HttpOnly, a wrong revision, a wrong Host said to be accepted, a wrong refusal code)",
+      "result": "passed",
+      "notes": "The replayer reported 8 failures and exit code 1 on the final binary: a changed contract is detected."
+    },
+    {
+      "command": "make e2e (curl over pinned HTTPS against the running simulator)",
+      "result": "passed",
+      "notes": "Both scripts pass on the final code: test/e2e/pbsim_e2e.sh (the agent path, unchanged, against the changed simulator) ends with E2E PASS, and test/e2e/portal_e2e.sh passes its 15 steps (page and policy, signed-out refusals, wrong code, cookie sign-in, CSRF, foreign Origin and Host, wrong content type, sign-out, bearer sign-in, revision equal to sha256sum of the file, create, update with the kept version on disk, refusals that write nothing, import check, isolation from a paired MCP agent whose search finds the note the portal wrote, disconnect on the device, 431 above a 1,024-byte header limit, idle stop). The script also checks that no session token, CSRF token or note path is in the simulator's log. The transcript is in devlog/loop-014.html. During development this script failed before it passed; the recorded cause of the last failure was a wrong tool name in the script itself (step 13 called a search tool that does not exist)."
+    },
+    {
+      "command": "test/e2e/portal_browser_probe.py (headless Chromium 159 through Playwright, optional, not in CI)",
+      "result": "passed",
+      "notes": "24 checks, 0 failures on the final simulator binary: page and policy, sign-in from the link in a new tab, the code removed from the address, the __Host- cookie with Secure, HttpOnly and SameSite=Strict, document.cookie empty, reload, an injected script and eval refused, no framing, another site (a second local server) refused with 403 on OPTIONS and both POSTs with nothing written, a link from another site opens the page, sign-out. Request headers measured: 448 to 765 bytes per request, under the SDK's 1,024-byte default; with that limit simulated the page load answered 200. Earlier versions of the probe failed for reasons in the probe itself (the page's policy blocks the driver's eval-based waits; the other site must not be served by the simulator); these are recorded as pitfalls."
+    },
+    {
+      "command": "docs/web-portal.md §9 as written: make sim SIM_ARGS=\"--portal-page test/e2e/portal_probe.html\", then portal, the printed link in a browser, the two curl commands",
+      "result": "passed",
+      "notes": "Run in the worktree with the default folders (mbedTLS fetched and checked by the project's script, simulator built in build/host). The link printed by the simulator was opened in headless Chromium with the certificate warning accepted: signed in, the code gone from the address, the note of build/pbsim/card listed. The curl commands gave a bearer token, then the list. Observation: the browser abandoned one TLS handshake before each of its 5 requests (curl did not); cause unknown, written in docs/web-portal.md §4.2."
+    },
+    {
+      "command": "make lint",
+      "result": "passed",
+      "notes": "Strict compile of every translation unit, warnings as errors; run again after the last code change."
+    },
+    {
+      "command": "make format-check",
+      "result": "passed",
+      "notes": "clang-format 19.1.7; run again after the last code change."
+    },
+    {
+      "command": "make tidy (clang-tidy 19)",
+      "result": "passed",
+      "notes": "31 files, 0 errors. A first look at lib/pb_portal/src/service.cpp gave 3 errors (unchecked access to an optional value in the login route); fixed with an explicit check, then the whole target passed."
+    },
+    {
+      "command": "make scan",
+      "result": "passed",
+      "notes": "tools/scan-public.sh reads tracked and new files: 293 files clean, this report included."
+    },
+    {
+      "command": "make site (output in a Linux folder)",
+      "result": "passed",
+      "notes": "39 files; the new devlog page and its image are included and the page asks no other host for anything."
+    },
+    {
+      "command": "loop0 lint_diagrams on the five new Mermaid diagrams (four documents, ARCHITECTURE)",
+      "result": "passed",
+      "notes": "0 issues."
+    },
+    {
+      "command": "xtensa-esp-elf-g++ 14.2.0 -Os -c on lib/pb_portal/src/*.cpp (compile only, on the computer)",
+      "result": "passed",
+      "notes": "47,153 bytes of code in four object files (auth 2,756, guard 4,312, note_check 12,136, service 27,949). Nothing linked, nothing sent to a device."
+    },
+    {
+      "command": "git diff 1577052 -- firmware hub; git status -- firmware hub",
+      "result": "passed",
+      "notes": "Empty: no file under firmware/ changed; hub/ does not exist on this branch."
+    },
+    {
+      "command": "ESP-IDF limits read from source",
+      "result": "passed",
+      "notes": "httpd_parse.c of ESP-IDF release/v5.5 read from GitHub: request headers are received into one buffer limited to max_req_hdr_len (1,024 by default), 431 beyond; the field is set at run time."
+    },
+    {
+      "command": "firmware/build.sh, firmware/release.sh, pio run",
+      "result": "not_run",
+      "notes": "Not run on this computer. Out of this mission: lib/pb_portal is not copied into the firmware (firmware/build.sh names the libraries it takes), so the firmware bytes cannot change. CI ran them on the pull request and they passed (see the GitHub Actions entry)."
+    },
+    {
+      "command": "make bench, make shots, make brand",
+      "result": "not_run",
+      "notes": "Not run on this computer; nothing they use changed. CI ran bench and shots on the pull request and they passed; brand is not part of CI."
+    },
+    {
+      "command": "Anything on the reader (portal over real Wi-Fi, RAM during a write, time per request)",
+      "result": "not_run",
+      "notes": "Forbidden in this mission and impossible without firmware. Carried over."
+    },
+    {
+      "command": "Firefox, Safari and phone browsers against the portal",
+      "result": "not_run",
+      "notes": "Only headless Chromium is available here. Header sizes and behaviour with a single connection are unknown for them. Carried over."
+    },
+    {
+      "command": "GitHub Actions on pull request #10 (run 50132383565, commit 80f905d)",
+      "result": "passed",
+      "notes": "Seen after the push: the four jobs passed. « format, lint, test, public-safety scan » (format-check, lint, tidy, test, bench, e2e with the portal steps, scan, site) in 9m48s; « firmware build (X4 Pro, ESP32-S3; never uploaded) » in 1m57s; « CrossPoint + Pocket Brain firmware » (release candidate build, size gate, second build with the same bytes, screen images) in 14m16s; « secret scan (gitleaks) » in 16s. This entry was added in a follow-up commit; the run of that commit is not covered by it."
+    }
+  ],
+  "blockers": [
+    "No blocker stopped this loop. The next steps depend on the owner: D-040 to D-045 and the five questions in notes.",
+    "A browser cannot verify the reader's self-signed certificate: the first visit shows a warning and is not protected against a device in the middle of the Wi-Fi. No code removes this; it is the owner's choice of trust model (D-041).",
+    "This branch and the Desktop Hub branch both add to DECISIONS.md, STATUS.md, BACKLOG.md, ARCHITECTURE.md, loops/TRACKER.md, devlog/index.html and the Makefile. The second to merge will meet conflicts that are resolved by keeping both additions."
+  ],
+  "remainingWork": [
+    "Owner: answer the five questions and D-040 to D-045.",
+    "The portal's real page against pbsim: notes, editor, import with its summary, export built in the browser, Pocket Habit history and correction through a form. Only a test page exists.",
+    "Routes specified and not built: habit summary, search, trash, move, card information; a way to empty and restore .pocketbrain/history/.",
+    "Fuzzing of check_note and of the request path.",
+    "Firmware integration, built only: lib/pb_portal in firmware/build.sh, routing and four request headers in PocketBrainService, max_req_hdr_len at 2,048, the Web portal screen with its code and QR, the idle stop, the index update after a write, recovery of a .tmp file before a replace, the page in flash with its policy hash; size measured by the build against the gate.",
+    "On the reader, each with its own authorisation: RAM during a 64 KB write, time per request (0.45 s per MCP call was measured under RC2.1, network and TLS included), Chrome, Firefox and Safari on a computer and a phone against the single connection, the .local name on a phone.",
+    "Figures quoted from RC2.1 (88 KB free internal RAM, largest block 47 KB, about 45 KB per handshake) are not re-measured under RC5.",
+    "An OpenAPI description generated from the same routes, if the Desktop Hub stream wants one.",
+    "Pull request #10 is a draft based on loop-012a (pull request #8, still open); it needs a rebase once that is merged, and again after the Desktop Hub branch (pull request #9)."
+  ],
+  "recommendedNextSteps": [
+    "Owner: read devlog/loop-014.html and docs/web-portal.md, then answer the five questions; the answers decide the page's sign-in screen and whether portal writes to Pocket Habit notes stay.",
+    "Next loop, host only: the portal's page (M4) against pbsim, with the header and single-connection behaviour checked in real browsers on the owner's computer and phone.",
+    "After that, with the owner's go: the firmware part built only (M5), then a measured trial on the reader under its own authorisation."
+  ],
+  "reportedAt": "2026-12-17T13:55:59-05:00",
+  "submittedBy": "Claude Code (Fable 5.2), session Pocket Brain — RC6 Portail ESP32 — Agent B AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  },
+  "notes": "Mission warnings explained. loop0's mission render left three warnings. (1) « Starting other agents » is out of scope next to the promise « Reachable only when you allow it »: no conflict, the first is about helper programs during the work, the second about the product, and it is covered by the sign-in code and tested. (2) « hub/ and Agent A's branch and files » is out of scope next to « Your own AI only »: no conflict, the isolation between the portal and MCP is in scope and tested (test_isolation, fixture 05, e2e step 13). (3) « No carried-over items »: the remaining work of Loop 012 (identity, site, RC5 checks on the panel) belongs to other work streams; nothing of it was in this mission. Five questions for the owner, each with a recommendation. Q1 certificate trust: recommended HTTPS with the reader's certificate, warning accepted once per browser, fingerprint on the reader, Desktop Hub as the verified path; reason: no cloud dependency, and plain HTTP would expose the code and the notes. Q2 where the page lives: recommended inside the firmware, one file; reason: 815 KB are free, and a page on the card can be changed by whoever writes the card. Q3 may the portal replace notes, Pocket Habit notes included: recommended yes, for the revision read, with the replaced version kept; reason: it is the only way to edit and to correct a day, and the owner signs in with a code from the reader. Q4 times: recommended 15 quiet minutes for the session and the server, 8 hours at most, a 2-minute code; reason: the owner's own figure, and a page left open cannot keep the reader awake. Q5 one session and one API: recommended one session at a time and the same routes for the Desktop Hub; reason: one TLS connection at a time, one contract to test. Status of figures: object sizes, header sizes and test counts were measured in this loop on the host; RAM and timing figures come from docs/pre-flash-readiness.md (RC2.1) and are not re-measured; the linked size of the portal and the page budget are estimates. No device command was run: no flash, erase, eFuse, reset, bootloader, serial port or USB access. After the report: on 2026-12-17 the owner answered the five questions in chat and confirmed D-040 to D-045 as recommended; his words are quoted in DECISIONS.md. The entries of this report keep the wording they had when it was submitted, so « proposed » and « waits for the owner » above describe that moment."
+}

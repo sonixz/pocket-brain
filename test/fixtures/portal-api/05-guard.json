@@ -1,0 +1,323 @@
+{
+  "schema": "pocket-brain-portal-fixture/1",
+  "name": "What is refused before any session is looked at",
+  "about": "Host must be one of the device's own names; Origin and Sec-Fetch-Site, when a browser sends them, must name the device itself; only JSON bodies are read.",
+  "card": {
+    "Projects/plan.md": "# Plan\nShip the portal.\n",
+    "Areas/garden.md": "---\ntitle: Garden\ntags: [home]\n---\nWater the tomatoes every morning.\n",
+    "Inbox/idea.md": "An idea, not sorted yet.\n"
+  },
+  "steps": [
+    {
+      "note": "the page",
+      "request": {
+        "method": "GET",
+        "path": "/portal",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "sec-fetch-site": "none"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+          "Content-Security-Policy": "default-src 'none'; {{any}}frame-ancestors 'none'"
+        }
+      }
+    },
+    {
+      "note": "the device's address instead of its name",
+      "request": {
+        "method": "GET",
+        "path": "/portal/api/v1/session",
+        "headers": {
+          "host": "192.168.1.20:8765"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "authenticated": false
+        }
+      }
+    },
+    {
+      "note": "a name that only resolves to the device (DNS rebinding)",
+      "request": {
+        "method": "GET",
+        "path": "/portal",
+        "headers": {
+          "host": "evil.example:8765"
+        }
+      },
+      "response": {
+        "status": 421,
+        "headers": {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+          "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'"
+        },
+        "body": {
+          "error": "wrong_host"
+        }
+      }
+    },
+    {
+      "note": "no Host at all",
+      "request": {
+        "method": "GET",
+        "path": "/portal",
+        "headers": {}
+      },
+      "response": {
+        "status": 421,
+        "body": {
+          "error": "wrong_host"
+        }
+      }
+    },
+    {
+      "note": "a script on another site",
+      "device": [
+        "open_login"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "origin": "https://evil.example",
+          "sec-fetch-site": "cross-site"
+        },
+        "body": {
+          "code": "{{code}}"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "forbidden_origin"
+        }
+      }
+    },
+    {
+      "note": "the right Origin over plain HTTP",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "origin": "http://pocketbrain.local:8765"
+        },
+        "body": {
+          "code": "{{code}}"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "forbidden_origin"
+        }
+      }
+    },
+    {
+      "note": "a link on another site may open the page, which holds no data",
+      "request": {
+        "method": "GET",
+        "path": "/portal",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "sec-fetch-site": "cross-site"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html; charset=utf-8"
+        }
+      }
+    },
+    {
+      "note": "but another site may not ask the API anything, not even the status",
+      "request": {
+        "method": "GET",
+        "path": "/portal/api/v1/session",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "sec-fetch-site": "cross-site"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "forbidden_origin"
+        }
+      }
+    },
+    {
+      "note": "nor may another port of the same machine",
+      "request": {
+        "method": "GET",
+        "path": "/portal/api/v1/session",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "sec-fetch-site": "same-site"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "forbidden_origin"
+        }
+      }
+    },
+    {
+      "note": "a form post (the only bodies a page can send without asking)",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/x-www-form-urlencoded"
+        },
+        "body": "code={{code}}"
+      },
+      "response": {
+        "status": 415,
+        "body": {
+          "error": "unsupported_media_type"
+        }
+      }
+    },
+    {
+      "note": "none of these used up the code",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "ZZZZZZZZ"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "wrong_code",
+          "attempts_left": 4
+        }
+      }
+    },
+    {
+      "note": "GET on a route that acts",
+      "request": {
+        "method": "GET",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765"
+        }
+      },
+      "response": {
+        "status": 405,
+        "headers": {
+          "Allow": "POST"
+        },
+        "body": {
+          "error": "method_not_allowed"
+        }
+      }
+    },
+    {
+      "note": "POST on the session status",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 405,
+        "headers": {
+          "Allow": "GET"
+        },
+        "body": {
+          "error": "method_not_allowed"
+        }
+      }
+    },
+    {
+      "note": "an unknown route",
+      "request": {
+        "method": "GET",
+        "path": "/portal/api/v1/firmware",
+        "headers": {
+          "host": "pocketbrain.local:8765"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "not_found"
+        }
+      }
+    },
+    {
+      "note": "no session",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+          "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+          "WWW-Authenticate": "Bearer realm=\"pocket-brain-portal\""
+        },
+        "body": {
+          "error": "unauthorized"
+        }
+      }
+    },
+    {
+      "note": "an agent's MCP token is not a portal session",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer pbt_an-agent-token"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "unauthorized"
+        }
+      }
+    }
+  ]
+}

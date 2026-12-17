@@ -1,0 +1,368 @@
+{
+  "schema": "pocket-brain-portal-fixture/1",
+  "name": "Codes and sessions end on their own",
+  "about": "A code lives two minutes and five tries. A session ends after 15 minutes without a request; asking for the status does not count as one.",
+  "card": {
+    "Projects/plan.md": "# Plan\nShip the portal.\n",
+    "Areas/garden.md": "---\ntitle: Garden\ntags: [home]\n---\nWater the tomatoes every morning.\n",
+    "Inbox/idea.md": "An idea, not sorted yet.\n"
+  },
+  "steps": [
+    {
+      "note": "a code older than two minutes",
+      "device": [
+        "open_login",
+        "wait_s:120"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "{{code}}",
+          "transport": "bearer"
+        }
+      },
+      "response": {
+        "status": 410,
+        "body": {
+          "error": "code_expired"
+        }
+      }
+    },
+    {
+      "note": "and then there is no code",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "{{code}}"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "login_closed"
+        }
+      }
+    },
+    {
+      "note": "sign in with a fresh code",
+      "device": [
+        "open_login"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "{{code}}",
+          "transport": "bearer"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "token": "{{session}}",
+          "idle_timeout_s": 900
+        }
+      }
+    },
+    {
+      "note": "14 minutes later the session is still there",
+      "device": [
+        "wait_s:840"
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/portal/api/v1/session",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "authorization": "Bearer {{session}}"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "authenticated": true,
+          "idle_left_s": 60
+        }
+      }
+    },
+    {
+      "note": "looking at the status did not extend it",
+      "device": [
+        "wait_s:30"
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/portal/api/v1/session",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "authorization": "Bearer {{session}}"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "authenticated": true,
+          "idle_left_s": 30
+        }
+      }
+    },
+    {
+      "note": "a request does",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 3
+        }
+      }
+    },
+    {
+      "note": "back to 15 minutes",
+      "request": {
+        "method": "GET",
+        "path": "/portal/api/v1/session",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "authorization": "Bearer {{session}}"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "idle_left_s": 900
+        }
+      }
+    },
+    {
+      "note": "15 quiet minutes end it",
+      "device": [
+        "wait_s:900"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "session_expired"
+        }
+      }
+    },
+    {
+      "note": "and the status says so",
+      "request": {
+        "method": "GET",
+        "path": "/portal/api/v1/session",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "authorization": "Bearer {{session}}"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "authenticated": false
+        }
+      }
+    },
+    {
+      "note": "five wrong codes: 1",
+      "device": [
+        "open_login"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "AAAAAAAA"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "attempts_left": 4
+        }
+      }
+    },
+    {
+      "note": "2",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "AAAAAAAA"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "attempts_left": 3
+        }
+      }
+    },
+    {
+      "note": "3",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "AAAAAAAA"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "attempts_left": 2
+        }
+      }
+    },
+    {
+      "note": "4",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "AAAAAAAA"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "attempts_left": 1
+        }
+      }
+    },
+    {
+      "note": "5",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "AAAAAAAA"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "attempts_left": 0
+        }
+      }
+    },
+    {
+      "note": "the right code no longer works: the owner asks the device for a new one",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "{{code}}"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "login_closed"
+        }
+      }
+    },
+    {
+      "note": "sign in again",
+      "device": [
+        "open_login"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "{{code}}",
+          "transport": "bearer"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "token": "{{third}}"
+        }
+      }
+    },
+    {
+      "note": "the owner disconnects the portal on the device",
+      "device": [
+        "end_session"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{third}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "unauthorized"
+        }
+      }
+    }
+  ]
+}

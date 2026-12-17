@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 014 — A web portal for the reader, specified and tested on a computer · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.45;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+figure{margin:18px 0}figure img{max-width:100%;width:560px;height:auto;border-radius:8px;border:1px solid var(--line);display:block}figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 014 — A web portal for the reader, specified and tested on a computer</h1>
+<p class="lead">2026-12-17 · The owner wants to open his notes and his Pocket Habit history from a browser on the same Wi-Fi. This loop says how that can work on a reader with very little memory, and builds the careful part: who may come in, and what may be written. <strong>Nothing was installed and no command was sent to the reader.</strong> The firmware is unchanged; the page the owner will use is not built yet.</p>
+
+<h2>Why</h2>
+<blockquote>« Le propriétaire autorise le démarrage du chantier portail Web embarqué ESP32. Première mission uniquement : analyser le code actuel et construire une spécification d'interface/API, architecture sécurité, contraintes flash/RAM/TLS/SD, contrat de données Markdown/Pocket Habit et tests host simulés; implémenter seulement des composants isolés sans interaction avec l'appareil […] AUCUN flash, effacement, eFuse, déverrouillage, opération privilégiée, changement matériel ou système. »</blockquote>
+<p>Two work streams run side by side on 2026-12-17: the Desktop Hub (Loop 013, another session, its own branch) and this portal. They share a repository and must not edit each other's files.</p>
+
+<h2>The portal in a few lines (proposed)</h2>
+<ul>
+  <li>The owner starts it on the reader. The reader shows a code, good for two minutes and one use.</li>
+  <li>On a phone or a computer on the same Wi-Fi, he opens the reader's address, types the code, and is signed in. No password exists.</li>
+  <li>He reads and edits Markdown notes, checks an import before it is written, and reads his Pocket Habit notes.</li>
+  <li>Fifteen quiet minutes end the session and stop the server and Wi-Fi.</li>
+  <li>It is a third door, next to the reader's own screens and the agents' MCP. The doors do not open each other.</li>
+  <li>It never updates, flashes or backs up the reader. That stays a matter for a cable.</li>
+</ul>
+
+<h2>What was built</h2>
+<ul>
+  <li><strong>Four documents</strong>: <a href="../docs/web-portal.md">overview and constraints</a>, <a href="../docs/web-portal-api.md">the API contract</a>, <a href="../docs/web-portal-security.md">security</a>, <a href="../docs/web-portal-data.md">data</a>. Each figure says where it comes from, and each claim says whether it is established, proposed, a hypothesis or unknown.</li>
+  <li><strong><code>lib/pb_portal</code></strong>, the portal's core as plain C++ with no hardware in it: the sign-in code and the single session, the idle stop, the check that a request really comes from the reader's own page, the check of a note before it is written, and the routes for the session, the notes (list, read, write) and the import check.</li>
+  <li><strong>The simulator serves it.</strong> <code>tools/pbsim</code> answers the portal over HTTPS on 127.0.0.1; typing <code>portal</code> in its terminal shows a sign-in code, as the reader's screen would.</li>
+  <li><strong>A contract the Desktop Hub can replay</strong>: six files of exchanges in <code>test/fixtures/portal-api/</code>, with no token in them. The tests replay them against the real service; a client in any language can replay them too.</li>
+  <li><strong>Six decisions, proposed in this loop</strong>: D-040 to D-045 in <a href="../DECISIONS.md">DECISIONS.md</a>. The owner confirmed them after the report; his answers are below.</li>
+</ul>
+<p>Not built: the real page (only a small test page exists), the portal's screen on the reader, anything in <code>firmware/</code>. The routes for a habit summary, search, trash and move are specified, not built.</p>
+
+<h2>What the work found</h2>
+<ul>
+  <li><strong>One connection at a time decides the design.</strong> The reader has 88 KB of free internal memory, its largest free block is 47 KB, and one HTTPS connection takes about 45 KB (measured under an earlier release). So: no second server, one page in one file, one request at a time, and the browser builds the charts and the export archives.</li>
+  <li><strong>Flash is not the tight resource.</strong> 815 KB are left under the project's size gate. The portal's core compiles to 47 KB for the reader's processor (compile only), and a page fits in a 64 KB budget. Serving the page from the card to save flash is not needed, and would let anyone who can write the card change what runs in the owner's browser.</li>
+  <li><strong>The server's header limit is close.</strong> As built, the reader's server refuses requests whose headers exceed 1,024 bytes. Headless Chromium sent up to 765. It fits, with little room; other browsers are not measured. The proposal is to set the limit to 2,048 when the portal goes into the firmware.</li>
+  <li><strong>A browser cannot be given the reader's certificate pin.</strong> Agents get it from the pairing QR code; a browser shows a warning for a certificate no authority signed. No code removes that. The options are laid out for the owner, with a recommendation.</li>
+  <li><strong>A rule found by testing:</strong> Pocket Habit uses the settings file whose name sorts last. An imported settings file with any other name could stay in force for ever, so the portal accepts only the name the reader itself would give.</li>
+  <li><strong>Two rules changed during the tests.</strong> A link from another site may open the page (the first version refused it, which would have broken bookmarks), while every API route stays closed to other sites. And writing the same bytes twice is a success that writes nothing, so a request can be sent again after a lost answer.</li>
+</ul>
+
+<h2>Real use: requests over HTTPS to the running simulator</h2>
+<p>This is the output of <code>test/e2e/portal_e2e.sh</code>: the simulator runs as a separate program with a folder as its card, and <code>curl</code> talks to it over HTTPS, pinned to its certificate. The script hides the session and CSRF values before printing.</p>
+<pre>== 1. the page: one HTML file, a policy that names its script and style, never cached
+Content-Security-Policy: default-src &#x27;none&#x27;; script-src &#x27;sha256-YNk7MsUHNBZP4xOBtprNknRP1OpV9QgBr331VdPnfaE=&#x27;; style-src &#x27;sha256-CyLTj0UgRrncr3SLPv89C/PwXyjrVadprwkcMAv5Bco=&#x27;; img-src data:; connect-src &#x27;self&#x27;; base-uri &#x27;none&#x27;; form-action &#x27;none&#x27;; frame-ancestors &#x27;none&#x27;
+== 2. signed out: no notes, and no code can be typed until the device shows one
+{&quot;api&quot;:&quot;pocket-brain-portal/1&quot;,&quot;authenticated&quot;:false,&quot;login_open&quot;:false}
+{&quot;error&quot;:&quot;login_closed&quot;,&quot;message&quot;:&quot;Start the portal on the device to get a code.&quot;}
+== 3. the owner starts the portal on the device; a wrong code is counted
+{&quot;error&quot;:&quot;wrong_code&quot;,&quot;message&quot;:&quot;This is not the code the device shows.&quot;,&quot;attempts_left&quot;:4}
+== 4. a browser signs in: the session is a cookie the page cannot read
+{&quot;authenticated&quot;:true,&quot;transport&quot;:&quot;cookie&quot;,&quot;csrf&quot;:&quot;&lt;redacted&gt;&quot;,&quot;idle_timeout_s&quot;:900,&quot;max_session_s&quot;:28800}
+Set-Cookie: __Host-pb_session=pbs_&lt;redacted&gt;; Path=/; Secure; HttpOnly; SameSite=Strict
+== 5. the cookie alone does not act; with the CSRF token it does
+{&quot;error&quot;:&quot;bad_csrf&quot;,&quot;message&quot;:&quot;send the CSRF token of the session in X-PB-CSRF&quot;}
+{&quot;total&quot;:2,&quot;truncated&quot;:false,&quot;notes&quot;:[{&quot;path&quot;:&quot;Areas/garden.md&quot;,&quot;size&quot;:69},{&quot;path&quot;:&quot;Projects/plan.md&quot;,&quot;size&quot;:24}],&quot;next&quot;:null}
+{&quot;api&quot;:&quot;pocket-brain-portal/1&quot;,&quot;authenticated&quot;:true,&quot;csrf&quot;:&quot;&lt;redacted&gt;&quot;,&quot;idle_left_s&quot;:899,&quot;expires_in_s&quot;:28799,&quot;device&quot;:{&quot;name&quot;:&quot;Pocket Brain&quot;,&quot;firmware&quot;:&quot;pbsim&quot;,&quot;time&quot;:&quot;2026-12-17T13:39&quot;},&quot;limits&quot;:{&quot;note_bytes&quot;:65536,&quot;habit_note_bytes&quot;:16384,&quot;read_bytes&quot;:262144,&quot;body_bytes&quot;:132096,&quot;list_page&quot;:1000}}
+== 6. another site cannot use the session; neither can another name for the device
+{&quot;error&quot;:&quot;forbidden_origin&quot;,&quot;message&quot;:&quot;requests from another origin are refused&quot;}
+{&quot;error&quot;:&quot;wrong_host&quot;,&quot;message&quot;:&quot;this address is not one of the device&#x27;s own names&quot;}
+== 7. signing out clears the cookie
+cookie cleared
+== 8. a program signs in with the same kind of code and gets a bearer token
+{&quot;authenticated&quot;:true,&quot;transport&quot;:&quot;bearer&quot;,&quot;csrf&quot;:&quot;&lt;redacted&gt;&quot;,&quot;idle_timeout_s&quot;:900,&quot;max_session_s&quot;:28800,&quot;token&quot;:&quot;pbs_&lt;redacted&gt;&quot;}
+== 9. read a note: its revision is the SHA-256 of the file
+{&quot;path&quot;:&quot;Projects/plan.md&quot;,&quot;size&quot;:24,&quot;revision&quot;:&quot;191168be1a397155da6deeb2ef48dd28cc52605b4514adb203a01984f13ee8ed&quot;,&quot;writable&quot;:true,&quot;content&quot;:&quot;# Plan\nShip the portal.\n&quot;}
+== 10. create a note; it is a file on the card
+{&quot;path&quot;:&quot;Inbox/from-portal.md&quot;,&quot;size&quot;:77,&quot;revision&quot;:&quot;4f45db259f97fdf267be8cc339fe52c9c916bcf17f3f625f2b8f75b2006668d8&quot;,&quot;kind&quot;:&quot;markdown&quot;,&quot;created&quot;:true,&quot;unchanged&quot;:false,&quot;previous_kept&quot;:false}
+---
+title: From the portal
+---
+Written over HTTPS by the e2e test: zucchini.
+== 11. update: only the revision that was read; the replaced version is kept aside
+{&quot;error&quot;:&quot;revision_mismatch&quot;,&quot;message&quot;:&quot;the note changed since it was read; read it again&quot;,&quot;current_revision&quot;:&quot;191168be1a397155da6deeb2ef48dd28cc52605b4514adb203a01984f13ee8ed&quot;}
+{&quot;path&quot;:&quot;Projects/plan.md&quot;,&quot;size&quot;:41,&quot;revision&quot;:&quot;32ad1e057a573ba79a1b5bad836835621cda0d834adae91dd9c9ae3fc81b54aa&quot;,&quot;kind&quot;:&quot;markdown&quot;,&quot;created&quot;:false,&quot;unchanged&quot;:false,&quot;previous_kept&quot;:true}
+kept: .pocketbrain/history/Projects/plan.191168be1a39.md
+== 12. what is refused writes nothing; an import can be checked first
+{&quot;error&quot;:&quot;invalid_note&quot;,&quot;code&quot;:&quot;bad_path&quot;,&quot;message&quot;:&quot;path must not contain &#x27;.&#x27; or &#x27;..&#x27;&quot;}
+{&quot;ok&quot;:true,&quot;kind&quot;:&quot;habit-checkin&quot;,&quot;warnings&quot;:[],&quot;revision&quot;:&quot;fa7a39110c3520befc4510e16c237492a96b3b474af899beb14e7036f4229638&quot;,&quot;exists&quot;:false,&quot;same&quot;:false,&quot;current_revision&quot;:null}
+== 13. the two doors stay apart: portal session on /mcp, agent token on the portal
+{&quot;error&quot;:&quot;unauthorized&quot;,&quot;message&quot;:&quot;No portal session. Start the portal on the device and sign in with its code.&quot;}
+the agent&#x27;s search finds Inbox/from-portal.md
+== 14. the owner disconnects the portal on the device
+session ended
+== 15. the reader&#x27;s header limit and its idle stop, simulated
+[portal] request headers: 58 bytes
+headers above 1024 bytes: 431
+[device] Nothing asked for 4 s: the server and Wi-Fi stop.</pre>
+
+<h2>Real use: a real browser</h2>
+<figure>
+  <img src="img/loop-014/test-page.png" alt="A plain test page titled Pocket Brain portal probe. It says: signed in to Pocket Brain, with the device time. Two buttons, List notes and Sign out. One note is listed, Projects/plan.md, 24 bytes. Below, the two requests made and their status 200.">
+  <figcaption>The test page in headless Chromium, signed in to the simulator with a code. It is a probe for the contract, not the portal's page.</figcaption>
+</figure>
+<pre>ok   the page loads
+ok   the page carries a policy that names its script by hash
+ok   the page&#x27;s own script runs
+ok   signing in with the code from the link works
+ok   the code left the address bar (/portal)
+ok   the browser keeps the __Host- session cookie
+ok   the cookie is Secure, HttpOnly, SameSite=Strict, for this host only (secure=True httpOnly=True sameSite=Strict session-only=True)
+ok   the page&#x27;s script cannot read the cookie
+ok   the page lists the notes
+ok   after a reload the page is still signed in and can act
+ok   an injected inline script does not run
+ok   eval is refused to the page&#x27;s code (refused)
+ok   the page cannot be put in a frame (None)
+another site&#x27;s requests, as the device answered them:
+  OPTIONS /portal/api/v1/notes/list -&gt; 403
+  POST /portal/api/v1/notes/list -&gt; 403
+  POST /portal/api/v1/notes/write -&gt; 403
+ok   another site&#x27;s JSON request never gets an answer it can read (blocked by the browser)
+ok   another site&#x27;s plain request is refused by the device (answer of type opaque, status 0)
+ok   the device refused every request another site got through to it (3 requests, statuses [403])
+ok   nothing was written
+ok   a link on another site opens the page, which finds its session again
+ok   the owner&#x27;s own page still works afterwards
+request header bytes sent by the browser (largest per route):
+    729  GET /portal
+    547  GET /portal/api/v1/session
+    448  OPTIONS /portal/api/v1/notes/list
+    668  POST /portal/api/v1/notes/list
+    765  POST /portal/api/v1/notes/write
+    557  POST /portal/api/v1/session/login
+ok   measured the browser&#x27;s request headers (largest 765 bytes)
+ok   signing out removes the cookie
+with a 1024-byte header limit, the page load answers 200
+ok   recorded what the present 1024-byte limit does to this browser (200)
+ok   the console holds nothing but the refusal of the injected script (2 message(s))
+ok   no session token in the device log</pre>
+<p>The « other site » is a second local server on another port. Its page tried a JSON request, a plain request and a form that posts itself. The simulator answered 403 to each one that reached it, and the notes folder did not change.</p>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Command</th><th>Result</th><th>Notes</th></tr>
+  <tr><td><code>make test</code></td><td>passed</td><td>1,167 checks, 0 failures, with ASan and UBSan: test_core 55, test_mcp 209, test_memory 229, test_tls 27, test_ui 178, test_portal 469 (6 contract files, 92 exchanges replayed). The five earlier programs give the same counts as in Loop 012.</td></tr>
+  <tr><td>Replay detects a change</td><td>passed</td><td>Four deliberate changes to copies of the contract files gave 8 failures.</td></tr>
+  <tr><td><code>make e2e</code></td><td>passed</td><td>The earlier agent script passes against the changed simulator; the portal script passes its 15 steps (above).</td></tr>
+  <tr><td><code>test/e2e/portal_browser_probe.py</code></td><td>passed</td><td>24 checks in headless Chromium 159. Optional tool, not in CI.</td></tr>
+  <tr><td><code>make lint</code></td><td>passed</td><td>Strict compile of every file, warnings as errors.</td></tr>
+  <tr><td><code>make format-check</code></td><td>passed</td><td>clang-format 19.1.7</td></tr>
+  <tr><td><code>make tidy</code></td><td>passed</td><td>31 files. It first found an unchecked optional value in the sign-in route; that was fixed, then the whole run was clean and the tests above were run again.</td></tr>
+  <tr><td><code>make scan</code></td><td>passed</td><td>293 files clean, new files included: no secret, no hardware identifier.</td></tr>
+  <tr><td>The « try it » section of <code>docs/web-portal.md</code>, as written</td><td>passed</td><td><code>make sim SIM_ARGS="--portal-page test/e2e/portal_probe.html"</code> with the default folders, <code>portal</code> typed in its terminal, the printed link opened in headless Chromium (certificate warning accepted): signed in, the code gone from the address, the note listed. Then the two curl commands: a bearer token, then the list. Seen in the simulator's log: the browser abandoned one handshake before each of its requests; cause unknown, noted in the overview.</td></tr>
+  <tr><td>Compile for the ESP32-S3</td><td>passed</td><td><code>xtensa-esp-elf-g++ 14.2.0 -Os</code>, compile only: 47,153 bytes of code in four object files. Nothing linked, nothing sent.</td></tr>
+  <tr><td><code>git diff --stat</code> on <code>firmware/</code> and <code>hub/</code></td><td>passed</td><td>Empty: nothing changed under <code>firmware/</code>; <code>hub/</code> does not exist on this branch.</td></tr>
+  <tr><td>GitHub Actions on pull request #10</td><td>passed</td><td>Seen after the push, on commit <code>80f905d</code>: the four jobs passed, the firmware jobs included. The firmware is built from the same files as before, since the new library is not copied into it.</td></tr>
+  <tr><td>Firmware build with the portal</td><td>not_run</td><td>Out of this mission: the library is not part of the firmware.</td></tr>
+  <tr><td>Anything on the reader</td><td>not_run</td><td>Forbidden in this mission. Memory during a write, time per request and real browsers against the single connection are unknown.</td></tr>
+  <tr><td>Firefox, Safari, phone browsers</td><td>not_run</td><td>Only headless Chromium is available here.</td></tr>
+</table>
+
+<h2>Five questions for the owner</h2>
+<ol>
+  <li><strong>The browser's warning.</strong> Recommended: HTTPS with the reader's own certificate, the warning accepted once per browser, the fingerprint shown on the reader's screen, and the Desktop Hub as the verified path on a computer. The first visit in a browser is then not protected against a device in the middle of the Wi-Fi.</li>
+  <li><strong>Where the page lives.</strong> Recommended: inside the firmware, one file. He leaned to the card; flash is not short, and a page on the card can be changed by whoever writes the card.</li>
+  <li><strong>May the portal replace notes, Pocket Habit notes included?</strong> Recommended: yes, only for the revision that was read, with the replaced version kept in <code>.pocketbrain/history/</code>, and only notes that Pocket Habit can read back.</li>
+  <li><strong>The times.</strong> Recommended: 15 quiet minutes end the session and stop the server; 8 hours at most; a code good for 2 minutes.</li>
+  <li><strong>One session, one API.</strong> Recommended: one session at a time (a new sign-in ends the earlier one), and the Desktop Hub uses the same routes as the browser.</li>
+</ol>
+
+<h2>The owner's answers, 2026-12-17</h2>
+<p>Given in chat after this report, by dictation. D-040 to D-045 are now confirmed in <a href="../DECISIONS.md">DECISIONS.md</a>. The answers confirm the design: nothing was built, installed or sent to the reader because of them.</p>
+<ol>
+  <li>« Oui, parfait pour l'avertissement du navigateur. »</li>
+  <li>« Pour la page dans le firmware, ça me convient. »</li>
+  <li>« Pour le point 3, vas-y avec tes recommandations, c'est parfait. »</li>
+  <li>« 15 minutes d'inactivité, c'est parfait. » The 8 hours and the 2-minute code were in the same question and come under his closing words.</li>
+  <li>« Une seule session à la fois, même en pays, je recommande. Vas-y avec tes recommandations. » The words « même en pays » are read as « même API », the second half of the question.</li>
+</ol>
+
+<h2>What is left</h2>
+<ul>
+  <li>A go for each next step. The answers above are not read as a go for the page, the firmware or the reader.</li>
+  <li>The portal's real page, against the simulator: notes, editor, import with its summary, export built in the browser, Pocket Habit history and correction.</li>
+  <li>The routes that are specified and not built; fuzzing of the note check and of the request path; a way to empty and restore the kept versions.</li>
+  <li>The firmware part, built only: routing, four more request headers, the header limit, the screen with its code, the idle stop. Then, on the reader and each with its own authorisation: memory, time per request, real browsers.</li>
+  <li>This branch and the Desktop Hub's branch both add to the shared documents and to the Makefile. The second to be merged keeps both additions.</li>
+</ul>
+
+<p class="nav">Mission: <code>loops/014-mission.md</code> · Report: <code>loops/014-report.json</code></p>
+</main>
+</body>
+</html>

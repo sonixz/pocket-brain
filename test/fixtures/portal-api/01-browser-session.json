@@ -1,0 +1,260 @@
+{
+  "schema": "pocket-brain-portal-fixture/1",
+  "name": "A browser signs in with the code shown on the device",
+  "about": "The session token travels only in a cookie the page cannot read; anything that acts also needs the CSRF token in X-PB-CSRF.",
+  "card": {
+    "Projects/plan.md": "# Plan\nShip the portal.\n",
+    "Areas/garden.md": "---\ntitle: Garden\ntags: [home]\n---\nWater the tomatoes every morning.\n",
+    "Inbox/idea.md": "An idea, not sorted yet.\n"
+  },
+  "steps": [
+    {
+      "note": "signed out, and no code can be typed yet",
+      "request": {
+        "method": "GET",
+        "path": "/portal/api/v1/session",
+        "headers": {
+          "host": "pocketbrain.local:8765"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "api": "pocket-brain-portal/1",
+          "authenticated": false,
+          "login_open": false,
+          "$absent": [
+            "csrf",
+            "device",
+            "limits"
+          ]
+        }
+      }
+    },
+    {
+      "note": "a code typed while the device shows none",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "origin": "https://pocketbrain.local:8765",
+          "sec-fetch-site": "same-origin"
+        },
+        "body": {
+          "code": "AAAAAAAA"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "login_closed"
+        }
+      }
+    },
+    {
+      "note": "the owner starts the portal on the device: a code can be typed",
+      "device": [
+        "open_login"
+      ],
+      "request": {
+        "method": "GET",
+        "path": "/portal/api/v1/session",
+        "headers": {
+          "host": "pocketbrain.local:8765"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "authenticated": false,
+          "login_open": true
+        }
+      }
+    },
+    {
+      "note": "a wrong code is counted",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "origin": "https://pocketbrain.local:8765",
+          "sec-fetch-site": "same-origin"
+        },
+        "body": {
+          "code": "ZZZZZZZZ"
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "Set-Cookie": null
+        },
+        "body": {
+          "error": "wrong_code",
+          "attempts_left": 4
+        }
+      }
+    },
+    {
+      "note": "the right code opens the session; the token is in the cookie, not in the body",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "origin": "https://pocketbrain.local:8765",
+          "sec-fetch-site": "same-origin"
+        },
+        "body": {
+          "code": "{{code}}"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Set-Cookie": "__Host-pb_session={{session}}; Path=/; Secure; HttpOnly; SameSite=Strict",
+          "Cache-Control": "no-store"
+        },
+        "body": {
+          "authenticated": true,
+          "transport": "cookie",
+          "csrf": "{{csrf}}",
+          "idle_timeout_s": 900,
+          "max_session_s": 28800,
+          "$absent": [
+            "token"
+          ]
+        }
+      }
+    },
+    {
+      "note": "a reloaded page asks who it is and gets its CSRF token back",
+      "request": {
+        "method": "GET",
+        "path": "/portal/api/v1/session",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "cookie": "__Host-pb_session={{session}}"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "authenticated": true,
+          "csrf": "{{csrf}}",
+          "idle_left_s": 900,
+          "device": {
+            "name": "Pocket Brain",
+            "firmware": "0.0.0-test",
+            "time": "2026-12-17T09:05"
+          },
+          "limits": {
+            "note_bytes": 65536,
+            "habit_note_bytes": 16384,
+            "read_bytes": 262144,
+            "body_bytes": 132096,
+            "list_page": 1000
+          }
+        }
+      }
+    },
+    {
+      "note": "the cookie alone does not act",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "origin": "https://pocketbrain.local:8765",
+          "sec-fetch-site": "same-origin",
+          "cookie": "__Host-pb_session={{session}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "bad_csrf"
+        }
+      }
+    },
+    {
+      "note": "cookie and CSRF token together do",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "origin": "https://pocketbrain.local:8765",
+          "sec-fetch-site": "same-origin",
+          "cookie": "__Host-pb_session={{session}}",
+          "x-pb-csrf": "{{csrf}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 3
+        }
+      }
+    },
+    {
+      "note": "signing out clears the cookie",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/logout",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "origin": "https://pocketbrain.local:8765",
+          "sec-fetch-site": "same-origin",
+          "cookie": "__Host-pb_session={{session}}",
+          "x-pb-csrf": "{{csrf}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Set-Cookie": "__Host-pb_session=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0"
+        },
+        "body": {
+          "authenticated": false
+        }
+      }
+    },
+    {
+      "note": "the old cookie opens nothing",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "origin": "https://pocketbrain.local:8765",
+          "sec-fetch-site": "same-origin",
+          "cookie": "__Host-pb_session={{session}}",
+          "x-pb-csrf": "{{csrf}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "WWW-Authenticate": "Bearer realm=\"pocket-brain-portal\""
+        },
+        "body": {
+          "error": "unauthorized"
+        }
+      }
+    }
+  ]
+}

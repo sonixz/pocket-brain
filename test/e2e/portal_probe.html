@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Brain portal probe</title>
+<link rel="icon" href="data:,">
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+input, button { font: inherit; padding: .4rem .6rem; }
+#state { font-weight: 600; }
+pre { background: #f2f2f2; padding: .6rem; overflow: auto; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<h1>Pocket Brain portal probe</h1>
+<p>A test page, not the portal itself: it signs in with the code the device shows and lists the notes, to check the contract in a real browser.</p>
+<p id="state">Checking the session...</p>
+<form id="login" hidden>
+  <label>Code shown on the device <input id="code" autocomplete="off" autocapitalize="characters" maxlength="9" required></label>
+  <button>Sign in</button>
+</form>
+<p id="tools" hidden><button id="list">List notes</button> <button id="logout">Sign out</button></p>
+<ul id="notes"></ul>
+<pre id="log"></pre>
+<script>
+'use strict';
+const api = '/portal/api/v1/';
+const $ = (id) => document.getElementById(id);
+let csrf = '';
+let queue = Promise.resolve();
+
+// The reader holds one TLS session: requests go one at a time, never side by side.
+function call(method, route, body) {
+  const run = async () => {
+    const init = { method, headers: {}, credentials: 'same-origin', cache: 'no-store' };
+    if (method === 'POST') {
+      init.headers['Content-Type'] = 'application/json';
+      if (csrf) init.headers['X-PB-CSRF'] = csrf;
+      init.body = JSON.stringify(body || {});
+    }
+    const response = await fetch(api + route, init);
+    const data = await response.json();
+    $('log').textContent += method + ' ' + route + ' -> ' + response.status + '\n';
+    return { status: response.status, data };
+  };
+  queue = queue.then(run, run);
+  return queue;
+}
+
+function show(signedIn, text) {
+  $('state').textContent = text;
+  $('login').hidden = signedIn;
+  $('tools').hidden = !signedIn;
+  if (!signedIn) $('notes').replaceChildren();
+}
+
+async function refresh() {
+  const { data } = await call('GET', 'session');
+  csrf = data.authenticated ? data.csrf : '';
+  if (data.authenticated) {
+    show(true, 'Signed in to ' + data.device.name + '. Device time: ' + (data.device.time || 'not set') + '.');
+  } else {
+    show(false, data.login_open ? 'Type the code the device shows.' : 'Start the portal on the device to get a code.');
+  }
+  return data;
+}
+
+async function signIn(code) {
+  const { status, data } = await call('POST', 'session/login', { code });
+  if (status !== 200) {
+    show(false, data.message || 'Sign-in refused.');
+    return;
+  }
+  csrf = data.csrf;
+  await refresh();
+}
+
+$('login').addEventListener('submit', (event) => {
+  event.preventDefault();
+  signIn($('code').value);
+});
+
+$('list').addEventListener('click', async () => {
+  const { status, data } = await call('POST', 'notes/list', {});
+  if (status !== 200) return refresh();
+  $('notes').replaceChildren(...data.notes.map((note) => {
+    const item = document.createElement('li');
+    item.textContent = note.path + ' (' + note.size + ' bytes)';
+    return item;
+  }));
+});
+
+$('logout').addEventListener('click', async () => {
+  await call('POST', 'session/logout', {});
+  await refresh();
+});
+
+// A QR code carries the code after "#": it never reaches the server's log, and
+// it leaves the address bar as soon as it is read.
+const fromLink = new URLSearchParams(location.hash.slice(1)).get('code');
+if (fromLink) history.replaceState(null, '', location.pathname);
+refresh().then((data) => {
+  if (fromLink && !data.authenticated) signIn(fromLink);
+});
+</script>
+</body>
+</html>

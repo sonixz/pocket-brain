@@ -1,0 +1,542 @@
+{
+  "schema": "pocket-brain-portal-fixture/1",
+  "name": "List, read, create and update notes",
+  "about": "Paths travel in the body. The revision of a note is the SHA-256 of its bytes, in lowercase hexadecimal. A note is replaced only when the client names the revision it read.",
+  "card": {
+    "Projects/plan.md": "# Plan\nShip the portal.\n",
+    "Areas/garden.md": "---\ntitle: Garden\ntags: [home]\n---\nWater the tomatoes every morning.\n",
+    "Inbox/idea.md": "An idea, not sorted yet.\n"
+  },
+  "steps": [
+    {
+      "note": "sign in",
+      "device": [
+        "open_login"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "{{code}}",
+          "transport": "bearer"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "token": "{{session}}"
+        }
+      }
+    },
+    {
+      "note": "all notes, sorted by path",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 3,
+          "truncated": false,
+          "next": null,
+          "notes": [
+            {
+              "path": "Areas/garden.md",
+              "size": 69
+            },
+            {
+              "path": "Inbox/idea.md",
+              "size": 25
+            },
+            {
+              "path": "Projects/plan.md",
+              "size": 24
+            }
+          ]
+        }
+      }
+    },
+    {
+      "note": "one folder",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "folder": "Projects"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 1,
+          "notes": [
+            {
+              "path": "Projects/plan.md"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "note": "a folder that is not one of the five",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "folder": "Private"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "bad_folder"
+        }
+      }
+    },
+    {
+      "note": "by pages: \"next\" names the last path sent",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "limit": 2
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 3,
+          "next": "Inbox/idea.md",
+          "notes": [
+            {
+              "path": "Areas/garden.md"
+            },
+            {
+              "path": "Inbox/idea.md"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "note": "and comes back as \"after\"",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "limit": 2,
+          "after": "Inbox/idea.md"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "next": null,
+          "notes": [
+            {
+              "path": "Projects/plan.md"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "note": "read a note",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/read",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "path": "Projects/plan.md",
+          "size": 24,
+          "revision": "191168be1a397155da6deeb2ef48dd28cc52605b4514adb203a01984f13ee8ed",
+          "writable": true,
+          "content": "# Plan\nShip the portal.\n"
+        }
+      }
+    },
+    {
+      "note": "no such note",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/read",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/none.md"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "not_found"
+        }
+      }
+    },
+    {
+      "note": "a path that leaves the notebook",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/read",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "../secret.md"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "bad_path"
+        }
+      }
+    },
+    {
+      "note": "a hidden folder is not the notebook",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/read",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": ".pocketbrain/history/Projects/plan.md"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "bad_path"
+        }
+      }
+    },
+    {
+      "note": "create a note",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Inbox/portal.md",
+          "content": "---\ntitle: Portal notes\n---\nWritten from the browser.\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "path": "Inbox/portal.md",
+          "size": 54,
+          "revision": "a32ffb3f22f170550f810fd0de21cb8260bd0a05cee373fc7befb64728f703e8",
+          "kind": "markdown",
+          "created": true,
+          "unchanged": false,
+          "previous_kept": false
+        }
+      }
+    },
+    {
+      "note": "creating where a note is never overwrites it",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Inbox/portal.md",
+          "content": "Other text.\n"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "exists",
+          "current_revision": "a32ffb3f22f170550f810fd0de21cb8260bd0a05cee373fc7befb64728f703e8"
+        }
+      }
+    },
+    {
+      "note": "an update that names a revision the note no longer has",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md",
+          "content": "# Plan\nShip the portal, after the tests.\n",
+          "base_revision": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "revision_mismatch",
+          "current_revision": "191168be1a397155da6deeb2ef48dd28cc52605b4514adb203a01984f13ee8ed"
+        }
+      }
+    },
+    {
+      "note": "an update that names the revision that was read",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md",
+          "content": "# Plan\nShip the portal, after the tests.\n",
+          "base_revision": "191168be1a397155da6deeb2ef48dd28cc52605b4514adb203a01984f13ee8ed"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "revision": "32ad1e057a573ba79a1b5bad836835621cda0d834adae91dd9c9ae3fc81b54aa",
+          "created": false,
+          "unchanged": false,
+          "previous_kept": true
+        }
+      }
+    },
+    {
+      "note": "the same request sent again after a lost answer: a success that writes nothing",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md",
+          "content": "# Plan\nShip the portal, after the tests.\n",
+          "base_revision": "191168be1a397155da6deeb2ef48dd28cc52605b4514adb203a01984f13ee8ed"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "revision": "32ad1e057a573ba79a1b5bad836835621cda0d834adae91dd9c9ae3fc81b54aa",
+          "created": false,
+          "unchanged": true
+        }
+      }
+    },
+    {
+      "note": "the note now reads as written",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/read",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "revision": "32ad1e057a573ba79a1b5bad836835621cda0d834adae91dd9c9ae3fc81b54aa",
+          "content": "# Plan\nShip the portal, after the tests.\n"
+        }
+      }
+    },
+    {
+      "note": "the replaced version is not listed",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 4
+        }
+      }
+    },
+    {
+      "note": "an update of a note that is gone",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Inbox/gone.md",
+          "content": "x\n",
+          "base_revision": "191168be1a397155da6deeb2ef48dd28cc52605b4514adb203a01984f13ee8ed"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "revision_mismatch",
+          "current_revision": null
+        }
+      }
+    },
+    {
+      "note": "a control character is refused, and nothing is written",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Inbox/bad.md",
+          "content": "a\u0001b"
+        }
+      },
+      "response": {
+        "status": 422,
+        "body": {
+          "error": "invalid_note",
+          "code": "control_character"
+        }
+      }
+    },
+    {
+      "note": "a path outside the five folders",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Notes/x.md",
+          "content": "x\n"
+        }
+      },
+      "response": {
+        "status": 422,
+        "body": {
+          "error": "invalid_note",
+          "code": "bad_path"
+        }
+      }
+    },
+    {
+      "note": "a base_revision that is not a revision",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Inbox/x.md",
+          "content": "x\n",
+          "base_revision": "latest"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "bad_request"
+        }
+      }
+    },
+    {
+      "note": "a body that is not JSON",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/read",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": "path=Projects/plan.md"
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "bad_request"
+        }
+      }
+    }
+  ]
+}
