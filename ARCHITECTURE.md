@@ -135,16 +135,16 @@ Details: [docs/pocket-habit.md](docs/pocket-habit.md).
 
 ## Desktop Hub (Pocket Hub)
 
-Pocket Hub is the part of Pocket Brain that runs on the owner's computer, Windows or Linux, in the same repository (`hub/`, decision of 2026-12-17 recorded in D-035). It will back up the reader, restore it, install a firmware with a human confirmation, and later hold an assistant. **Loop 013 built only its base: the devices are simulated and the only executor is a dry run.**
+Pocket Hub is the part of Pocket Brain that runs on the owner's computer, Windows or Linux, in the same repository (`hub/`, decision of 2026-12-17 recorded in D-035). It will back up the reader, restore it, install a firmware with a human confirmation, and later hold an assistant. **Loop 013 built only its base: the devices are simulated and the only executor is a dry run. Loop 015 rebuilt its page as a dashboard with six sections; it changed nothing in what the Hub can do.**
 
 ```mermaid
 ---
-title: Pocket Hub, parts and trust boundaries (scope - Loop 013 as built, dashed = later loops, not built) · Last reviewed 2026-12-17
+title: Pocket Hub, parts and trust boundaries (scope - Loops 013 and 015 as built, dashed = later loops, not built) · Last reviewed 2026-12-17
 ---
 flowchart LR
   owner([Owner])
   subgraph pc[Trust boundary: the owner's computer, 127.0.0.1 only]
-    page[Page: index.html, app.js, no key]
+    page[Page: six sections, no key, nothing stored in the browser]
     server[server.py: token per launch, Host and Origin checks, CSP]
     ops[operations.py: plan, phrase, expiry, journal]
     dry[DryRunExecutor: refuses every hardware action]
@@ -168,7 +168,64 @@ flowchart LR
   assistant -. HTTPS, key never in the page .-> openai
 ```
 
-The diagram shows what exists and where the lines stop. Solid arrows are built and tested: the page talks only to its own server on 127.0.0.1; the server hands every operation to the operations layer, which hands it to the dry-run executor. Dashed parts are later loops, each needing its own decision: nothing built today has a path to the reader or to the internet. It matters because a firmware write is the one action that can brick the reader, so the code that could do it is not written until the owner decides. It leaves out the RC6 web portal on the reader, which is a separate component.
+The diagram shows what exists and where the lines stop. Solid arrows are built and tested: the page talks only to its own server on 127.0.0.1; the server hands every operation to the operations layer, which hands it to the dry-run executor. Dashed parts are later loops, each needing its own decision: nothing built today has a path to the reader or to the internet. It matters because a firmware write is the one action that can brick the reader, so the code that could do it is not written until the owner decides. It leaves out the RC6 web portal on the reader, which is a separate component, and the inside of the page, which is the next diagram.
+
+### The page (Loop 015)
+
+The page is plain HTML, CSS and JavaScript modules served by the Hub: no build step, no dependency, no file from another host, its typeface included (D-037). It has six sections, each with an address after the `#` sign: Home, Device, Firmware, Backups, Assistant, Settings.
+
+```mermaid
+---
+title: The page's parts and who may talk to the Hub (scope - Loop 015 as built) · Last reviewed 2026-12-17
+---
+flowchart TB
+  subgraph tab[Browser tab: one page, no browser storage]
+    html[index.html: six sections, drawings, English text]
+    css[style.css: ink on paper, checkerboard for simulated, dashed for later]
+    app[app.js: asks the Hub, draws, moves focus]
+    core[core.mjs: reasoning only - route, mode, cards, steps, plan request]
+    strings[strings.mjs: French and the sentences built at run time]
+    addr[(Address after the hash sign: section, language, theme)]
+  end
+  server[Hub server on 127.0.0.1]
+  node([Node test runner])
+  chromium([Chromium, optional])
+
+  html --> app
+  css --> html
+  app --> core
+  app --> strings
+  addr --> app
+  app -- same-origin JSON, through one function --> server
+  node -- imports them, no browser --> core
+  node --> strings
+  chromium -- drives the real page against a real Hub --> html
+```
+
+The diagram shows why the page can be tested without a browser and why only one file can reach the Hub. `core.mjs` decides everything that matters (which section an address means, whether the Hub's state is a simulation, what each card says, which first steps are done, what a plan request contains) and touches neither the page nor the network, so Node runs it as it is. `app.js` is the only file that calls the Hub, through a single function, and it draws what `core.mjs` decided. The choices of language and appearance live in the address, so nothing is written to the browser. It matters because the page's main promise is a negative one, never to show a simulation as a real reader, and a promise like that is kept in one small function with its own tests rather than spread over the drawing code. It leaves out the styles' detail and the planner's inner states.
+
+```mermaid
+---
+title: What the page says about the Hub's state (scope - Loop 015 as built) · Last reviewed 2026-12-17
+---
+stateDiagram-v2
+  [*] --> Loading
+  Loading --> Simulation: status says simulated and hardware disabled
+  Loading --> UnknownState: status says anything else
+  Loading --> NotAnswering: no answer
+  Simulation --> NotAnswering: a request gets no answer
+  Simulation --> KeyNoLongerValid: answer 401
+  Simulation --> AnsweredWithError: answer 500 or more
+  UnknownState --> NotAnswering: a request gets no answer
+  NotAnswering --> Simulation: Try again and the Hub answers
+  NotAnswering --> KeyNoLongerValid: the Hub was started again
+  AnsweredWithError --> Simulation: Try again and the Hub answers
+  KeyNoLongerValid --> [*]: open the new address from the terminal
+```
+
+The states are the words the page shows. There is no state called « real »: the page says « Simulation » only when the Hub reports both a simulated device source and disabled hardware actions, and « Unknown state » for anything else, with every device tagged « Unverified » and the rehearsals switched off. When the Hub stops answering, the page keeps what it last received and says so in a bar that stays in view; when the Hub was started again, its key is new and the page cannot be reused. It matters because the owner must never read a made-up reader as his own, and must never act on a page that has lost its Hub without being told. It leaves out the moment between two refreshes: the page does not watch the Hub, it asks again on an action, on coming back to the tab, or on Refresh.
+
+### One operation
 
 ```mermaid
 ---
@@ -196,6 +253,8 @@ sequenceDiagram
 
 The sequence shows the three human moments: choosing, typing the phrase, pressing Run. The plan's id is the SHA-256 of its canonical JSON, so the same request gives the same plan and phrase, and the phrase ends with the first four hex digits of that id: a phrase typed for one plan cannot confirm another. A plan lives five minutes and runs once. A write needs the digest of a backup of that same device taken less than 24 hours earlier, checked again at the last moment. Erase and eFuse operations cannot be expressed. Every step, accepted or refused, is a journal entry whose hash covers the previous one. It leaves out what a real executor will add: the backup itself, digests read back from the device, and the log on disk.
 
+### The rules it keeps
+
 | Rule | Why |
 |---|---|
 | Binds 127.0.0.1 only; no option to change it; SO_EXCLUSIVEADDRUSE on Windows | No other computer, and no other program on the same port, can reach it |
@@ -203,6 +262,10 @@ The sequence shows the three human moments: choosing, typing the phrase, pressin
 | `Host` must be the Hub's own (421) and a POST needs its `Origin` (403) and JSON (415) | Against DNS rebinding and cross-site forms |
 | No import that can run a program, open a port or load native code (`test_safety.py`) | The dry run cannot be bypassed by accident; adding a real executor is a visible change |
 | No key in the page | The OpenAI key of the later assistant stays in the operating system's keyring, on the server side |
+| The page's files are an exact list (`server.STATIC`); the policy allows scripts, styles and fonts from the Hub only | No request leaves the computer, and a file dropped in `web/` is not served by accident |
+| The page stores nothing in the browser; language and appearance are in its address | Nothing to clear, nothing left behind, nothing another page could read |
+| The limits the page shows come from `GET /api/rules`, which returns the constants the checks use | The page cannot drift from the Hub, and it validates nothing itself |
+| The page knows « simulation », « unknown » and « loading », and has no word for « real » | A later real device source must change the page on purpose, with its own decision |
 
 ## MCP protocol handling
 

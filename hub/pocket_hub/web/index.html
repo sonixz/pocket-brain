@@ -5,69 +5,586 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Pocket Hub</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css">
-<script src="/static/app.js" defer></script>
+<script type="module" src="/static/app.js"></script>
 </head>
 <body>
-<header>
-  <h1>Pocket Hub</h1>
-  <p id="status" class="muted">Loading…</p>
-</header>
+<a class="skip" href="#main" data-i18n="skip">Skip to the content</a>
 
-<p class="banner" role="note"><strong>Hardware actions are disabled in this version.</strong>
-Devices are simulated. Nothing you do here reaches a real reader.</p>
+<!-- Drawings used by the page. The face is the Pocket Brain mark (docs/brand.md), with the numbers the
+     reader's own code uses for its other moods (lib/pb_ui/src/painter.cpp). The icons are this page's own. -->
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="pb-face-good" viewBox="12 6 216 276">
+    <line x1="120" y1="80.165" x2="120" y2="50" stroke="currentColor" stroke-width="8.33" stroke-linecap="round"/>
+    <ellipse cx="144.76" cy="33.06" rx="30" ry="13" fill="currentColor" transform="rotate(-34.38 144.76 33.06)"/>
+    <ellipse cx="95.24" cy="33.06" rx="30" ry="13" fill="currentColor" transform="rotate(34.38 95.24 33.06)"/>
+    <circle cx="120" cy="176" r="95.835" fill="none" stroke="currentColor" stroke-width="8.33"/>
+    <circle cx="156" cy="166" r="9" fill="currentColor"/>
+    <circle cx="84" cy="166" r="9" fill="currentColor"/>
+    <path d="M86 206 Q120 236 154 206" fill="none" stroke="currentColor" stroke-width="8.33" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pb-face-mid" viewBox="12 6 216 276">
+    <line x1="120" y1="80.165" x2="120" y2="50" stroke="currentColor" stroke-width="8.33" stroke-linecap="round"/>
+    <ellipse cx="147.63" cy="38.32" rx="30" ry="13" fill="currentColor" transform="rotate(-22.92 147.63 38.32)"/>
+    <ellipse cx="92.37" cy="38.32" rx="30" ry="13" fill="currentColor" transform="rotate(22.92 92.37 38.32)"/>
+    <circle cx="120" cy="176" r="95.835" fill="none" stroke="currentColor" stroke-width="8.33"/>
+    <circle cx="156" cy="166" r="9" fill="currentColor"/>
+    <circle cx="84" cy="166" r="9" fill="currentColor"/>
+    <path d="M86 206 Q120 220 154 206" fill="none" stroke="currentColor" stroke-width="8.33" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pb-face-low" viewBox="12 6 216 276">
+    <line x1="120" y1="80.165" x2="120" y2="50" stroke="currentColor" stroke-width="8.33" stroke-linecap="round"/>
+    <ellipse cx="147.63" cy="61.68" rx="30" ry="13" fill="currentColor" transform="rotate(22.92 147.63 61.68)"/>
+    <ellipse cx="92.37" cy="61.68" rx="30" ry="13" fill="currentColor" transform="rotate(-22.92 92.37 61.68)"/>
+    <circle cx="120" cy="176" r="95.835" fill="none" stroke="currentColor" stroke-width="8.33"/>
+    <circle cx="156" cy="166" r="9" fill="currentColor"/>
+    <circle cx="84" cy="166" r="9" fill="currentColor"/>
+    <path d="M86 206 Q120 201 154 206" fill="none" stroke="currentColor" stroke-width="8.33" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pb-face-sleep" viewBox="12 6 216 276">
+    <line x1="120" y1="80.165" x2="120" y2="50" stroke="currentColor" stroke-width="8.33" stroke-linecap="round"/>
+    <ellipse cx="147.63" cy="61.68" rx="30" ry="13" fill="currentColor" transform="rotate(22.92 147.63 61.68)"/>
+    <ellipse cx="92.37" cy="61.68" rx="30" ry="13" fill="currentColor" transform="rotate(-22.92 92.37 61.68)"/>
+    <circle cx="120" cy="176" r="95.835" fill="none" stroke="currentColor" stroke-width="8.33"/>
+    <path d="M142.5 166.75 Q156 181.75 169.5 166.75" fill="none" stroke="currentColor" stroke-width="8.33" stroke-linecap="round"/>
+    <path d="M70.5 166.75 Q84 181.75 97.5 166.75" fill="none" stroke="currentColor" stroke-width="8.33" stroke-linecap="round"/>
+    <path d="M106 206 H134" fill="none" stroke="currentColor" stroke-width="8.33" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 9.8V20h12V9.8"/><path d="M10 20v-5.5h4V20"/></symbol>
+  <symbol id="i-device" viewBox="0 0 24 24"><rect x="5.5" y="2.5" width="13" height="19" rx="2.8"/><path d="M9 7h6M9 10.5h6M9 14h3.5"/></symbol>
+  <symbol id="i-firmware" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.8"/><path d="M10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5"/></symbol>
+  <symbol id="i-backups" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="5" rx="1.2"/><path d="M5 9.5V19.5h14V9.5"/><path d="M10 13.5h4"/></symbol>
+  <symbol id="i-assistant" viewBox="0 0 24 24"><path d="M5.5 5h13A2 2 0 0 1 20.5 7v8a2 2 0 0 1-2 2H13l-4.5 3.5V17h-3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h7.5M16.5 7H20M4 12h2.5M11.5 12H20M4 17h9.5M18.5 17H20"/><circle cx="14" cy="7" r="2.3"/><circle cx="9" cy="12" r="2.3"/><circle cx="16" cy="17" r="2.3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 9.8 17 19 7.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v10.5M7.5 10 12 14.5 16.5 10"/><path d="M5 19.5h14"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3.5v5M15 3.5v5"/><path d="M6.5 8.5h11v3a5.5 5.5 0 0 1-11 0z"/><path d="M12 17v3.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2.2 2.2L15 10.2"/></symbol>
+  <symbol id="i-journal" viewBox="0 0 24 24"><path d="M8.5 6.5h11.5M8.5 12h11.5M8.5 17.5h11.5M4 6.5h.01M4 12h.01M4 17.5h.01"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13L18.5 12z"/></symbol>
+</svg>
 
-<main>
-<section aria-labelledby="h-devices">
-  <h2 id="h-devices">Devices</h2>
-  <label for="scenario">Simulated scenario</label>
-  <select id="scenario"></select>
-  <ul id="devices" class="cards"></ul>
-</section>
+<div class="shell">
+  <header class="side">
+    <a class="brand" href="#/home" data-route="home">
+      <svg class="mark" viewBox="12 6 216 276" role="img" aria-label="Pocket Brain"><use href="#pb-face-good"/></svg>
+      <span class="brand-words">
+        <span class="brand-name">Pocket Hub</span>
+        <span class="brand-by" data-i18n="brand.by">Pocket Brain, on your computer</span>
+      </span>
+    </a>
+    <nav class="nav" aria-label="Sections" data-i18n-attr="aria-label:nav.label">
+      <ul>
+        <li><a href="#/home" data-route="home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home"/></svg><span data-i18n="nav.home">Home</span></a></li>
+        <li><a href="#/device" data-route="device"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-device"/></svg><span data-i18n="nav.device">Device</span></a></li>
+        <li><a href="#/firmware" data-route="firmware"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-firmware"/></svg><span data-i18n="nav.firmware">Firmware</span></a></li>
+        <li><a href="#/backups" data-route="backups"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-backups"/></svg><span data-i18n="nav.backups">Backups</span></a></li>
+        <li><a href="#/assistant" data-route="assistant"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-assistant"/></svg><span data-i18n="nav.assistant">Assistant</span><span class="tag later" data-i18n="tag.later">Later</span></a></li>
+        <li><a href="#/settings" data-route="settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg><span data-i18n="nav.settings">Settings</span></a></li>
+      </ul>
+    </nav>
+    <div class="side-foot">
+      <p class="conn" id="conn" data-conn="loading">
+        <span class="conn-dot" aria-hidden="true"></span>
+        <span class="conn-words">
+          <span id="conn-state" data-i18n="conn.loading">Asking the Hub…</span>
+          <span class="conn-detail" id="conn-detail"></span>
+        </span>
+      </p>
+      <button type="button" class="btn small" id="refresh">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"/></svg><span data-i18n="conn.refresh">Refresh</span>
+      </button>
+    </div>
+  </header>
 
-<section aria-labelledby="h-plan">
-  <h2 id="h-plan">Plan an operation (dry run)</h2>
-  <form id="plan-form">
-    <label for="kind">Operation</label>
-    <select id="kind">
-      <option value="backup">Backup: read the whole flash</option>
-      <option value="flash_app">Flash an app image at 0x10000</option>
-      <option value="restore">Restore a whole-flash image</option>
-    </select>
-    <label for="device">Device</label>
-    <select id="device"></select>
-    <fieldset id="write-fields" hidden>
-      <legend>For a write</legend>
-      <label for="image_sha256">Image SHA-256</label>
-      <input id="image_sha256" autocomplete="off" spellcheck="false" placeholder="64 hex digits">
-      <label for="image_size">Image size in bytes</label>
-      <input id="image_size" inputmode="numeric" autocomplete="off">
-      <label for="backup_sha256">SHA-256 of this device's backup</label>
-      <input id="backup_sha256" autocomplete="off" spellcheck="false" placeholder="64 hex digits">
-      <label for="backup_age">Backup taken how many hours ago</label>
-      <input id="backup_age" inputmode="numeric" value="1" autocomplete="off">
-    </fieldset>
-    <button type="submit">Make the plan</button>
-  </form>
-  <div id="plan" hidden>
-    <h3>Plan <code id="plan-id"></code></h3>
-    <ol id="plan-steps"></ol>
-    <p>To confirm, type <strong><code id="plan-phrase"></code></strong></p>
-    <form id="confirm-form">
-      <label for="phrase">Confirmation phrase</label>
-      <input id="phrase" autocomplete="off" spellcheck="false">
-      <button type="submit">Confirm</button>
-    </form>
-    <button id="execute" type="button" disabled>Run (dry run)</button>
+  <div class="content">
+    <div class="top">
+    <div class="strip" id="strip" role="note" data-mode="simulation" aria-labelledby="strip-mode strip-main">
+      <span class="strip-dither" aria-hidden="true"></span>
+      <div class="strip-now">
+        <strong class="strip-mode" id="strip-mode" data-i18n="strip.sim.mode">Simulation</strong>
+        <p class="strip-text">
+          <strong id="strip-main" data-i18n="strip.sim.main">Hardware actions are disabled in this version.</strong>
+          <span id="strip-sub" data-i18n="strip.sim.sub">Every reader shown here is made up. Nothing you do reaches a real one.</span>
+        </p>
+      </div>
+      <p class="strip-real">
+        <span class="strip-real-label" data-i18n="strip.real.label">Real device</span>
+        <span class="strip-real-value" data-i18n="strip.real.none">None. This version never looks at USB.</span>
+      </p>
+    </div>
+
+    <div class="alert" id="alert" role="alert" hidden>
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-alert"/></svg>
+      <div class="alert-words">
+        <p class="alert-title" id="alert-title"></p>
+        <p class="alert-body" id="alert-body"></p>
+      </div>
+      <button type="button" class="btn small" id="alert-retry" data-i18n="alert.retry">Try again</button>
+    </div>
+    </div>
+
+    <main id="main" tabindex="-1">
+
+      <!-- ============================== Home ============================== -->
+      <section id="s-home" data-section="home" aria-labelledby="h-home">
+        <div class="hero">
+          <div class="hero-words">
+            <p class="overline" data-i18n="home.overline">This computer only</p>
+            <h1 id="h-home" tabindex="-1" data-i18n="home.title">Home</h1>
+            <p class="lead" id="home-lead" data-i18n="home.lead.loading">Asking the Hub what is on the bench…</p>
+            <p class="sub" data-i18n="home.sub">Pocket Hub is where you will back up the reader and install its firmware. This version only rehearses: you plan, you confirm, and the Hub shows what it would do.</p>
+            <div class="actions">
+              <a class="btn main" id="cta-rehearse" href="#/backups" data-route="backups" data-focus="planner">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="home.cta.rehearse">Rehearse a backup</span>
+              </a>
+              <a class="btn" href="#/device" data-route="device" data-i18n="home.cta.device">Look at the bench</a>
+            </div>
+          </div>
+          <div class="hero-art" id="home-art" aria-hidden="true"></div>
+        </div>
+
+        <ul class="cards" id="home-cards" aria-label="Where things stand" data-i18n-attr="aria-label:home.cards.label">
+          <li class="card stat" id="card-reader">
+            <p class="stat-head"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-device"/></svg><span class="stat-name" data-i18n="home.card.reader">Reader</span><span class="tag sim" data-slot="tag" hidden></span></p>
+            <p class="stat-value" data-slot="value">…</p>
+            <p class="stat-note" data-slot="note"></p>
+            <a class="more" href="#/device" data-route="device"><span data-i18n="home.card.reader.more">Open Device</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </li>
+          <li class="card stat" id="card-firmware">
+            <p class="stat-head"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-firmware"/></svg><span class="stat-name" data-i18n="home.card.firmware">Firmware</span><span class="tag sim" data-slot="tag" hidden></span></p>
+            <p class="stat-value" data-slot="value">…</p>
+            <p class="stat-note" data-slot="note"></p>
+            <a class="more" href="#/firmware" data-route="firmware"><span data-i18n="home.card.firmware.more">Open Firmware</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </li>
+          <li class="card stat" id="card-backups">
+            <p class="stat-head"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-backups"/></svg><span class="stat-name" data-i18n="home.card.backups">Backups</span></p>
+            <p class="stat-value" data-i18n="home.card.backups.value">None</p>
+            <p class="stat-note" data-i18n="home.card.backups.note">The Hub has taken no backup: this version cannot read a reader.</p>
+            <a class="more" href="#/backups" data-route="backups"><span data-i18n="home.card.backups.more">Open Backups</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </li>
+          <li class="card stat real-card" id="card-hub">
+            <p class="stat-head"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg><span class="stat-name" data-i18n="home.card.hub">This Hub</span><span class="tag solid" data-i18n="home.card.hub.tag">Local only</span></p>
+            <p class="stat-value" data-slot="value">…</p>
+            <p class="stat-note" data-slot="note"></p>
+            <a class="more" href="#/settings" data-route="settings"><span data-i18n="home.card.hub.more">Open Settings</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </li>
+        </ul>
+
+        <div class="split">
+          <section class="panel" aria-labelledby="h-first">
+            <div class="panel-head">
+              <h2 id="h-first" data-i18n="first.title">First steps</h2>
+              <p class="tag" id="first-progress"></p>
+            </div>
+            <p class="sub" id="first-sub" data-i18n="first.sub">One rehearsal shows the whole path. Each step ticks when the Hub's journal has seen it.</p>
+            <ol class="first" id="first-steps">
+              <li data-step="opened"><span class="tick" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg></span><div><p class="first-name" data-i18n="first.opened">Open the Hub from its link</p><p class="first-note" data-i18n="first.opened.note">You are here. The key in that link was made for this launch only.</p></div><span class="sr" data-slot="state"></span></li>
+              <li data-step="planned"><span class="tick" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg></span><div><p class="first-name" data-i18n="first.planned">Make a plan</p><p class="first-note" data-i18n="first.planned.note">Ask for a backup of a simulated reader. The Hub answers with the exact steps.</p></div><span class="sr" data-slot="state"></span></li>
+              <li data-step="confirmed"><span class="tick" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg></span><div><p class="first-name" data-i18n="first.confirmed">Type its phrase</p><p class="first-note" data-i18n="first.confirmed.note">A short phrase names the action and its target. Typing it is your signature.</p></div><span class="sr" data-slot="state"></span></li>
+              <li data-step="dry_run"><span class="tick" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#i-check"/></svg></span><div><p class="first-name" data-i18n="first.dry_run">Run it dry</p><p class="first-note" data-i18n="first.dry_run.note">The Hub refuses the hardware and lists what would have run.</p></div><span class="sr" data-slot="state"></span></li>
+            </ol>
+            <a class="btn" id="first-cta" href="#/backups" data-route="backups" data-focus="planner" data-i18n="first.cta">Start the rehearsal</a>
+          </section>
+
+          <section class="panel" aria-labelledby="h-know">
+            <div class="panel-head"><h2 id="h-know" data-i18n="know.title">Three things to know</h2></div>
+            <ol class="know">
+              <li><p class="know-name" data-i18n="know.1">It runs here, and only here.</p><p class="know-note" data-i18n="know.1.note">Your own computer serves this page on 127.0.0.1. No other machine can open it.</p></li>
+              <li><p class="know-name" data-i18n="know.2">Everything on the bench is simulated.</p><p class="know-note" data-i18n="know.2.note">The readers shown are made up. This version never looks at USB, so a real reader would not appear.</p></li>
+              <li><p class="know-name" data-i18n="know.3">Nothing reaches a reader.</p><p class="know-note" data-i18n="know.3.note">Operations are rehearsed as dry runs: you see the steps, none is run.</p></li>
+            </ol>
+          </section>
+        </div>
+
+        <section class="panel" aria-labelledby="h-journal">
+          <div class="panel-head">
+            <h2 id="h-journal" data-i18n="journal.title">Journal</h2>
+            <p class="tag" id="journal-chain"></p>
+          </div>
+          <p class="sub" data-i18n="journal.sub">Every plan, confirmation, refusal and dry run, in order. Each line is tied to the one before it, so a change would show. It lives in memory: it is gone when the Hub stops.</p>
+          <div class="empty" id="journal-empty">
+            <svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-journal"/></svg>
+            <p class="empty-title" data-i18n="journal.empty">Nothing yet.</p>
+            <p data-i18n="journal.empty.note">Make a plan and its first line appears here.</p>
+          </div>
+          <ol class="journal" id="journal" reversed></ol>
+          <button type="button" class="btn small" id="journal-more" hidden></button>
+        </section>
+
+        <section class="panel" aria-labelledby="h-later">
+          <div class="panel-head"><h2 id="h-later" data-i18n="later.title">Not built yet</h2></div>
+          <p class="sub" data-i18n="later.sub">Each of these is a later step that needs its own decision. None exists in this version.</p>
+          <ul class="later-list">
+            <li class="card later-card"><p class="tag later" data-i18n="tag.later">Later</p><h3 data-i18n="later.usb">Seeing a real reader</h3><p data-i18n="later.usb.note">A read-only listing of what is plugged in. It will list, never open a port.</p></li>
+            <li class="card later-card"><p class="tag later" data-i18n="tag.later">Later</p><h3 data-i18n="later.backup">Real backups and restores</h3><p data-i18n="later.backup.note">The reader's whole memory read to a file and checked twice, then written back only on your confirmation.</p></li>
+            <li class="card later-card"><p class="tag later" data-i18n="tag.later">Later</p><h3 data-i18n="later.flash">Installing a firmware</h3><p data-i18n="later.flash.note">An app image written at one address, only after a fresh backup and your typed phrase.</p></li>
+            <li class="card later-card"><p class="tag later" data-i18n="tag.later">Later</p><h3 data-i18n="later.assistant">An assistant</h3><p data-i18n="later.assistant.note">A chat that reads the reader's notes. Its key will stay out of this page.</p></li>
+          </ul>
+        </section>
+      </section>
+
+      <!-- ============================== Device ============================== -->
+      <section id="s-device" data-section="device" aria-labelledby="h-device" hidden>
+        <div class="title">
+          <p class="overline" data-i18n="device.overline">What the Hub sees</p>
+          <h1 id="h-device" tabindex="-1" data-i18n="device.title">Device</h1>
+          <p class="lead" data-i18n="device.lead">Two kinds of readers could appear here. Only one exists in this version.</p>
+        </div>
+
+        <div class="sources">
+          <section class="card source source-sim sim-card" aria-labelledby="h-src-sim">
+            <p class="tag sim"><span data-i18n="tag.simulation.on">Simulation · on</span></p>
+            <h2 id="h-src-sim" data-i18n="device.sim.title">Simulated readers</h2>
+            <p data-i18n="device.sim.note">A made-up bench to rehearse on. Its values are fixed: none is read from a device.</p>
+            <fieldset class="scenarios" id="scenarios">
+              <legend data-i18n="device.scenario.legend">Scenario on the bench</legend>
+              <div id="scenario-list" class="choices"></div>
+              <p class="hint" data-i18n="device.scenario.hint">Changing the scenario is the only thing that changes these readers. They do not restart or unplug by themselves.</p>
+            </fieldset>
+          </section>
+          <section class="card source source-real later-card" aria-labelledby="h-src-real">
+            <p class="tag later"><span data-i18n="tag.real.off">Real device · not in this version</span></p>
+            <h2 id="h-src-real" data-i18n="device.real.title">Your reader</h2>
+            <p data-i18n="device.real.note">This version never looks at USB. Plug your reader in, unplug it: nothing changes on this page, and no port is opened or even listed.</p>
+            <button type="button" class="btn" disabled data-later aria-describedby="real-later">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plug"/></svg><span data-i18n="device.real.button">Look for a reader</span>
+            </button>
+            <p class="hint later-note" id="real-later"><span class="tag later" data-i18n="tag.later">Later</span> <span data-i18n="device.real.later">A read-only listing comes in a later version. It needs its own decision.</span></p>
+          </section>
+        </div>
+
+        <section class="panel" aria-labelledby="h-bench">
+          <div class="panel-head">
+            <h2 id="h-bench" data-i18n="device.bench.title">On the bench</h2>
+            <p class="tag sim" id="bench-count"></p>
+          </div>
+          <div class="empty" id="devices-empty" hidden>
+            <div class="reader ghost" aria-hidden="true"><div class="reader-body"><div class="reader-screen"></div></div></div>
+            <p class="empty-title" data-i18n="device.empty">No simulated reader.</p>
+            <p data-i18n="device.empty.note">The scenario on the bench has no reader in it. Pick another one above.</p>
+            <p data-i18n="device.empty.real">A real reader plugged in right now would not appear here either.</p>
+          </div>
+          <ul class="devices" id="devices"></ul>
+        </section>
+      </section>
+
+      <!-- ============================== Firmware ============================== -->
+      <section id="s-firmware" data-section="firmware" aria-labelledby="h-firmware" hidden>
+        <div class="title">
+          <p class="overline" data-i18n="firmware.overline">What runs on the reader</p>
+          <h1 id="h-firmware" tabindex="-1" data-i18n="firmware.title">Firmware</h1>
+          <p class="lead" data-i18n="firmware.lead">Installing a firmware is the one action that can leave a reader unusable. Here you rehearse it, nothing more.</p>
+        </div>
+
+        <div class="split">
+          <section class="panel" aria-labelledby="h-fw-now">
+            <div class="panel-head"><h2 id="h-fw-now" data-i18n="firmware.now.title">On the simulated readers</h2><p class="tag sim"><span data-i18n="tag.simulated">Simulated</span></p></div>
+            <p class="sub" data-i18n="firmware.now.sub">What each simulated reader claims to run. A fixed value of the simulation, not read from a device.</p>
+            <div class="empty" id="fw-empty" hidden>
+              <svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-firmware"/></svg>
+              <p class="empty-title" data-i18n="firmware.now.empty">No simulated reader, no firmware to show.</p>
+              <p><a href="#/device" data-route="device" data-i18n="firmware.now.empty.link">Pick a scenario in Device</a></p>
+            </div>
+            <ul class="rows" id="fw-list"></ul>
+          </section>
+
+          <section class="panel later-panel" aria-labelledby="h-fw-files">
+            <div class="panel-head"><h2 id="h-fw-files" data-i18n="firmware.files.title">Firmware files</h2><p class="tag later" data-i18n="tag.later">Later</p></div>
+            <div class="empty">
+              <svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file"/></svg>
+              <p class="empty-title" data-i18n="firmware.files.empty">No file.</p>
+              <p id="fw-files-later" data-i18n="firmware.files.note">The Hub cannot open a file in this version. Later it will read the image itself and work out its SHA-256, so you never type one.</p>
+              <button type="button" class="btn" disabled data-later aria-describedby="fw-files-later"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file"/></svg><span data-i18n="firmware.files.button">Choose a firmware file</span></button>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel" aria-labelledby="h-fw-plan">
+          <div class="panel-head"><h2 id="h-fw-plan" data-i18n="firmware.plan.title">Rehearse an install</h2><p class="tag" data-i18n="tag.dryrun">Dry run only</p></div>
+          <p class="sub" data-i18n="firmware.plan.sub">An app image written at one address, after a fresh backup. The Hub builds the plan, you type its phrase, and the run stops before any hardware.</p>
+          <div id="planner-firmware" data-planner="firmware"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="h-fw-rules">
+          <div class="panel-head"><h2 id="h-fw-rules" data-i18n="rules.title">What the Hub insists on</h2></div>
+          <p class="sub" data-i18n="rules.sub">These limits come from the Hub itself, not from this page. It checks them when the plan is made and again at the last moment.</p>
+          <ul class="rules" data-rules></ul>
+        </section>
+      </section>
+
+      <!-- ============================== Backups ============================== -->
+      <section id="s-backups" data-section="backups" aria-labelledby="h-backups" hidden>
+        <div class="title">
+          <p class="overline" data-i18n="backups.overline">Before anything is written</p>
+          <h1 id="h-backups" tabindex="-1" data-i18n="backups.title">Backups</h1>
+          <p class="lead" data-i18n="backups.lead">A full copy of the reader's memory is what lets you go back. The Hub will ask for a fresh one before every write.</p>
+        </div>
+
+        <section class="panel" aria-labelledby="h-bk-list">
+          <div class="panel-head"><h2 id="h-bk-list" data-i18n="backups.list.title">Your backups</h2></div>
+          <div class="empty">
+            <svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-backups"/></svg>
+            <p class="empty-title" data-i18n="backups.list.empty">No backup yet.</p>
+            <p data-i18n="backups.list.note">The Hub has not read any reader: this version cannot. A dry run produces no file.</p>
+            <p data-i18n="backups.list.elsewhere">Backups made with other tools are not listed here: the Hub does not look at your files.</p>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="h-bk-plan">
+          <div class="panel-head"><h2 id="h-bk-plan" data-i18n="backups.plan.title">Rehearse a backup or a restore</h2><p class="tag" data-i18n="tag.dryrun">Dry run only</p></div>
+          <p class="sub" data-i18n="backups.plan.sub">A backup reads the whole memory. A restore writes a whole image back, so it needs a fresh backup first. Both stop before any hardware here.</p>
+          <div id="planner-backups" data-planner="backups"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="h-bk-rules">
+          <div class="panel-head"><h2 id="h-bk-rules" data-i18n="rules.title">What the Hub insists on</h2></div>
+          <p class="sub" data-i18n="rules.sub">These limits come from the Hub itself, not from this page. It checks them when the plan is made and again at the last moment.</p>
+          <ul class="rules" data-rules></ul>
+        </section>
+      </section>
+
+      <!-- ============================== Assistant ============================== -->
+      <section id="s-assistant" data-section="assistant" aria-labelledby="h-assistant" hidden>
+        <div class="title">
+          <p class="overline" data-i18n="assistant.overline">Not built yet</p>
+          <h1 id="h-assistant" tabindex="-1" data-i18n="assistant.title">Assistant</h1>
+          <p class="lead" data-i18n="assistant.lead">No assistant runs in this version. No AI service is called, and there is no key to enter.</p>
+        </div>
+
+        <div class="split">
+          <section class="panel later-panel assistant-box" aria-labelledby="h-as-chat">
+            <div class="panel-head"><h2 id="h-as-chat" data-i18n="assistant.chat.title">The conversation</h2><p class="tag later" data-i18n="tag.later">Later</p></div>
+            <div class="empty">
+              <svg class="face" viewBox="12 6 216 276" aria-hidden="true"><use href="#pb-face-sleep"/></svg>
+              <p class="empty-title" data-i18n="assistant.chat.empty">It is asleep, and it has never been awake.</p>
+              <p data-i18n="assistant.chat.note">Nothing you could type here would be sent anywhere.</p>
+            </div>
+            <div class="composer">
+              <label for="assistant-input" data-i18n="assistant.input.label">Message</label>
+              <textarea id="assistant-input" rows="2" disabled data-later aria-describedby="assistant-later" placeholder="Not available in this version" data-i18n-attr="placeholder:assistant.input.placeholder"></textarea>
+              <button type="button" class="btn" disabled data-later aria-describedby="assistant-later" data-i18n="assistant.send">Send</button>
+            </div>
+            <p class="hint later-note" id="assistant-later"><span class="tag later" data-i18n="tag.later">Later</span> <span data-i18n="assistant.later">The assistant is the last step of the plan and needs its own decision.</span></p>
+          </section>
+
+          <div class="stack">
+            <section class="panel" aria-labelledby="h-as-plan">
+              <div class="panel-head"><h2 id="h-as-plan" data-i18n="assistant.plan.title">The plan, not a promise</h2></div>
+              <ul class="ticks">
+                <li data-i18n="assistant.plan.1">It will read and file the reader's notes through MCP, the way your coding agents already do.</li>
+                <li data-i18n="assistant.plan.2">Its key will be kept by your operating system, on the Hub's side. Never in this page.</li>
+                <li data-i18n="assistant.plan.3">It will get no tool that touches the reader's firmware.</li>
+              </ul>
+            </section>
+            <section class="panel" aria-labelledby="h-as-today">
+              <div class="panel-head"><h2 id="h-as-today" data-i18n="assistant.today.title">Today, without the Hub</h2></div>
+              <p data-i18n="assistant.today.note">Your agents can already reach the reader's notes over your own Wi-Fi, once you have approved each of them on the reader. That does not go through this page.</p>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Settings ============================== -->
+      <section id="s-settings" data-section="settings" aria-labelledby="h-settings" hidden>
+        <div class="title">
+          <p class="overline" data-i18n="settings.overline">This page and this Hub</p>
+          <h1 id="h-settings" tabindex="-1" data-i18n="settings.title">Settings</h1>
+          <p class="lead" data-i18n="settings.lead">Two choices for the page, and the facts of the Hub that serves it.</p>
+        </div>
+
+        <div class="split">
+          <section class="panel" aria-labelledby="h-set-page">
+            <div class="panel-head"><h2 id="h-set-page" data-i18n="settings.page.title">This page</h2></div>
+            <fieldset class="choices-row" id="set-lang">
+              <legend data-i18n="settings.lang">Language</legend>
+              <label class="choice"><input type="radio" name="lang" value="auto"><span data-i18n="settings.lang.auto">Same as the browser</span></label>
+              <label class="choice"><input type="radio" name="lang" value="en"><span lang="en">English</span></label>
+              <label class="choice"><input type="radio" name="lang" value="fr"><span lang="fr">Français</span></label>
+            </fieldset>
+            <fieldset class="choices-row" id="set-theme">
+              <legend data-i18n="settings.theme">Appearance</legend>
+              <label class="choice"><input type="radio" name="theme" value="auto"><span data-i18n="settings.theme.auto">Same as the system</span></label>
+              <label class="choice"><input type="radio" name="theme" value="light"><span data-i18n="settings.theme.light">Light</span></label>
+              <label class="choice"><input type="radio" name="theme" value="dark"><span data-i18n="settings.theme.dark">Dark</span></label>
+            </fieldset>
+            <p class="hint" data-i18n="settings.page.note">These choices live in this page's address, after the # sign. Nothing is stored in your browser, so a new tab starts from the browser's own settings.</p>
+            <p class="hint" data-i18n="settings.page.server">The Hub's own sentences (the steps of a plan, the journal's details) stay in English: they are part of what is signed.</p>
+          </section>
+
+          <section class="panel" aria-labelledby="h-set-hub">
+            <div class="panel-head"><h2 id="h-set-hub" data-i18n="settings.hub.title">This Hub</h2><p class="tag" id="set-hub-tag"></p></div>
+            <p class="sub" data-i18n="settings.hub.sub">As the Hub reports them right now.</p>
+            <dl class="facts wide" id="hub-facts"></dl>
+          </section>
+        </div>
+
+        <div class="split">
+          <section class="panel" aria-labelledby="h-set-guard">
+            <div class="panel-head"><h2 id="h-set-guard" data-i18n="settings.guard.title">How it keeps to itself</h2></div>
+            <ul class="ticks">
+              <li data-i18n="settings.guard.1">It listens on 127.0.0.1 only, and there is no option to change that.</li>
+              <li data-i18n="settings.guard.2">Each launch makes a new key. The page keeps it in a cookie that scripts cannot read.</li>
+              <li data-i18n="settings.guard.3">This page asks no other site for anything: its type, its drawings and its code come from the Hub.</li>
+              <li data-i18n="settings.guard.4">The Hub's code holds no way to run a program, open a port or reach a device.</li>
+            </ul>
+          </section>
+
+          <section class="panel later-panel" aria-labelledby="h-set-later">
+            <div class="panel-head"><h2 id="h-set-later" data-i18n="settings.later.title">Not in this version</h2><p class="tag later" data-i18n="tag.later">Later</p></div>
+            <ul class="plain">
+              <li data-i18n="settings.later.1">A key for the assistant. It will never be typed into this page.</li>
+              <li data-i18n="settings.later.2">A journal kept on your computer's storage, beyond one launch.</li>
+              <li data-i18n="settings.later.3">A choice of where backups are kept.</li>
+            </ul>
+          </section>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="foot">
+      <p><span data-i18n="foot.line">Pocket Hub is part of Pocket Brain. This page sets nothing in your browser but the launch cookie.</span> <span id="foot-version"></span></p>
+    </footer>
   </div>
-  <p id="message" role="status" aria-live="polite"></p>
-</section>
+</div>
 
-<section aria-labelledby="h-journal">
-  <h2 id="h-journal">Journal</h2>
-  <p id="chain" class="muted"></p>
-  <ol id="journal" class="journal"></ol>
-</section>
-</main>
+<p id="live" class="sr" role="status" aria-live="polite"></p>
+
+<noscript><p class="noscript">Pocket Hub needs JavaScript to ask its own server for the state. Nothing is loaded from another site.</p></noscript>
+
+<!-- One planner, used by Firmware and Backups. Its ids are given a prefix when it is copied in. -->
+<template id="tpl-planner">
+  <div class="planner" data-state="idle">
+    <ol class="steps">
+      <li class="step" data-step="prepare">
+        <h3 class="step-title"><span class="num" aria-hidden="true">1</span><span data-i18n="plan.step1">Prepare</span></h3>
+        <form class="step-body plan-form" novalidate>
+          <fieldset class="kind-field" hidden>
+            <legend data-i18n="plan.kind">Operation</legend>
+            <div class="choices">
+              <label class="choice"><input type="radio" data-name="kind" value="backup" checked><span><span data-i18n="plan.kind.backup">Back up the whole memory</span><small data-i18n="plan.kind.backup.note">Reads, never writes.</small></span></label>
+              <label class="choice"><input type="radio" data-name="kind" value="restore"><span><span data-i18n="plan.kind.restore">Restore a whole image</span><small data-i18n="plan.kind.restore.note">A write: needs a fresh backup of the same reader.</small></span></label>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label data-for="device" data-i18n="plan.device">Simulated reader</label>
+            <select data-id="device" data-describedby="device-hint"></select>
+            <p class="hint" data-id="device-hint"></p>
+          </div>
+          <fieldset class="write-fields" hidden>
+            <legend data-i18n="plan.write">For a write</legend>
+            <p class="hint" data-i18n="plan.write.note">In this version the Hub checks only the form of these values and the age of the backup. No file is opened.</p>
+            <button type="button" class="btn small" data-act="example" data-i18n="plan.example">Fill with made-up values</button>
+            <div class="field">
+              <label data-for="image_sha256" data-i18n="plan.image_sha256">SHA-256 of the image</label>
+              <input data-id="image_sha256" data-describedby="image_sha256-hint" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text">
+              <p class="hint" data-id="image_sha256-hint"></p>
+            </div>
+            <div class="field">
+              <label data-for="image_size" data-i18n="plan.image_size">Size of the image, in bytes</label>
+              <input data-id="image_size" data-describedby="image_size-hint" autocomplete="off" inputmode="numeric">
+              <p class="hint" data-id="image_size-hint"></p>
+            </div>
+            <div class="field">
+              <label data-for="backup_sha256" data-i18n="plan.backup_sha256">SHA-256 of this reader's backup</label>
+              <input data-id="backup_sha256" data-describedby="backup_sha256-hint" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text">
+              <p class="hint" data-id="backup_sha256-hint"></p>
+            </div>
+            <div class="field">
+              <label data-for="backup_age" data-i18n="plan.backup_age">Backup taken how many hours ago</label>
+              <input data-id="backup_age" data-describedby="backup_age-hint" autocomplete="off" inputmode="decimal" value="1">
+              <p class="hint" data-id="backup_age-hint"></p>
+            </div>
+          </fieldset>
+          <div class="refusal" data-slot="plan-error" role="alert" hidden></div>
+          <button type="submit" class="btn main" data-act="plan" data-i18n="plan.make">Make the plan</button>
+        </form>
+      </li>
+      <li class="step" data-step="confirm">
+        <h3 class="step-title"><span class="num" aria-hidden="true">2</span><span data-i18n="plan.step2">Read it, then type its phrase</span></h3>
+        <p class="step-wait" data-i18n="plan.step2.wait">The plan will appear here.</p>
+        <div class="step-body" hidden>
+          <p class="plan-meta"><span data-i18n="plan.id">Plan</span> <code data-slot="plan-id"></code><span class="expiry" data-slot="expiry"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg><span data-slot="expiry-text"></span></span></p>
+          <p class="hint" data-i18n="plan.steps.note">The steps a real run would take, in the Hub's own words:</p>
+          <ol class="plan-steps" data-slot="plan-steps" lang="en"></ol>
+          <form class="confirm-form" novalidate>
+            <p class="phrase-ask"><span data-i18n="plan.phrase.ask">To confirm, type this phrase:</span> <strong><code data-slot="phrase"></code></strong></p>
+            <div class="field">
+              <label data-for="phrase" data-i18n="plan.phrase">Confirmation phrase</label>
+              <input data-id="phrase" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </div>
+            <div class="refusal" data-slot="confirm-error" role="alert" hidden></div>
+            <button type="submit" class="btn main" data-act="confirm" data-i18n="plan.confirm">Confirm</button>
+          </form>
+          <p class="done-line" data-slot="confirmed" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="plan.confirmed">Confirmed with its phrase.</span></p>
+        </div>
+      </li>
+      <li class="step" data-step="run">
+        <h3 class="step-title"><span class="num" aria-hidden="true">3</span><span data-i18n="plan.step3">Run it dry</span></h3>
+        <p class="step-wait" data-i18n="plan.step3.wait">Available once the plan is confirmed.</p>
+        <div class="step-body" hidden>
+          <p class="hint" data-slot="run-note" data-i18n="plan.run.note">The only way to run a plan in this version. Nothing is sent to a device.</p>
+          <button type="button" class="btn main" data-act="run"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="plan.run">Run the dry run</span></button>
+          <div class="refusal" data-slot="run-error" role="alert" hidden></div>
+          <div class="result" data-slot="result" tabindex="-1" hidden>
+            <p class="result-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg><span data-slot="result-title"></span></p>
+            <p data-slot="result-message"></p>
+            <p class="hint" data-i18n="plan.result.steps">These steps would have run:</p>
+            <ol class="plan-steps" data-slot="result-steps" lang="en"></ol>
+          </div>
+        </div>
+      </li>
+    </ol>
+    <button type="button" class="btn" data-act="reset" hidden data-i18n="plan.reset">Start another rehearsal</button>
+  </div>
+</template>
+
+<template id="tpl-reader">
+  <div class="reader" data-mode="app">
+    <div class="reader-body">
+      <div class="reader-screen">
+        <svg class="reader-face" viewBox="12 6 216 276" aria-hidden="true"><use href="#pb-face-good"/></svg>
+        <svg class="reader-glyph ico" viewBox="0 0 24 24" aria-hidden="true"><use data-slot="r-glyph" href="#i-download"/></svg>
+        <span class="reader-line" data-slot="r-line"></span>
+        <span class="reader-port" data-slot="r-port"></span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="tpl-device">
+  <li class="card device sim-card">
+    <div class="device-art" aria-hidden="true"></div>
+    <div class="device-main">
+      <p class="tag sim" data-slot="tag"></p>
+      <h3 data-slot="label"></h3>
+      <p class="device-status"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use data-slot="status-icon" href="#i-check"/></svg><span data-slot="status"></span></p>
+      <p class="device-explain" data-slot="explain"></p>
+      <dl class="facts">
+        <div><dt data-i18n="device.fact.chip">Chip</dt><dd data-slot="chip"></dd></div>
+        <div><dt data-i18n="device.fact.flash">Memory</dt><dd data-slot="flash"></dd></div>
+        <div><dt data-i18n="device.fact.port">Port</dt><dd data-slot="port"></dd></div>
+        <div><dt data-i18n="device.fact.usb">USB ids</dt><dd data-slot="usb"></dd></div>
+        <div><dt data-i18n="device.fact.firmware">Firmware</dt><dd data-slot="firmware"></dd></div>
+        <div><dt data-i18n="device.fact.id">Name in the Hub</dt><dd data-slot="id"></dd></div>
+      </dl>
+      <p class="hint" data-slot="origin"></p>
+      <div class="actions">
+        <a class="btn small" href="#/backups" data-route="backups" data-focus="planner" data-i18n="device.act.backup">Rehearse a backup</a>
+        <a class="btn small" href="#/firmware" data-route="firmware" data-focus="planner" data-i18n="device.act.install">Rehearse an install</a>
+      </div>
+    </div>
+  </li>
+</template>
 </body>
 </html>

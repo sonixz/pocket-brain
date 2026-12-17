@@ -331,3 +331,66 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - `http.server` is not a production server; it is enough for one person on 127.0.0.1, which is all the Hub is for.
   - Adding a real executor, a USB listing that opens anything, or the assistant's network calls each changes `test_safety.py` and needs its own decision.
   - Licences: esptool is GPLv2. Calling it as a separate program keeps the Hub's code MIT; shipping it inside a Hub package is a question for D-002 and D-009 before any release.
+
+## D-036 · Pocket Hub's page is a dashboard with six sections that can say « simulation » or « unknown », never « real » — the sections and the SIMULATION / REAL DEVICE display are the owner's words (2026-12-17); the rest is proposed, built in Loop 015
+- **Context:** the Loop 013 page was one column of plain text and a form. On 2026-12-17 the owner asked for « un dashboard nettement plus riche, distinctif, moderne et clairement marqué Pocket Brain », with « navigation structurée Accueil/Appareil/Firmware/Sauvegardes/Assistant/Paramètres, cartes d'état lisibles, onboarding, états vides et erreurs, accessibilité, affichage très explicite SIMULATION versus APPAREIL RÉEL ». His limits: « ne jamais faire croire que le X4 Pro est détecté quand le simulateur fonctionne », « ne pas inventer d'intégration USB ou IA opérationnelle; boutons non fonctionnels doivent être honnêtement désactivés ou explicitement indiqués à venir ».
+- **Decided by the owner:** the six sections and their names; the explicit SIMULATION versus REAL DEVICE display; no pretended detection; no invented USB or AI integration; disabled or « coming » controls for what does not work.
+- **Choice (proposed):**
+  - Six sections, each with an address after the `#` sign, so Back, a bookmark and a reload work.
+  - A strip that stays at the top of every section: `SIMULATION · Hardware actions are disabled in this version.` and, beside it, `REAL DEVICE · None. This version never looks at USB.`
+  - One function decides the mode (`core.sourceMode`). It answers « simulation » only when the Hub reports a simulated device source **and** disabled hardware actions; anything else is « unknown »: the strip says so, every device is tagged « Unverified », no device name is shown as a fact on Home, and the rehearsals switch off. The page has no word for « real ».
+  - Every value that comes from the simulation carries the tag « Simulated », and its card or drawn reader casts a checkerboard shadow.
+  - What is not built is shown, disabled, with its reason next to it and tied to it for a screen reader: looking for a real reader, choosing a firmware file, the assistant's message box.
+  - The first steps on Home tick from the Hub's journal (a plan made, a phrase confirmed, a dry run), never from a click.
+  - The Hub stays the only judge. The page checks nothing: its hints describe what is typed, its limits come from `GET /api/rules`, and a refusal is shown beside the form with the Hub's own words quoted.
+  - A Hub that stops answering, a key that is no longer valid, and a page opened without its key each have their own words, in view.
+  - The page does not watch the Hub: it asks again on an action, on coming back to the tab, on changing section after five seconds, or on Refresh.
+- **Alternatives:**
+  - A switch « Simulation / Real device » with the second side disabled: it reads as a mode one could turn on. Refused; the real device is a line of text and a dashed card.
+  - Asking the Hub every few seconds: the simulated readers change only when a scenario is chosen, so it would be motion with nothing to show. To revisit with a read-only USB listing.
+  - Checking the digests and sizes in the page before sending: two judges that can disagree. Refused.
+  - One long page with anchors: simpler, but the owner asked for a structured navigation and the rehearsal needs room.
+- **Consequences:**
+  - A later real device source must change `core.sourceMode`, its tests and this decision on purpose; until then a new value from the Hub can only make the page more careful.
+  - The server gained one read-only address, `/api/rules`, a page for the missing key in place of one line of text, and four more files in its exact list; none can reach hardware (`test_safety.py` unchanged in what it forbids, and stricter for the page).
+  - The Hub's sentences (plan steps, journal details, refusals) stay in English inside a French page, marked as English for a screen reader.
+
+## D-037 · The Hub's page has no build step and no dependency, serves its own typeface, keeps its choices in its address, and speaks English and French — proposed (2026-12-17), built in Loop 015; the two languages are an assumption
+- **Context:** D-035 chose a Hub that runs with Python alone and can be read in one sitting. The Loop 013 tests already forbid any reference to another host in the page, any key and any browser storage. The owner speaks French and the repository is in English.
+- **Choice:**
+  - Plain HTML, CSS and JavaScript modules, served as they are. `core.mjs` holds the reasoning and touches neither the page nor the network; `app.js` draws and is the only file that calls the Hub; `strings.mjs` holds French and the sentences built at run time.
+  - The typeface is Ubuntu, served by the Hub from `web/fonts/`: the same file, byte for byte, that `tools/pbmock/fonts/` already holds (Ubuntu Font Licence 1.0, licence beside it). The Content-Security-Policy gains `font-src 'self'` and nothing else.
+  - Language and appearance are read from the browser and the system, can be chosen in Settings, and are kept in the address (`#/home?lang=fr&theme=dark`). Nothing is stored in the browser.
+  - English is the text of `index.html`; French replaces it at run time. A test fails if a sentence exists in one language only, or if a place to fill differs between the two.
+  - Three layers of tests: the page as written (Python), its reasoning and words (Node's built-in runner, started by a Python test), the page running in Chromium (Playwright, optional).
+  - The Hub is version 0.2.0.
+- **Alternatives:**
+  - A framework and a bundler (React, Vue, Svelte): a toolchain and hundreds of packages to audit for one local page, against D-035.
+  - System fonts only: no file to carry, but the page would look different on Windows and Linux and lose the reader's own type.
+  - Browser storage or a second cookie for the choices: forbidden by the existing guard test, and it leaves data behind.
+  - One language: English only leaves the owner reading his own tool in a second language; French only breaks the repository's rule.
+- **Consequences:**
+  - 1 MB more in a checkout, none in the repository's history: git stores the font once.
+  - About 190 sentences to keep in two languages; the tests hold the two lists together.
+  - The reasoning tests need Node.js 20 or newer: skipped without it on a developer's machine, failing in CI. The CI job installs it explicitly.
+  - The browser tests are not run in CI: they need a Chromium of about 150 MB. They ran on the developer's machine for this loop; a regression in what only a browser shows can pass CI.
+  - `index.html` is 45 KB, `app.js` 37 KB, `strings.mjs` 34 KB, `style.css` 27 KB, `core.mjs` 13 KB: all read by hand, none minified.
+
+## D-038 · Pocket Hub's look: the reader's ink and paper, a checkerboard for what is simulated, a dashed line for what is not built — proposed and built in Loop 015; **the style confirmed by the owner on 2026-12-17**, its display still to be worked on; not an official identity beyond what D-033 already decided
+- **Context:** the owner asked for an « identité graphique Pocket Brain (logo/wordmark si assets déjà présents, sinon proposition originale sans prétendre qu'elle est officielle) », « en harmonie avec le site et le produit Pocket Habit ». D-033 gives a mark (the sprout face), five colours with no accent colour, the Ubuntu typeface, a drawn reader and the screen's checkerboard grey. It gives no wordmark and no icons.
+- **Taken from D-033, unchanged:** the mark, with the same numbers as `docs/brand/mark-light.svg` (a test compares them); the colours and their dark counterparts from the site; the typeface; the reader drawn in lines; the voice (short sentences, « you », honest about the state, no hype).
+- **Proposed here, and marked as proposed in [docs/brand.md](docs/brand.md):**
+  - A lockup for the Hub: the mark, « Pocket Hub » in bold, and the line « Pocket Brain, on your computer ». It is set in type, not drawn: it is not a wordmark.
+  - A grammar of three signs, none of them a colour. **Checkerboard = simulated** (the grey an e-ink screen makes from ink and paper, so the sign is the product's own). **Dashed = not built.** **Solid ink = real and working.**
+  - Cards with a 3-pixel ink border and round corners; a simulated card casts a checkerboard shadow, the Hub's own card a solid one.
+  - Twenty line icons drawn for this page, in the stroke of the mark.
+  - The companion's other moods, with the numbers the reader's own code uses (`lib/pb_ui/src/painter.cpp`): asleep for the assistant that is not built, low on the page that has lost its key.
+- **Alternatives:**
+  - Green, amber and red for states: the usual dashboard, but D-033 has no accent colour, it fails for people who do not tell red from green, and the page would stop looking like the reader.
+  - A component kit: fast, generic, and a dependency (D-037).
+  - A photograph or a detailed drawing of the X4 Pro: it would suggest the Hub sees one.
+- **Consequences:**
+  - States are told apart by shape, pattern and words. Text contrast, computed from the colour tokens and measured on every text shown in a browser: at least 6.4 to 1 in the light theme and 6.7 to 1 in the dark one (WCAG AA asks 4.5).
+  - The face is now drawn in three places with the same numbers: the reader's code, `tools/brand/mark.py` and the Hub's page. The page's copy of the mark is checked against the brand's file; the three moods are not.
+  - **Confirmed by the owner (2026-12-17):** « J'aime le style, c'est bon. […] On va travailler un peu son affichage, tout, mais le style est là, tout est là. » A Hub of this branch had been started from his own terminal on Windows a few minutes before (port 8795); he also had the loop's screenshots. What he wants changed in the display is his to say; it can change without touching the logic.
+  - His confirmation is about the Hub's page. It does not turn the lockup into a wordmark or anything here into an official mark: D-033 stays the identity.

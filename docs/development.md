@@ -9,7 +9,7 @@ For what the product is, see the [README](../README.md). For how the parts fit, 
 - Linux, macOS or WSL 2 with `g++` (C++17) and `make`.
 - Optional: `clang-format` 19 for formatting, `clang-tidy` 19 for static analysis, and [PlatformIO Core](https://docs.platformio.org/) to build the firmware.
 - Optional: a Chromium-based browser that supports `--headless`, to redraw the simulator screenshots and the brand images.
-- For the Desktop Hub (`hub/`): Python 3.10 or newer, on Linux, WSL or Windows; `ruff` 0.8.6 and `mypy` 1.14.1 for its lint.
+- For the Desktop Hub (`hub/`): Python 3.10 or newer, on Linux, WSL or Windows; `ruff` 0.8.6 and `mypy` 1.14.1 for its lint; Node.js 20 or newer for the tests of its page's logic (skipped without it, except in CI); optionally Playwright and a Chromium for the tests of the page in a browser ([hub/README.md](../hub/README.md#test-it)).
 
 ## Commands
 
@@ -25,7 +25,7 @@ make lint          # strict compile, all warnings are errors
 make format-check  # clang-format check (make format to fix)
 make scan          # public-safety scan: secrets and hardware identifiers
 make hub           # Pocket Hub, the Desktop Hub: prints one 127.0.0.1 link (simulated devices, dry run only)
-make hub-test      # its unit, HTTP and safety tests (also: hub-lint, hub-format-check)
+make hub-test      # its unit, HTTP, safety and page tests (also: hub-lint, hub-format-check)
 python3 -I tools/flashimg/flashimg.py check-app <backup.bin> <firmware.bin>   # offline, read-only
 ```
 
@@ -48,7 +48,7 @@ On a slow disk (a Windows folder seen from WSL, for example), put the build outp
 | `tools/pbmock` | The Pocket Habit design prototype as a clickable page with example data ([pocket-habit-ui.md](pocket-habit-ui.md)). |
 | `tools/brand`, `tools/site` | The brand images and the project site ([brand.md](brand.md), [site.md](site.md)). |
 | `tools/flashimg` | Offline, read-only checks of a flash backup and a firmware image. |
-| `hub/` | Pocket Hub, the Desktop Hub for Windows and Linux: a page on 127.0.0.1 to see the reader and plan operations on it. Today: simulated devices, dry run only ([hub/README.md](../hub/README.md)). |
+| `hub/` | Pocket Hub, the Desktop Hub for Windows and Linux: a page on 127.0.0.1 to see the reader and plan operations on it. Today: a dashboard with six sections over simulated devices, dry run only ([hub/README.md](../hub/README.md)). |
 | `test/` | Host unit tests and the end-to-end script. |
 | `loops/`, `devlog/` | The mission and report of each loop, and its story for humans ([LOOP.md](../LOOP.md)). |
 
