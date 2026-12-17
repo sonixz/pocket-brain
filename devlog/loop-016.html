@@ -81,6 +81,7 @@ img.phone{width:230px;max-width:100%;height:auto;border:1px solid var(--line);bo
 <tr><th>Check</th><th>Result</th></tr>
 <tr><td>WSL: <code>make hub-test</code> with Chromium and Node</td><td>103 tests passed (15 in the browser, 30 logic tests in Node)</td></tr>
 <tr><td>Native Windows, Python 3.13</td><td>103 tests passed, a read of the real registry included</td></tr>
+<tr><td>CI on draft pull request #12 (run 50184731465)</td><td>Six of six green. The hub job ran 88 tests on Ubuntu and on Windows; on the Windows runner the real-registry test read COM2, a built-in port</td></tr>
 <tr><td>ruff, mypy --strict, format, <code>make scan</code></td><td>Clean. The scan caught a made-up serial number shaped like a MAC address in the tests; it was rewritten.</td></tr>
 <tr><td>The command and the address given to the owner, on the owner's Windows</td><td>Passed: page served, list read</td></tr>
 <tr><td>A keyboard test of Loop 015</td><td>It failed here on #11's own head too (the Assistant section has no control, so Tab went round to the top). The walk now ends when the focus leaves the section; three runs in a row passed.</td></tr>

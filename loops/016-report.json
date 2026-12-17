@@ -2,7 +2,7 @@
   "schemaVersion": "loop0.report/1",
   "projectId": "pocket-brain",
   "loopId": "loop-016",
-  "summary": "Pocket Hub 0.3.0 lists the real serial ports of a Windows computer, read-only: in Device, « Look for a reader » reads the COM ports Windows has now and the USB ids behind each from the registry (KEY_READ only), names each carefully (303A:1001 = « Possibly your X4 Pro », never more; adapters, Bluetooth links and built-in ports named as such; an ambiguous port is « unknown »), and shows them in the « Your reader » card and the strip's REAL DEVICE line, apart from the simulated bench. No port is opened, so nothing reaches the reader and its firmware and mode are « not read ». No serial number or instance name is returned, kept or shown. A real port can never be the target of a plan. winreg is allowed in one module only, with five functions, under a new safety test (D-039, proposed). Built on the head of draft pull request #11 in branch am/pocket-brain-hub-usb-readonly, without changing #9's or #11's branches. Checked: 103 tests on WSL (15 in headless Chromium, 30 page-logic tests in Node) and 103 on native Windows (Python 3.13, a read of the real registry included); the exact command given to the owner run on the owner's Windows and its address used: 127.0.0.1:8780 answered and listed COM1 (built in) and COM3 to COM6 (Bluetooth). NOT CHECKED: the list with the reader plugged in; the reader's old registry entry (COM7, 303A:1001, under Enum\\USB\\VID_303A&PID_1001&MI_00) shows the layout the code reads, but the reader was not plugged in. No device command. The loop is not marked accepted: only the owner can say so.",
+  "summary": "Pocket Hub 0.3.0 lists the real serial ports of a Windows computer, read-only: in Device, « Look for a reader » reads the COM ports Windows has now and the USB ids behind each from the registry (KEY_READ only), names each carefully (303A:1001 = « Possibly your X4 Pro », never more; adapters, Bluetooth links and built-in ports named as such; an ambiguous port is « unknown »), and shows them in the « Your reader » card and the strip's REAL DEVICE line, apart from the simulated bench. No port is opened, so nothing reaches the reader and its firmware and mode are « not read ». No serial number or instance name is returned, kept or shown. A real port can never be the target of a plan. winreg is allowed in one module only, with five functions, under a new safety test (D-039, proposed). Built on the head of draft pull request #11 in branch am/pocket-brain-hub-usb-readonly, without changing #9's or #11's branches. Checked: 103 tests on WSL (15 in headless Chromium, 30 page-logic tests in Node) and 103 on native Windows (Python 3.13, a read of the real registry included); the exact command given to the owner run on the owner's Windows and its address used: 127.0.0.1:8780 answered and listed COM1 (built in) and COM3 to COM6 (Bluetooth). NOT CHECKED: the list with the reader plugged in; the reader's old registry entry (COM7, 303A:1001, under Enum\\USB\\VID_303A&PID_1001&MI_00) shows the layout the code reads, but the reader was not plugged in. CI green on draft pull request #12 (six of six, run 50184731465). No device command. The loop is not marked accepted: only the owner can say so.",
   "delivered": [
     "hub/pocket_hub/usb.py: list_ports() over a Registry protocol; WindowsRegistry (winreg, KEY_READ) on Windows only; careful identification (possible_x4pro, espressif_other, serial_adapter, other_usb, bluetooth, builtin, unknown); limits on keys read; UsbLister with states read-only, unsupported, off.",
     "Server: GET /api/usb (read on each call, behind the launch key); usb_listing in /api/status. CLI: --no-usb and a banner line saying whether real ports are listed. Version 0.3.0.",
@@ -88,9 +88,9 @@
       "notes": "The reader was not plugged in during this loop and no device action is authorised. Expected: its COM port listed as « Possibly your X4 Pro », 303A:1001. A check by hand for the owner."
     },
     {
-      "command": "CI on the draft pull request (hub job on ubuntu-24.04 and windows-2025, host, firmware, CrossPoint, gitleaks)",
-      "result": "not_run",
-      "notes": "Filled in after the push."
+      "command": "CI on draft pull request #12, run 50184731465 (commit aefa367)",
+      "result": "passed",
+      "notes": "Six of six green: hub on ubuntu-24.04 (88 tests, OK, skipped=2: the browser class and the Windows-only registry test) and on windows-2025 (88 tests, OK, skipped=1: the browser class; the real-registry test ran and read the runner's registry: COM2, builtin), format/lint/test/scan, firmware build, CrossPoint firmware (built, never uploaded), gitleaks."
     }
   ],
   "blockers": [
@@ -106,7 +106,7 @@
     "The hardware check above, by hand, then M7 (backup, restore and flash against a fake flasher) if the owner gives its go.",
     "Merge order when the owner decides: #8, then #9, then #11, then this one, each retargeted in turn."
   ],
-  "reportedAt": "2026-12-17T18:35:00-05:00",
+  "reportedAt": "2026-12-17T18:55:00-05:00",
   "submittedBy": "Claude Code (Opus 5.5), Agent Manager session f742e9aa « Pocket Brain — RC6 architecture + Desktop Hub — AUTO »",
   "cost": {
     "durationSeconds": null,
