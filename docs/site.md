@@ -2,7 +2,7 @@
 
 A small static site: one landing page, the Pocket Habit simulator, the brand images and the devlog. It has no build tool, no tracker and no cookie, and it loads nothing from another host.
 
-> **State on 2026-12-17:** the site is built and checked on a computer. It is **not online**: turning on GitHub Pages is a setting of the repository, which only the owner changes.
+> **State on 2026-12-17:** the site is online at **<https://sonixz.github.io/pocket-brain/>**. The owner gave the go that day: GitHub Pages was turned on and the workflow ran once, from `main`.
 
 ## Build it and look at it
 
@@ -36,21 +36,24 @@ The script then checks the result and fails in two cases:
 
 CI runs `make site` on every pull request.
 
-## Turn it on (owner only)
+## Put a new version online
 
-0. **First, the workflow has to be on the `main` branch.** GitHub offers « Run workflow » only for a workflow file that is on the default branch, and this one arrives there with the pull request of Loop 012. On 2026-12-17 GitHub lists only the `ci` workflow.
-1. On GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-2. **Actions → site → Run workflow**, on the `main` branch. The job that publishes refuses any other branch.
+The site does not follow the repository by itself. When a change to the landing page, the simulator or the devlog has reached `main`:
 
-The workflow is [.github/workflows/pages.yml](../.github/workflows/pages.yml). It starts only by hand. It was written and read through, and it has never run: it cannot before step 1.
+- **Actions → site → Run workflow**, on the `main` branch. The job that publishes refuses any other branch.
+
+The workflow is [.github/workflows/pages.yml](../.github/workflows/pages.yml). It starts only by hand: the owner decides when the site changes.
 
 - Its token can only read the repository; the publishing job alone gets the right to write to Pages.
 - Its four actions are pinned to a commit, and Dependabot proposes their updates.
 
-After the first run:
+### How it was turned on, 2026-12-17
 
-- Put the site's address in the repository's About box, and make the README's « Try it in a browser » a direct link to it ([brand.md](brand.md) has the texts).
-- The expected address is `https://sonixz.github.io/pocket-brain/`. *(Assumption: the default address GitHub gives a project site. Not verified, since the site has never been published.)*
+1. The workflow reached `main` with the pull request of Loop 012. GitHub offers « Run workflow » only for a workflow file that is on the default branch.
+2. GitHub Pages was turned on with **Source: GitHub Actions** (Settings → Pages → Build and deployment).
+3. The workflow was started once on `main`: run 50095354034, both jobs succeeded.
+
+Still to do: put the site's address in the repository's About box ([brand.md](brand.md)).
 
 ## What was checked
 
@@ -62,4 +65,6 @@ On 2026-12-17, with the site served from `build/site` on 127.0.0.1 and opened in
 - the simulator's typeface is loaded from the site;
 - opened straight from the disk, without a server, the landing page still shows the live simulator and answers a click.
 
-Not checked: a real phone, Safari and Firefox, and the site once it is online.
+The same day, the same checks on the site online, at `https://sonixz.github.io/pocket-brain/`, at 390 and 1280 pixels: the same results. The link-preview image is served with a full address. Both screenshots were looked at.
+
+Not checked: a real phone, Safari and Firefox.

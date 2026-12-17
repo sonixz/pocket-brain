@@ -13,7 +13,7 @@ In order. Items need the owner's go before they start. Device writes need a new 
 9. V2: compact semantic index on microSD; embeddings and PARA classification by a remote API or the Second Brain archivist.
 10. EPUB and Calibre (CrossPoint already reads EPUB); BLE keyboard.
 11. **Pocket Habit on the device (RC5, then RC6):** the Loop 010 design ([docs/pocket-habit-ui.md](docs/pocket-habit-ui.md)) on the reader.
-    - **RC5 is built (Loop 011), not installed.** It is what logs: the Today page, tap to log with Undo, both routines with pain, timed sessions, a plain Trends page and the storage format (D-032). The install needs the owner's go for that exact step; the steps are in [docs/pre-flash-readiness.md](docs/pre-flash-readiness.md) §15.
+    - **RC5 is installed (2026-12-17, on the owner's go).** It is what logs: the Today page, tap to log with Undo, both routines with pain, timed sessions, a plain Trends page and the storage format (D-032). Next: the owner's checks on the device, listed in [docs/pre-flash-readiness.md](docs/pre-flash-readiness.md) §15.
     - **After the install:** the device checks listed there, then fixes.
     - **RC6 is what reads:** the dots view and the other Trends pages, the detail page, the Guide, the journal tab and the final companion drawing.
 12. **Context for an unusual period** (the owner agreed to plan it on 2026-12-16): an agent records, after the fact and through MCP, why a period was unusual: a start, an end and a reason, such as an illness or a trip. The device shows it as a mark on the trends.
@@ -23,8 +23,9 @@ In order. Items need the owner's go before they start. Device writes need a new 
 13. **The device works on its own** (the owner's rule, 2026-12-16): daily logging and reading never wait for an agent. An agent adds text, settings and context, and can do it later with a past date. Check each new feature against it. A list of work fronts set through an agent was proposed and refused for this reason; the priority of the day stays one of the good habits.
 14. **Documentation and site pass** (asked by the owner on 2026-12-16, after RC5): the README, the website, screenshots, and perhaps the simulator page itself on the site.
     - **Done in Loop 012 (identity first, as the owner asked on 2026-12-17):** the README as a front page, [docs/brand.md](docs/brand.md), the mark and the images, the site with the live simulator ([docs/site.md](docs/site.md)).
-    - **Waits for the owner:** whether one habit label may be shown in public; whether « second-brain » stays a topic now that the sentence no longer uses the words (D-033); the merge of pull requests #3 to #7, then the About box (description, topics, website, social preview) and GitHub Pages. The state a visitor sees today and the six steps, in order, are in [docs/brand.md](docs/brand.md#the-steps-in-order).
-    - **Then:** make « Try it in a browser » a direct link to the site, and take a real photo of the reader for the front image once RC5 is on it.
+    - **Done on the owner's go, 2026-12-17:** pull requests #3 to #7 merged into `main`; the description and the 16 topics applied; GitHub Pages on and the site online at https://sonixz.github.io/pocket-brain/; « Try it in a browser » links to it.
+    - **Waits for the owner:** the website field and the link-preview image of the About box ([docs/brand.md](docs/brand.md#the-steps-in-order)); whether the neutral habit label stays on the public pages (he agreed that the source keeps its own label).
+    - **Then:** a real photo of the reader for the front image, now that RC5 is on it.
     - **Proposed for a later loop:** a code of conduct, issue and pull request templates (GitHub's community profile is at 71%); the actions of the CI workflow pinned to a commit, as the site workflow's are; a first release once RC5 has been checked on a reader.
     - Loops 008 to 010 have a mission but no report file and no devlog page.
     - [STATUS.md](STATUS.md) carries rows from the first loops that later rows correct; it needs a rewrite, not more rows.

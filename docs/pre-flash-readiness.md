@@ -474,29 +474,33 @@ RC3 (Loop 008) was built and verified but never installed: the owner asked for t
 - that a read-only agent does not see the habit notes;
 - pairing with `--habits --write`, then `pb_habit_log`, `pb_habit_summary` and `pb_habit_setup` over MCP.
 
-## 15. RC5 built, waiting for the owner's go (2026-12-17)
+## 15. RC5 installed (2026-12-17, 12:12, authorisation « Go RC5 »)
 
-The owner asked for RC5 on 2026-12-16: « Si on est rendu au RC5, let's go. Lance le RC5. Dis-moi quand il faut que je branche mon device. » That go covers the build. **The install is a write to the device and needs his go for that exact step.** Nothing below has been run.
+The owner asked for RC5 on 2026-12-16: « Si on est rendu au RC5, let's go. Lance le RC5. Dis-moi quand il faut que je branche mon device. » That go covered the build. On 2026-12-17 he plugged the reader in and asked: « Est-ce qu'on était prêt à pousser RC5 dessus? Valide bien avant. » That was not yet a go for the write. The checks of the first table were run again without opening the reader's port; then, offered three choices (install, check the reader only, not now), he took « Go RC5 ».
 
-**What is ready (established, on a computer):**
+**Checked again before the install (on a computer):**
 
-| Item | State |
+| Item | Result |
 |---|---|
-| Host checks | `make test`, `make lint`, `make tidy`, `make format-check`, `make scan`, `make e2e` pass |
-| Screens | 30 screens in English and French drawn with the reader's fonts (`make shots`), compared with the simulator; no missing character |
-| Firmware | `firmware/build.sh` passes: `firmware.bin` 5 738 624 bytes, limit 6 553 600; SHA-256 `38d2d568cac421d6e140cc3c55a5d5d3e9657d22d322688f6bca9a8b976cac26` |
-| Release folder | `firmware/release.sh rc5` on the clean commit `fae1103`: `firmware.bin`, ELF, `build-info.json`, source bundle; `SHA256SUMS` 4 of 4 OK; the same `firmware.bin` bytes as the working-tree build |
+| Hashes of the RC5 folder | 4 of 4 OK; `firmware.bin` 5 738 624 bytes, SHA-256 `38d2d568cac421d6e140cc3c55a5d5d3e9657d22d322688f6bca9a8b976cac26` |
+| What it was built from | The clean commit `fae1103`. No file of the firmware or of the libraries differs between that commit and `main` |
+| CI on `main` (run 50095068843) | 4 of 4 jobs pass; its two firmware builds give the same `firmware.bin` bytes (D-023) |
 | Offline `check-app` against `x4-fourth.bin` | PASS, 1 known warning (ESP-IDF 6.1 bootloader, 5.5 app), as for RC1 to RC4 |
-| CI on the pull request (commit `9e0e23e`) | 4 of 4 jobs pass; its two firmware builds give the same `firmware.bin` bytes as the local build (D-023) |
+| Restore image | Present, 16 MB; the region files used by the verify step (bootloader, partition table, otadata) are equal to it |
+| Way back | The RC4 folder passes its hashes, 4 of 4 |
+| The reader, as WSL sees it | Attached as the USB JTAG/serial unit, no program holding the port; esptool 5.3.0 |
 
-**Steps on the owner's go** (the same as §14, with the commands of [flash-procedure.md](flash-procedure.md) §5):
+**The install:**
 
-1. Hashes of the RC5 folder (`sha256sum -c SHA256SUMS`) and the offline `check-app` against `x4-fourth.bin`.
-2. `flash-id`: the device answers, 16 MB flash.
-3. `write-flash` of `firmware.bin` at 0x10000. Only app0 is written.
-4. `verify-flash` of the bootloader, the partition table, otadata and `firmware.bin`, then a hard reset.
+| Command | Result |
+|---|---|
+| `flash-id` | Passed: ESP32-S3, 16 MB flash |
+| `write-flash` of `firmware.bin` at 0x10000 | Written in 40.9 s; `Hash of data verified.` |
+| `verify-flash` of the bootloader, partition table, otadata and `firmware.bin`, then hard reset | 4 of 4 `digest matched` |
 
-**What to check on the device afterwards.** None of it can be checked before:
+Only app0 was written. **Established:** the bytes on the reader are RC5's. **Not established yet:** anything about how RC5 behaves on the reader; the list below waits for the owner's report.
+
+**What to check on the device.** None of it could be checked before the install:
 
 - The reader starts, and Home → File Transfer → Pocket Habit opens on the Today page.
 - **The look:** the two greys, the thin frames, the big number, the companion; ghosting after ten taps.

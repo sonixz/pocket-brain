@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="#try-it-in-a-browser"><b>Try it in a browser</b></a> ·
+  <a href="https://sonixz.github.io/pocket-brain/"><b>Try it in a browser</b></a> ·
   <a href="#where-it-stands">Where it stands</a> ·
   <a href="#put-it-on-a-reader">Put it on a reader</a>
 </p>
@@ -51,14 +51,14 @@ More screens and the note formats: [docs/pocket-habit.md](docs/pocket-habit.md).
 
 ## Try it in a browser
 
-You do not need a reader. The simulator is one HTML file with no build step:
+You do not need a reader. **[Open the site](https://sonixz.github.io/pocket-brain/)** and click the screen as you would touch the reader. Everything it shows is example data.
+
+The simulator is one HTML file with no build step, so it also runs from a copy of the repository:
 
 ```sh
 git clone https://github.com/sonixz/pocket-brain.git
 # then open pocket-brain/tools/pbmock/index.html in a browser
 ```
-
-Click the screen as you would touch the reader. Everything it shows is example data.
 
 The simulator is the design prototype. It is one step ahead of the firmware: its journal, its guide and its dot charts are not built yet ([docs/pocket-habit-ui.md](docs/pocket-habit-ui.md)).
 
@@ -70,8 +70,8 @@ As of 17 December 2026. The project is pre-alpha and has one user.
 
 | State | What |
 |---|---|
-| **On a device** | Release candidate 4 runs on one reader, the Xteink X4 Pro. Agents search, read and capture notes over MCP on the local Wi-Fi. Pairing and revoking happen on the touch screen. A first Pocket Habit check-in and trends. |
-| **Built, not installed** | Release candidate 5: the screens above. Checked on a computer by scripted taps and as images. They have not run on a reader yet. |
+| **On a device** | Release candidate 5 is installed on one reader, the Xteink X4 Pro. With release candidate 4 on that reader, agents searched, read and captured notes over MCP on the local Wi-Fi, and pairing and revoking happened on the touch screen. |
+| **Installed, not checked yet** | The screens above: release candidate 5, installed on 17 December 2026. They were checked on a computer by scripted taps and as images. How they look and respond on the panel is not confirmed yet. |
 | **Designed** | The journal, the guide and the dot charts of the simulator. |
 | **Later** | Remote access through an outbound-only tunnel, and search by meaning. See [ROADMAP.md](ROADMAP.md) and [BACKLOG.md](BACKLOG.md). |
 

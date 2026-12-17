@@ -10,8 +10,8 @@ Pocket Brain has no hosted infrastructure for the product, and will not have any
 |---|---|---|
 | Developer machine (Linux/WSL 2) | `make test`, `pbcard`, PlatformIO build | In use |
 | GitHub Actions | Same host checks plus a gitleaks secret scan | Built (Loop 001) |
-| GitHub Pages | The project site: landing page, simulator, devlog ([docs/site.md](docs/site.md)) | **Prepared, off.** The workflow starts only by hand and Pages is not turned on (Loop 012) |
-| The reader | Firmware | **Installed by hand on the owner's reader** (RC4 on 2026-12-17). Each install is a separate step the owner authorises; nothing deploys by itself ([docs/flash-procedure.md](docs/flash-procedure.md)) |
+| GitHub Pages | The project site: landing page, simulator, devlog ([docs/site.md](docs/site.md)) | **Online since 2026-12-17** at `https://sonixz.github.io/pocket-brain/`, source GitHub Actions. The workflow starts only by hand, from `main` (Loop 012) |
+| The reader | Firmware | **Installed by hand on the owner's reader** (RC5 on 2026-12-17). Each install is a separate step the owner authorises; nothing deploys by itself ([docs/flash-procedure.md](docs/flash-procedure.md)) |
 
 ## Build and delivery
 
@@ -31,7 +31,7 @@ The diagram shows that today the code goes from a developer's checks through CI 
 
 ## The project site
 
-`make site` assembles a folder of plain files; CI does it on every pull request and fails if a page would load anything from another host. Publishing is a separate workflow, [.github/workflows/pages.yml](.github/workflows/pages.yml), which runs only when someone starts it and only works once the owner has turned GitHub Pages on. It has never run. The site has no server side, no tracker and no cookie.
+`make site` assembles a folder of plain files; CI does it on every pull request and fails if a page would load anything from another host. Publishing is a separate workflow, [.github/workflows/pages.yml](.github/workflows/pages.yml), which runs only when someone starts it, and publishes from `main` only. GitHub Pages was turned on and the workflow first ran on 2026-12-17, on the owner's go. The site has no server side, no tracker and no cookie.
 
 ## Secrets
 
