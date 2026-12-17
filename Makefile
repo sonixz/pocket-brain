@@ -8,7 +8,7 @@ WARN     := -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion \
             -Wdouble-promotion -Wformat=2 -Werror
 CXXFLAGS ?= -O2 -g
 INCLUDES := -Ilib/pb_core/include -Ilib/pb_mcp/include -Ilib/pb_memory/include -Ilib/pb_memory/host \
-            -Ilib/pb_ui/include -isystem third_party/ArduinoJson
+            -Ilib/pb_ui/include -Ilib/pb_portal/include -isystem third_party/ArduinoJson
 BUILD    := build/host
 # mbedTLS (same library and version as ESP-IDF) for pb_tls and pbsim, fetched
 # and checked by tools/fetch-mbedtls.sh. Override MBEDTLS_DIR to share a copy.
@@ -24,12 +24,15 @@ MCP_SRC  := $(wildcard lib/pb_mcp/src/*.cpp)
 MEM_SRC  := $(wildcard lib/pb_memory/src/*.cpp) lib/pb_memory/host/folder_note_store.cpp
 TLS_SRC  := $(wildcard lib/pb_tls/src/*.cpp)
 UI_SRC   := $(wildcard lib/pb_ui/src/*.cpp)
+PORTAL_SRC := $(wildcard lib/pb_portal/src/*.cpp)
 SHOTS_SRC := $(wildcard tools/pbshots/*.cpp)
 HEADERS  := $(wildcard lib/pb_core/include/pb/*.hpp lib/pb_mcp/include/pb/mcp/*.hpp \
             lib/pb_memory/include/pb/memory/*.hpp lib/pb_memory/host/*.hpp lib/pb_memory/src/*.hpp \
-            lib/pb_tls/include/pb/tls/*.hpp lib/pb_ui/include/pb/ui/*.hpp lib/pb_ui/src/*.hpp)
-SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(UI_SRC) $(HEADERS) test/host/test_main.cpp \
+            lib/pb_tls/include/pb/tls/*.hpp lib/pb_ui/include/pb/ui/*.hpp lib/pb_ui/src/*.hpp \
+            lib/pb_portal/include/pb/portal/*.hpp)
+SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(UI_SRC) $(PORTAL_SRC) $(HEADERS) test/host/test_main.cpp \
             test/host/test_mcp.cpp test/host/test_memory.cpp test/host/test_tls.cpp test/host/test_ui.cpp \
+            test/host/test_portal.cpp \
             tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
             tools/pbsim/tls_stream.hpp tools/pbbench/pbbench.cpp $(SHOTS_SRC) \
             $(wildcard tools/pbshots/*.hpp) src/main.cpp
@@ -39,7 +42,7 @@ CROSSPOINT_DIR ?= build/crosspoint
 .PHONY: all test e2e sim bench shots brand site tidy lint format format-check scan clean
 
 all: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/test_ui \
-     $(BUILD)/pbcard $(BUILD)/pbsim
+     $(BUILD)/test_portal $(BUILD)/pbcard $(BUILD)/pbsim
 
 $(MBEDTLS_LIBS) &:
 	bash tools/fetch-mbedtls.sh $(MBEDTLS_DIR)
@@ -59,6 +62,14 @@ $(BUILD)/test_memory: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) test/host/test_memory.cp
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) \
 	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) test/host/test_memory.cpp -o $@
 
+# The web portal (Loop 014): login, session, request guard, note check, routes,
+# and the contract exchanges of test/fixtures/portal-api.
+$(BUILD)/test_portal: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PORTAL_SRC) test/host/test_portal.cpp $(HEADERS) \
+                      $(wildcard test/fixtures/portal-api/*.json)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) \
+	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PORTAL_SRC) test/host/test_portal.cpp -o $@
+
 $(BUILD)/test_ui: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(UI_SRC) test/host/test_ui.cpp $(HEADERS)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) \
@@ -69,11 +80,11 @@ $(BUILD)/test_tls: $(CORE_SRC) $(MCP_SRC) $(TLS_SRC) test/host/test_tls.cpp $(HE
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) $(TLS_INC) \
 	  $(CORE_SRC) $(MCP_SRC) $(TLS_SRC) test/host/test_tls.cpp $(MBEDTLS_LIBS) -o $@
 
-$(BUILD)/pbsim: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
+$(BUILD)/pbsim: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(PORTAL_SRC) tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
                 tools/pbsim/tls_stream.hpp $(HEADERS) $(MBEDTLS_LIBS)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(TLS_INC) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) \
-	  tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp $(MBEDTLS_LIBS) -o $@
+	  $(PORTAL_SRC) tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp $(MBEDTLS_LIBS) -o $@
 
 # Index benchmark on synthetic notes (no sanitizers: it measures time).
 $(BUILD)/pbbench: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) tools/pbbench/pbbench.cpp $(HEADERS)
@@ -111,12 +122,13 @@ $(BUILD)/pbcard: $(CORE_SRC) tools/pbcard/pbcard.cpp $(HEADERS)
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(CORE_SRC) tools/pbcard/pbcard.cpp -o $@
 
 test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/test_ui \
-      $(BUILD)/pbcard
+      $(BUILD)/test_portal $(BUILD)/pbcard
 	$(abspath $(BUILD))/test_core
 	$(abspath $(BUILD))/test_mcp
 	$(abspath $(BUILD))/test_memory
 	$(abspath $(BUILD))/test_tls
 	$(abspath $(BUILD))/test_ui
+	$(abspath $(BUILD))/test_portal test/fixtures/portal-api
 	bash tools/check-log-secrets.sh
 	python3 -I test/tools/test_flashimg.py
 	$(abspath $(BUILD))/pbcard check test/fixtures/card-good
@@ -125,13 +137,13 @@ test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tl
 # Lint = strict compile of every translation unit with all warnings as errors.
 lint: $(MBEDTLS_LIBS)
 	$(CXX) $(CXXSTD) $(WARN) -fsyntax-only $(INCLUDES) $(TLS_INC) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) \
-	  $(UI_SRC) test/host/test_main.cpp test/host/test_mcp.cpp test/host/test_memory.cpp test/host/test_tls.cpp \
-	  test/host/test_ui.cpp tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
+	  $(UI_SRC) $(PORTAL_SRC) test/host/test_main.cpp test/host/test_mcp.cpp test/host/test_memory.cpp \
+	  test/host/test_tls.cpp test/host/test_ui.cpp test/host/test_portal.cpp tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
 	  tools/pbbench/pbbench.cpp
 
 # Static analysis (clang-tidy 19, config in .clang-tidy) of Pocket Brain's own code.
 CLANG_TIDY ?= clang-tidy
-TIDY_SRC := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(UI_SRC) tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
+TIDY_SRC := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(UI_SRC) $(PORTAL_SRC) tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
             tools/pbcard/pbcard.cpp tools/pbbench/pbbench.cpp
 tidy: $(MBEDTLS_LIBS)
 	$(CLANG_TIDY) --quiet $(TIDY_SRC) -- $(CXXSTD) $(INCLUDES) $(TLS_INC)
@@ -139,11 +151,21 @@ tidy: $(MBEDTLS_LIBS)
 # End-to-end: real HTTP requests (curl) against the running simulator.
 e2e: $(BUILD)/pbsim
 	bash test/e2e/pbsim_e2e.sh $(BUILD)/pbsim
+	bash test/e2e/portal_e2e.sh $(BUILD)/pbsim
+
+# Optional: the web portal in a real browser (headless Chromium through the
+# Playwright Python module, which this repository does not install). Not run by CI.
+PYTHON ?= python3
+.PHONY: portal-probe
+portal-probe: $(BUILD)/pbsim
+	$(PYTHON) test/e2e/portal_browser_probe.py $(BUILD)/pbsim
 
 # Run the simulator interactively (https://127.0.0.1:8765, data in build/pbsim/).
+# SIM_ARGS adds options, for example SIM_ARGS="--portal-page test/e2e/portal_probe.html".
+SIM_ARGS ?=
 sim: $(BUILD)/pbsim
 	@mkdir -p build/pbsim
-	$(abspath $(BUILD))/pbsim --card build/pbsim/card --state build/pbsim/tokens.json
+	$(abspath $(BUILD))/pbsim --card build/pbsim/card --state build/pbsim/tokens.json $(SIM_ARGS)
 
 format:
 	$(CLANG_FORMAT) -i $(SOURCES)

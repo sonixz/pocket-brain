@@ -1,0 +1,210 @@
+{
+  "schema": "pocket-brain-portal-fixture/1",
+  "name": "A program (the Desktop Hub) signs in with the same code",
+  "about": "With \"transport\": \"bearer\" the token comes back once in the body and is then sent in Authorization. No cookie is set and no CSRF token is needed. One session at a time.",
+  "card": {
+    "Projects/plan.md": "# Plan\nShip the portal.\n",
+    "Areas/garden.md": "---\ntitle: Garden\ntags: [home]\n---\nWater the tomatoes every morning.\n",
+    "Inbox/idea.md": "An idea, not sorted yet.\n"
+  },
+  "steps": [
+    {
+      "note": "the code, asked for as a bearer token",
+      "device": [
+        "open_login"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "{{code}}",
+          "transport": "bearer"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Set-Cookie": null
+        },
+        "body": {
+          "authenticated": true,
+          "transport": "bearer",
+          "token": "{{session}}",
+          "csrf": "{{csrf}}"
+        }
+      }
+    },
+    {
+      "note": "Authorization alone is enough",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 3
+        }
+      }
+    },
+    {
+      "note": "a second sign-in, with a new code",
+      "device": [
+        "open_login"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "{{code}}",
+          "transport": "bearer"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "token": "{{second}}"
+        }
+      }
+    },
+    {
+      "note": "it ended the first session",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "unauthorized"
+        }
+      }
+    },
+    {
+      "note": "the second one works",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{second}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 3
+        }
+      }
+    },
+    {
+      "note": "a lowercase code with a hyphen is the same code (shown here with a wrong one)",
+      "device": [
+        "open_login"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "zzzz-zzzz",
+          "transport": "bearer"
+        }
+      },
+      "response": {
+        "status": 403,
+        "body": {
+          "error": "wrong_code",
+          "attempts_left": 4
+        }
+      }
+    },
+    {
+      "note": "an unknown transport is refused before the code is tried",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "{{code}}",
+          "transport": "query"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "bad_request"
+        }
+      }
+    },
+    {
+      "note": "signing out sets no cookie",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/logout",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{second}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Set-Cookie": null
+        },
+        "body": {
+          "authenticated": false
+        }
+      }
+    },
+    {
+      "note": "and the token is dead",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{second}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "unauthorized"
+        }
+      }
+    }
+  ]
+}

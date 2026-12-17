@@ -1,0 +1,444 @@
+{
+  "schema": "pocket-brain-portal-fixture/1",
+  "name": "Check a note before importing it; correct a Pocket Habit day",
+  "about": "import/check answers 200 and writes nothing: \"ok\" says whether notes/write would take the note. Notes under Areas/Habits/ must be the kind their file name says.",
+  "card": {
+    "Projects/plan.md": "# Plan\nShip the portal.\n",
+    "Areas/garden.md": "---\ntitle: Garden\ntags: [home]\n---\nWater the tomatoes every morning.\n",
+    "Inbox/idea.md": "An idea, not sorted yet.\n",
+    "Areas/Habits/2026-12/2026-12-16-day.md": "---\ntitle: Day 2026-12-16\ntype: habit-day\ndate: 2026-12-16\ntime: \"09:00\"\nsleep_hours: 7\nexercise: 30\ntags: [habits]\n---\n# Day 2026-12-16\n"
+  },
+  "steps": [
+    {
+      "note": "sign in",
+      "device": [
+        "open_login"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "{{code}}",
+          "transport": "bearer"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "token": "{{session}}"
+        }
+      }
+    },
+    {
+      "note": "a new note without front matter: accepted, with a remark",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Inbox/import.md",
+          "content": "# Imported\nText.\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "kind": "markdown",
+          "warnings": [
+            "{{any}}"
+          ],
+          "exists": false,
+          "same": false,
+          "current_revision": null,
+          "revision": "ad8584073f1655cb2f1e42c142e20bef1dac6f30f2225cdb4ef48b61a2427b88"
+        }
+      }
+    },
+    {
+      "note": "with front matter: no remark",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Inbox/import.md",
+          "content": "---\ntitle: Garden\ntags: [home]\n---\nWater the tomatoes every morning.\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "note": "the card already holds exactly this note",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md",
+          "content": "# Plan\nShip the portal.\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "exists": true,
+          "same": true,
+          "current_revision": "191168be1a397155da6deeb2ef48dd28cc52605b4514adb203a01984f13ee8ed"
+        }
+      }
+    },
+    {
+      "note": "the card holds another version: importing needs base_revision",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md",
+          "content": "# Plan\nShip the portal, after the tests.\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "exists": true,
+          "same": false,
+          "current_revision": "191168be1a397155da6deeb2ef48dd28cc52605b4514adb203a01984f13ee8ed"
+        }
+      }
+    },
+    {
+      "note": "front matter that never closes",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Inbox/open.md",
+          "content": "---\ntitle: open\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": false,
+          "code": "bad_front_matter",
+          "message": "{{any}}"
+        }
+      }
+    },
+    {
+      "note": "a file that is not a JSON document",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Resources/data.json",
+          "content": "{oops"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": false,
+          "code": "bad_json"
+        }
+      }
+    },
+    {
+      "note": "a path outside the notebook: refused, and nothing is said about the card",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": ".pocketbrain/tokens.md",
+          "content": "x"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": false,
+          "code": "bad_path",
+          "exists": false
+        }
+      }
+    },
+    {
+      "note": "a check-in under its own date",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Areas/Habits/2026-12/2026-12-14-0742.md",
+          "content": "---\ntitle: Check-in 2026-12-14 07:42\ntype: checkin\ndate: 2026-12-14\ntime: \"07:42\"\nenergy: 7\nrecovery: 6\nmood: 8\nmotivation: 5\ntags: [checkin, habits]\n---\n# Check-in 2026-12-14 07:42\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "kind": "habit-checkin"
+        }
+      }
+    },
+    {
+      "note": "the same check-in under another date",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Areas/Habits/2026-12/2026-12-15-0742.md",
+          "content": "---\ntitle: Check-in 2026-12-14 07:42\ntype: checkin\ndate: 2026-12-14\ntime: \"07:42\"\nenergy: 7\nrecovery: 6\nmood: 8\nmotivation: 5\ntags: [checkin, habits]\n---\n# Check-in 2026-12-14 07:42\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": false,
+          "code": "bad_habit_note"
+        }
+      }
+    },
+    {
+      "note": "a month folder that disagrees with the file name",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Areas/Habits/2026-11/2026-12-14-0742.md",
+          "content": "---\ntitle: Check-in 2026-12-14 07:42\ntype: checkin\ndate: 2026-12-14\ntime: \"07:42\"\nenergy: 7\nrecovery: 6\nmood: 8\nmotivation: 5\ntags: [checkin, habits]\n---\n# Check-in 2026-12-14 07:42\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": false,
+          "code": "bad_habit_path"
+        }
+      }
+    },
+    {
+      "note": "free text under the habit folder",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Areas/Habits/2026-12/2026-12-14-0742.md",
+          "content": "# My thoughts\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": false,
+          "code": "bad_habit_note"
+        }
+      }
+    },
+    {
+      "note": "an agent's habit log",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Areas/Habits/2026-12/2026-12-14-1830-log.md",
+          "content": "---\ntitle: Habits 2026-12-14 18:30\ntype: habit-log\ndate: 2026-12-14\ntime: \"18:30\"\nexercise: 30\nalcohol: 1\nsource: Claude\ntags: [habits]\n---\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "kind": "habit-log"
+        }
+      }
+    },
+    {
+      "note": "a habit configuration",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Areas/Habits/config/habits-2026-12-10-0800.md",
+          "content": "---\ntitle: Habits to track\ntype: habit-config\ndate: 2026-12-10\ntime: \"08:00\"\nhabits: [exercise, alcohol, projects]\nlabels: [Exercise, Alcohol, Personal projects]\nunits: [minutes, count, minutes]\ntags: [habits]\n---\n# Habits to track\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "kind": "habit-config"
+        }
+      }
+    },
+    {
+      "note": "a configuration under a name of its own would stay in force for ever: refused",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/import/check",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Areas/Habits/config/zzz.md",
+          "content": "---\ntitle: Habits to track\ntype: habit-config\ndate: 2026-12-10\ntime: \"08:00\"\nhabits: [exercise, alcohol, projects]\nlabels: [Exercise, Alcohol, Personal projects]\nunits: [minutes, count, minutes]\ntags: [habits]\n---\n# Habits to track\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ok": false,
+          "code": "bad_habit_path"
+        }
+      }
+    },
+    {
+      "note": "read the day note the device wrote",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/read",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Areas/Habits/2026-12/2026-12-16-day.md"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "revision": "817d7a76a924bfe7e7a65f8828755b271440a460f3f92ccc8272796fe5542f1f",
+          "content": "---\ntitle: Day 2026-12-16\ntype: habit-day\ndate: 2026-12-16\ntime: \"09:00\"\nsleep_hours: 7\nexercise: 30\ntags: [habits]\n---\n# Day 2026-12-16\n"
+        }
+      }
+    },
+    {
+      "note": "correct a wrong entry (30 minutes was 45)",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Areas/Habits/2026-12/2026-12-16-day.md",
+          "content": "---\ntitle: Day 2026-12-16\ntype: habit-day\ndate: 2026-12-16\ntime: \"09:00\"\nsleep_hours: 7\nexercise: 45\ntags: [habits]\n---\n# Day 2026-12-16\n",
+          "base_revision": "817d7a76a924bfe7e7a65f8828755b271440a460f3f92ccc8272796fe5542f1f"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "kind": "habit-day",
+          "created": false,
+          "previous_kept": true,
+          "revision": "b8460649754b7bf7b2b58bc67468146740995ac198019b4726cca111dd2baf65"
+        }
+      }
+    },
+    {
+      "note": "a day note that is no longer one is refused",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Areas/Habits/2026-12/2026-12-16-day.md",
+          "content": "# Day\n",
+          "base_revision": "b8460649754b7bf7b2b58bc67468146740995ac198019b4726cca111dd2baf65"
+        }
+      },
+      "response": {
+        "status": 422,
+        "body": {
+          "error": "invalid_note",
+          "code": "bad_habit_note"
+        }
+      }
+    }
+  ]
+}

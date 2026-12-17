@@ -7,7 +7,13 @@
 // `revoke <id>`, `help`, `quit`.
 //
 // Usage: pbsim [--host 127.0.0.1] [--port 8765] [--card DIR] [--state FILE]
-//              [--advertise HOST]
+//              [--advertise HOST] [--portal-page FILE] [--max-header-bytes N]
+//              [--idle-stop-s N]
+// The web portal (lib/pb_portal) answers under /portal: type `portal` to show a
+// sign-in code, `portal-off` to disconnect. --portal-page gives the page to
+// serve; --max-header-bytes refuses larger request headers with 431, as the
+// reader's web server does at its own limit; --idle-stop-s stops the simulator
+// after that long without activity, as the reader will stop its server.
 // Defaults bind to 127.0.0.1 only. HTTPS only: the simulator makes its own
 // P-256 key and self-signed certificate (identity.pem next to the state file,
 // mode 0600) and prints the pin agents use. Tokens and the private key are
@@ -32,6 +38,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -42,6 +49,7 @@
 #include "pb/mcp/rate_limit.hpp"
 #include "pb/memory/engine.hpp"
 #include "pb/memory/memory_tools.hpp"
+#include "pb/portal/service.hpp"
 #include "pb/tls/identity.hpp"
 #include "tls_stream.hpp"
 
@@ -103,6 +111,18 @@ const char* reason(int status) {
       return "Payload Too Large";
     case 415:
       return "Unsupported Media Type";
+    case 421:
+      return "Misdirected Request";
+    case 422:
+      return "Unprocessable Content";
+    case 429:
+      return "Too Many Requests";
+    case 431:
+      return "Request Header Fields Too Large";
+    case 500:
+      return "Internal Server Error";
+    case 503:
+      return "Service Unavailable";
     default:
       return "Error";
   }
@@ -116,7 +136,8 @@ std::string lower(std::string text) {
 }
 
 // Reads one HTTP/1.1 request. Returns false on malformed or oversized input.
-bool read_request(pbsim::TlsStream& stream, HttpRequest& request) {
+// `header_bytes` gets the size of the header lines, without the request line.
+bool read_request(pbsim::TlsStream& stream, HttpRequest& request, std::size_t& header_bytes) {
   std::string data;
   char buffer[4096];
   std::size_t header_end = std::string::npos;
@@ -133,6 +154,7 @@ bool read_request(pbsim::TlsStream& stream, HttpRequest& request) {
   std::istringstream head(data.substr(0, header_end));
   std::string line;
   std::getline(head, line);
+  header_bytes = header_end > line.size() ? header_end - line.size() - 1 : 0;
   if (!line.empty() && line.back() == '\r') {
     line.pop_back();
   }
@@ -158,7 +180,8 @@ bool read_request(pbsim::TlsStream& stream, HttpRequest& request) {
     if (name == "content-length") {
       char* end = nullptr;
       const unsigned long parsed = std::strtoul(value.c_str(), &end, 10);
-      if (end == value.c_str() || parsed > HttpService::kMaxBodyBytes + 1) {
+      // The portal takes larger bodies than /mcp; each service checks its own limit.
+      if (end == value.c_str() || parsed > pb::portal::kMaxPortalBodyBytes + 1) {
         return false;
       }
       content_length = parsed;
@@ -195,7 +218,10 @@ struct Options {
   std::string advertise;
   fs::path card = "pbsim-card";
   fs::path state = "pbsim-tokens.json";
-  std::string pin;  // filled at start from the identity
+  std::string pin;                   // filled at start from the identity
+  fs::path portal_page;              // "" = the portal answers, without a page
+  std::size_t max_header_bytes = 0;  // 0 = no limit below the simulator's own 16 KB
+  std::uint64_t idle_stop_s = 0;     // 0 = never stop on its own
 };
 
 bool parse_options(int argc, char** argv, Options& options) {
@@ -219,6 +245,19 @@ bool parse_options(int argc, char** argv, Options& options) {
       options.state = value;
     } else if (arg == "--advertise") {
       options.advertise = value;
+    } else if (arg == "--portal-page") {
+      options.portal_page = value;
+    } else if (arg == "--max-header-bytes" || arg == "--idle-stop-s") {
+      char* end = nullptr;
+      const unsigned long number = std::strtoul(value.c_str(), &end, 10);
+      if (end == value.c_str() || *end != '\0') {
+        return false;
+      }
+      if (arg == "--idle-stop-s") {
+        options.idle_stop_s = number;
+      } else {
+        options.max_header_bytes = number;
+      }
     } else {
       return false;
     }
@@ -288,12 +327,54 @@ bool load_or_create_identity(const fs::path& file, pb::mcp::RandomSource& random
   return true;
 }
 
+// After a note was written through the portal, the search index follows. The
+// simulator simply reads the card again; the reader will update one entry.
+class RebuildingIndexer : public pb::portal::NoteIndexer {
+ public:
+  explicit RebuildingIndexer(pb::memory::MemoryEngine& memory) : memory_(memory) {}
+  void note_written(std::string_view, std::string_view) override { memory_.rebuild(); }
+
+ private:
+  pb::memory::MemoryEngine& memory_;
+};
+
+std::optional<pb::memory::LocalStamp> local_now() {
+  const std::time_t now = std::time(nullptr);
+  std::tm local{};
+  if (::localtime_r(&now, &local) == nullptr) {
+    return std::nullopt;
+  }
+  return pb::memory::LocalStamp{local.tm_year + 1900, local.tm_mon + 1, local.tm_mday,
+                                local.tm_hour, local.tm_min};
+}
+
 void device_command(const std::string& line, TokenStore& tokens, PairingManager& pairing,
-                    const Options& options, bool& running) {
+                    pb::portal::PortalAuth& portal_auth, const Options& options, bool& running) {
   std::istringstream in(line);
   std::string command;
   in >> command;
-  if (command == "pair") {
+  if (command == "portal") {
+    const pb::portal::LoginWindow window = portal_auth.open_login();
+    const std::string shown = window.code.substr(0, 4) + "-" + window.code.substr(4);
+    std::printf(
+        "[device] Portal sign-in open for %llu s. Code: %s\n"
+        "[device] QR payload: https://%s:%u/portal#code=%s\n",
+        static_cast<unsigned long long>(pb::portal::kLoginWindowMs / 1000), shown.c_str(),
+        options.advertise.c_str(), options.port, shown.c_str());
+  } else if (command == "portal-off") {
+    portal_auth.close_login();
+    portal_auth.end_session();
+    std::puts("[device] Portal disconnected.");
+  } else if (command == "portal-status") {
+    const pb::portal::SessionStatus status = portal_auth.status();
+    if (status.active) {
+      std::printf("[device] Portal session open, %llu s before it ends if nothing is asked.\n",
+                  static_cast<unsigned long long>(status.idle_left_ms / 1000));
+    } else {
+      std::puts(portal_auth.login_open() ? "[device] Portal waiting for its code."
+                                         : "[device] Portal: nobody signed in.");
+    }
+  } else if (command == "pair") {
     const PairingStart start = pairing.start();
     std::printf("[device] Pairing open for %llu s. Code: %s\n[device] QR payload: %s\n",
                 static_cast<unsigned long long>(kPairingWindowMs / 1000), start.code.c_str(),
@@ -355,7 +436,7 @@ void device_command(const std::string& line, TokenStore& tokens, PairingManager&
   } else if (!command.empty()) {
     std::puts(
         "[device] Commands: pair, pending, approve [read|write...], deny, tokens, "
-        "revoke <id>, quit");
+        "revoke <id>, portal, portal-off, portal-status, quit");
   }
   std::fflush(stdout);
 }
@@ -367,7 +448,8 @@ int main(int argc, char** argv) {
   if (!parse_options(argc, argv, options)) {
     std::fprintf(stderr,
                  "usage: pbsim [--host 127.0.0.1] [--port 8765] [--card DIR] [--state FILE] "
-                 "[--advertise HOST]\n");
+                 "[--advertise HOST] [--portal-page FILE] [--max-header-bytes N] "
+                 "[--idle-stop-s N]\n");
     return 2;
   }
   std::signal(SIGPIPE, SIG_IGN);
@@ -411,6 +493,32 @@ int main(int argc, char** argv) {
   pb::mcp::AuthRateLimiter limiter(clock);
   http.set_rate_limiter(&limiter);
 
+  // The web portal: its own door, its own session, its own back-off.
+  pb::portal::PortalAuth portal_auth(random, clock);
+  pb::portal::PortalConfig portal_config;
+  const std::string port_text = ":" + std::to_string(options.port);
+  portal_config.guard.hosts = {options.advertise + port_text, "localhost" + port_text,
+                               "127.0.0.1" + port_text, "pocketbrain.local" + port_text};
+  portal_config.firmware = "pbsim";
+  pb::portal::PortalService portal(portal_auth, store, store, portal_config);
+  pb::mcp::AuthRateLimiter portal_limiter(clock);
+  portal.set_rate_limiter(&portal_limiter);
+  RebuildingIndexer portal_indexer(memory);
+  portal.set_indexer(&portal_indexer);
+  portal.set_local_clock(local_now);
+  pb::portal::IdleStop idle(clock, options.idle_stop_s * 1000);
+  portal.set_idle_stop(&idle);
+  if (!options.portal_page.empty()) {
+    std::ifstream page_in(options.portal_page, std::ios::binary);
+    std::stringstream page_text;
+    page_text << page_in.rdbuf();
+    if (!page_in || page_text.str().empty()) {
+      std::fprintf(stderr, "error: cannot read portal page %s\n", options.portal_page.c_str());
+      return 2;
+    }
+    portal.set_page(pb::portal::page_from_html(page_text.str()));
+  }
+
   const int listener = ::socket(AF_INET, SOCK_STREAM, 0);
   if (listener < 0) {
     std::perror("error: socket");
@@ -434,11 +542,19 @@ int main(int argc, char** argv) {
               identity_file.c_str());
   std::printf("pbsim: card folder %s, %zu note(s) indexed, %zu skipped, %zu paired agent(s).\n",
               options.card.c_str(), indexed.indexed, indexed.skipped, tokens.list().size());
+  std::printf("pbsim: web portal at https://%s:%u/portal (%s), type `portal` for a sign-in code.\n",
+              options.advertise.c_str(), options.port,
+              options.portal_page.empty() ? "no page given" : "page loaded");
   std::puts("pbsim: type `help` for device commands.");
 
   bool running = true;
   bool stdin_open = true;
   while (running) {
+    if (options.idle_stop_s != 0 && idle.due()) {
+      std::printf("[device] Nothing asked for %llu s: the server and Wi-Fi stop.\n",
+                  static_cast<unsigned long long>(options.idle_stop_s));
+      break;
+    }
     pollfd fds[2] = {{listener, POLLIN, 0}, {STDIN_FILENO, POLLIN, 0}};
     const nfds_t count = stdin_open ? 2 : 1;
     if (::poll(fds, count, 1000) < 0) {
@@ -450,7 +566,8 @@ int main(int argc, char** argv) {
     if (stdin_open && (fds[1].revents & (POLLIN | POLLHUP)) != 0) {
       std::string line;
       if (std::getline(std::cin, line)) {
-        device_command(line, tokens, pairing, options, running);
+        idle.activity();  // a key press on the device
+        device_command(line, tokens, pairing, portal_auth, options, running);
       } else {
         stdin_open = false;  // keep serving without a terminal
       }
@@ -477,17 +594,29 @@ int main(int argc, char** argv) {
       HttpRequest request;
       request.client = peer_text;
       HttpResponse response;
-      if (read_request(stream, request)) {
-        response = http.handle(request);
-      } else {
+      std::size_t header_bytes = 0;
+      if (!read_request(stream, request, header_bytes)) {
         response.status = 400;
         response.body = "{\"error\":\"bad_request\"}";
+      } else if (options.max_header_bytes != 0 && header_bytes > options.max_header_bytes) {
+        response.status = 431;
+        response.body = "{\"error\":\"headers_too_large\"}";
+      } else if (pb::portal::PortalService::owns(request.path)) {
+        response = portal.handle(request);
+      } else {
+        response = http.handle(request);
+        if (request.path == "/mcp" && request.method == "POST" && response.status == 200) {
+          idle.activity();  // an agent with a valid token is at work
+        }
       }
       stream.write_all(serialize(response));
       stream.close_notify();
       ::close(client);
       std::printf("[http] %s %s -> %d\n", request.method.c_str(), request.path.c_str(),
                   response.status);
+      if (pb::portal::PortalService::owns(request.path)) {
+        std::printf("[portal] request headers: %zu bytes\n", header_bytes);
+      }
       const auto pending = pairing.pending();
       if (request.path == "/pair" && response.status == 202 && pending) {
         std::printf("[device] \"%s\" asks for %s. Type approve [read|write...] or deny.\n",
