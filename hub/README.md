@@ -17,7 +17,7 @@ python -m pocket_hub serve
 
 The terminal prints one address, `http://127.0.0.1:8780/?t=…`. Open it: the page sets a session cookie and drops the key from the address. The key changes at every launch. Do not share it.
 
-Options: `--port 0` picks any free port, `--scenario none|x4pro|download|two|busy` sets the simulated readers at start. From the repository root, `make hub` does the same as the command above.
+Options: `--port 8795` uses that port (when another Hub already runs on 8780, for example), `--port 0` picks any free port, `--scenario none|x4pro|download|two|busy` sets the simulated readers at start. From the repository root, `make hub` does the same as the command above.
 
 ## What you see
 

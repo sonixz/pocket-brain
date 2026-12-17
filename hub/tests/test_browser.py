@@ -151,6 +151,15 @@ FOCUS_RING_JS = """
 """
 
 
+# A page opened by hand must not take its language or its theme from the machine that runs the
+# tests: on a computer set to French the page would, rightly, answer in French.
+ENGLISH_LIGHT_DESKTOP: dict[str, Any] = {
+    "viewport": {"width": 1280, "height": 800},
+    "locale": "en-US",
+    "color_scheme": "light",
+}
+
+
 def start_hub(scenario: str = "x4pro") -> tuple[HubServer, OperationsService]:
     source = SimulatedSource(scenario)
     ops = OperationsService(source=source)
@@ -465,7 +474,7 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.active(page), "bk-device")
 
     def test_countdown_reaches_zero_and_the_page_says_expired(self) -> None:
-        context = self.browser.new_context(viewport={"width": 1280, "height": 800})
+        context = self.browser.new_context(**ENGLISH_LIGHT_DESKTOP)
         self.addCleanup(context.close)
         page = context.new_page()
         page.on("pageerror", lambda err: self.problems.append(f"uncaught: {err}"))
@@ -533,7 +542,7 @@ class BrowserTests(unittest.TestCase):
     def test_a_source_the_page_does_not_know_is_never_called_a_simulation(self) -> None:
         for change in ({"device_source": "usb"}, {"hardware_actions": "enabled"}):
             with self.subTest(change=change):
-                context = self.browser.new_context(viewport={"width": 1280, "height": 800})
+                context = self.browser.new_context(**ENGLISH_LIGHT_DESKTOP)
                 self.addCleanup(context.close)
                 page = context.new_page()
                 page.on("pageerror", lambda err: self.problems.append(f"uncaught: {err}"))
@@ -790,7 +799,7 @@ class BrowserTests(unittest.TestCase):
         phone_dark = self.open(width=390, height=844, scheme="dark", locale="fr-CA")
         shot(phone_dark, "home-390-dark-fr", full=False)
 
-        gate = self.browser.new_context(viewport={"width": 1280, "height": 800}).new_page()
+        gate = self.browser.new_context(**ENGLISH_LIGHT_DESKTOP).new_page()
         self.addCleanup(gate.context.close)
         gate.goto(f"{self.base}/")
         gate.wait_for_function("() => document.fonts.status === 'loaded'")

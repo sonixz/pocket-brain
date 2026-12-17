@@ -98,11 +98,12 @@ img.phone{width:230px;max-width:100%;height:auto;border:1px solid var(--line);bo
   <tr><td>Browser: Hub stopped, then started again on the same port</td><td>passed</td><td>The real command, killed and relaunched: « The Hub is not answering. », then « This page's key is no longer valid. »; a reload gives the 401 page.</td></tr>
   <tr><td>Browser: 390 px, both languages, six sections</td><td>passed</td><td>No sideways scroll; every control at least 44 by 44 px (links inside a sentence left out).</td></tr>
   <tr><td>Browser: contrast of every text shown, both themes</td><td>passed</td><td>Every text shown in the six sections, more than 600 measurements (the test requires it); the lowest found: 6.46 to 1 (light) and 6.74 to 1 (dark). WCAG AA asks 4.5.</td></tr>
-  <tr><td>Browser: no request to another host, no console error</td><td>passed</td><td>Checked at the end of each of the 13 browser tests. A refusal's HTTP status, which Chromium logs itself, is not counted.</td></tr>
+  <tr><td>Browser: no request to another host, no console error</td><td>passed</td><td>Checked at the end of each browser test. A refusal's HTTP status, which Chromium logs itself, is not counted.</td></tr>
   <tr><td><code>make hub-lint</code>, <code>make hub-format-check</code></td><td>passed</td><td>ruff 0.8.6 clean; mypy 1.14.1 strict clean with and without Playwright installed.</td></tr>
   <tr><td><code>make scan</code></td><td>passed</td><td>Public-safety scan of the tracked files, the new ones included.</td></tr>
-  <tr><td>Native Windows</td><td>not_run</td><td>This machine has no Python on its Windows side (only the Store's placeholder). Loop 013 ran there; this loop did not.</td></tr>
-  <tr><td>CI</td><td>not_run</td><td>The branch is local: nothing was pushed. The hub job now installs Node 20; that change has not run.</td></tr>
+  <tr><td>Native Windows, <code>python -m unittest discover -s tests -t .</code></td><td>passed</td><td>Python 3.13.14 (Microsoft Store), Playwright 1.58.0, no Node: Ran 83 tests, OK (skipped=2: the screenshot test, and the page's logic tests, which need Node). The first run there failed three checks; see below. An earlier version of this page said this machine had no Python on its Windows side: that was wrong, and was corrected after the first commit.</td></tr>
+  <tr><td>Native Windows, <code>python -m pocket_hub serve --port 8795</code></td><td>passed</td><td>Started beside another Hub that was already running on the default port 8780: it answered on 127.0.0.1:8795 as version 0.2.0 and the other one was left as it was. The Hub started for this check was stopped afterwards.</td></tr>
+  <tr><td>CI on draft pull request #11 (commit 0989091)</td><td>passed</td><td>Six checks green. The hub job on Ubuntu 24.04 and on Windows (Python 3.12, Node 20.20.2): Ran 69 tests, OK (skipped=1: the browser tests, which CI does not run); format, lint and strict types clean. The step that installs Node ran there for the first time.</td></tr>
   <tr><td>Firefox, Safari, a screen reader</td><td>not_run</td><td>Chromium only. Roles, names and focus are tested; nobody listened to it.</td></tr>
   <tr><td><code>make test</code>, <code>make lint</code> (C++)</td><td>not_run</td><td>No C++ file changed.</td></tr>
   <tr><td>Any command on the reader</td><td>not_run</td><td>Forbidden in this loop, and nothing in the Hub can issue one.</td></tr>
@@ -110,6 +111,7 @@ img.phone{width:230px;max-width:100%;height:auto;border:1px solid var(--line);bo
 
 <h2>What the browser checks found</h2>
 <ul>
+  <li><strong>Three tests took their language from the machine.</strong> On Windows set to French, two tests that open a page by hand saw « ÉTAT INCONNU » and « expiré » where they expected English: the page was right, it follows the browser's language. Those pages are now opened in English and in the light theme, like the others. Found on the first native Windows run, after the first commit.</li>
   <li><strong>« Hub answering » came too early.</strong> On the first load the page said the Hub was answering before the scenarios and the limits had arrived, for a fraction of a second. It now says so only once the whole picture is in. Found because a browser test failed one run in three.</li>
   <li><strong>A five-minute plan that showed « expires in 6:02 ».</strong> The page compared the Hub's absolute expiry time with the browser's clock. On the development machine the time of day jumps by 62 seconds and back every five seconds (measured against the steady clock), so a plan stamped during a jump looked a minute longer. The countdown now runs on the browser's steady clock from the Hub's own limit. The Hub itself still measures expiry with the time of day: recorded in the backlog, not changed in this loop.</li>
 </ul>
@@ -117,8 +119,8 @@ img.phone{width:230px;max-width:100%;height:auto;border:1px solid var(--line);bo
 <h2>What is left</h2>
 <ul>
   <li>The owner's eye on the look and on the two languages; then D-036 to D-038 confirmed or changed.</li>
-  <li>The branch is local, on top of pull request #9. Pushing it and opening a pull request wait for the owner's word. Shared documents (decisions, status, backlog, tracker, this devlog's index) will need a careful merge with the reader's portal branch (pull request #10).</li>
-  <li>A run on native Windows and in Firefox; a pass with a screen reader.</li>
+  <li>The first commit of this loop (0989091) is pushed and open as draft pull request #11 on top of #9, on the owner's go. It is not merged. Shared documents (decisions, status, backlog, tracker, this devlog's index) will need a careful merge with the reader's portal branch (pull request #10).</li>
+  <li>A run in Firefox; a pass with a screen reader. Node.js on the Windows side of the development machine, so that the page's logic tests run there too.</li>
   <li>The browser tests are not in CI.</li>
   <li>The Hub's own expiry on a steady clock (see above).</li>
   <li>Still not built, as before: a real USB listing, real backups and restores, a real flash, the assistant.</li>

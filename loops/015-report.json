@@ -2,7 +2,7 @@
   "schemaVersion": "loop0.report/1",
   "projectId": "pocket-brain",
   "loopId": "loop-015",
-  "summary": "Pocket Hub's page is rebuilt as a dashboard in the look of the reader: six sections by address (Home, Device, Firmware, Backups, Assistant, Settings), a strip that says SIMULATION and « Real device: none » in every section, status cards, first steps that tick from the journal, empty and error states, disabled « later » controls with their reason, English and French, light and dark, its own typeface, nothing stored in the browser and no request to another host. What the Hub can do is unchanged: simulated readers, dry run only, no path to hardware. Built on the head of pull request #9 (87856f7) in a separate branch and worktree; committed locally, not pushed, no pull request. Checked on WSL only: 69 Python tests, 27 logic tests in Node, 14 tests in headless Chromium, and `make hub` used as written. NOT RUN: native Windows, CI, any browser but Chromium, a screen reader. The look (D-038) and the two languages are proposals the owner has not seen; the owner's mission message was taken as the go, he was not asked a second time.",
+  "summary": "Pocket Hub's page is rebuilt as a dashboard in the look of the reader: six sections by address (Home, Device, Firmware, Backups, Assistant, Settings), a strip that says SIMULATION and « Real device: none » in every section, status cards, first steps that tick from the journal, empty and error states, disabled « later » controls with their reason, English and French, light and dark, its own typeface, nothing stored in the browser and no request to another host. What the Hub can do is unchanged: simulated readers, dry run only, no path to hardware. Built on the head of pull request #9 (87856f7) in a separate branch and worktree; commit 0989091 was pushed on the owner's go and is open as draft pull request #11 on top of #9, not merged; a follow-up commit (a fix to three browser tests and corrections to this report) is local. Checked on WSL (69 Python tests, 27 logic tests in Node, 14 tests in headless Chromium, `make hub` used as written), on native Windows (83 tests, the logic tests skipped for want of Node) and in CI (six checks green on 0989091). NOT RUN: any browser but Chromium, a screen reader. The look (D-038) and the two languages are proposals the owner has not seen; the owner's mission message was taken as the go, he was not asked a second time.",
   "delivered": [
     "A new page (hub/pocket_hub/web): index.html with six sections reachable at #/home, #/device, #/firmware, #/backups, #/assistant, #/settings; a sidebar with the Pocket Brain mark and the name Pocket Hub; on a phone a row of section pills that scrolls.",
     "The mode strip, outside the sections so that it is in every one and stays at the top while scrolling: « SIMULATION · Hardware actions are disabled in this version. » and « REAL DEVICE · None. This version never looks at USB. ». One function (core.sourceMode) answers simulation only when the Hub reports a simulated source and disabled hardware actions; anything else is « Unknown state », every device « Unverified », rehearsals off. The page has no word for « real ».",
@@ -16,7 +16,8 @@
     "Server, additive only: GET /api/rules (the constants operations.py checks), four more files in the exact static list (core.mjs, strings.mjs, icon.svg, the font), font-src 'self' in the policy, an HTML page instead of one line of text when the key is missing, version 0.2.0. No new import, no new executor.",
     "Tests in three layers: the page as written and the widened guards (Python, 26 new tests); the page's reasoning and words (27 tests for Node's built-in runner, started by a Python test, skipped without Node except in CI); the page in Chromium against a real Hub (14 tests with Playwright, optional, not in CI).",
     "Documents: hub/README.md rewritten; ARCHITECTURE.md (Hub section: two new diagrams with their explanations, four new rules); DECISIONS.md D-036 to D-038; docs/brand.md (a Pocket Hub section marked proposed); STATUS.md; BACKLOG.md; README.md; docs/development.md; loops/TRACKER.md; devlog/loop-015.html with 13 screenshots of the real page, linked from devlog/index.html.",
-    "Two defects found by the browser tests and fixed in the page: « Hub answering » shown before the first full load had finished; a plan's countdown that depended on the time of day (it showed « expires in 6:02 » for a five-minute plan when the machine's clock jumped)."
+    "Two defects found by the browser tests and fixed in the page: « Hub answering » shown before the first full load had finished; a plan's countdown that depended on the time of day (it showed « expires in 6:02 » for a five-minute plan when the machine's clock jumped).",
+    "Follow-up after the first native Windows run: three pages that the browser tests open by hand now fix their language and their theme instead of taking them from the machine (on Windows set to French, three checks expected English and saw French; the page was right)."
   ],
   "changedFiles": [
     ".github/workflows/ci.yml",
@@ -73,7 +74,8 @@
     "D-038 · The look: the reader's ink and paper, a checkerboard for what is simulated, a dashed line for what is not built. Proposed; the mark, colours, typeface and drawn reader are D-033's, the rest is not an official identity and the owner has not seen it.",
     "Assumption, to be confirmed: the method asks for a « Go? » after the mission. The owner's message asked for the work in automatic mode (« AUTO local »), so it was taken as the go and he was not asked again.",
     "Coordination: loop number 015 and decision numbers D-036 to D-038 were taken because 013 is pull request #9 (agent A), 014 and D-040 to D-045 are the reader's portal (agent B, pull request #10). The branch was fast-forwarded to the head of pull request #9 (87856f7) before any change; agent A's session was idle and its worktree clean.",
-    "Not done on purpose: no push, no pull request, no merge, nothing on main; nothing under firmware/ or lib/ touched; no device command of any kind; the Hub's expiry logic (agent A's operations.py) left as it is although a weakness was found in it."
+    "Publication: commit 0989091 was pushed and opened as draft pull request #11 on top of #9 on the owner's go of 2026-12-17 (« pousser ta branche et ouvrir une PR brouillon basée sur PR #9 … sans fusion »). No merge, nothing on main; nothing under firmware/ or lib/ touched; no device command of any kind; the Hub's expiry logic (agent A's operations.py) left as it is although a weakness was found in it.",
+    "Correction: the first version of this report said the development machine had no Python on its Windows side. That was wrong when it was written: Python 3.13 from the Microsoft Store and Playwright 1.58.0 are there. Found while checking the Windows path for the owner; the native Windows run was then done and is reported below."
   ],
   "tests": [
     {
@@ -149,22 +151,27 @@
     {
       "command": "make scan",
       "result": "passed",
-      "notes": "scan: 315 files clean, the new files included."
+      "notes": "scan: 316 files clean, the new files and this report included."
     },
     {
       "command": "Diagram lint (loop0 lint_diagrams) on the three Hub diagrams of ARCHITECTURE.md",
       "result": "passed",
-      "notes": "3 diagrams, no issue. Not rendered on github.com: the branch is not pushed."
+      "notes": "3 diagrams, no issue. Not looked at as rendered on github.com."
     },
     {
-      "command": "Native Windows (python -m unittest discover -s tests -t .)",
-      "result": "not_run",
-      "notes": "This machine has no Python and no Node on its Windows side, only the Microsoft Store placeholder. Loop 013 ran there; this loop did not."
+      "command": "Native Windows: python -m unittest discover -s tests -t . (in hub\\, Python 3.13.14 from the Microsoft Store, Playwright 1.58.0, no Node)",
+      "result": "passed",
+      "notes": "Ran 83 tests, OK (skipped=2: the screenshot test, and the page's logic tests because Node.js is not installed there). 13 tests drove the page in Chromium on Windows. The first run, on commit 0989091, failed 3 checks in 2 tests: the pages they open by hand took the machine's language (French) and the tests expected English. Fixed in the tests in the follow-up commit; this result is with that fix."
     },
     {
-      "command": "CI (GitHub Actions, job hub on Ubuntu and Windows)",
-      "result": "not_run",
-      "notes": "Nothing was pushed. The job now installs Node 20 with actions/setup-node; that change has never run."
+      "command": "Native Windows: python -m pocket_hub serve --port 8795 (beside another Hub already on port 8780)",
+      "result": "passed",
+      "notes": "Answered on 127.0.0.1:8795 with « Server: PocketHub/0.2.0 », status 401 without the key and its static files; the Hub of pull request #9 on port 8780 (version 0.1.0) kept answering and was not touched. The process started for this check was stopped by its own id. The same Hub started under WSL on 8795 was also reachable from Windows."
+    },
+    {
+      "command": "CI on draft pull request #11, commit 0989091 (GitHub Actions run 50151354140)",
+      "result": "passed",
+      "notes": "Six checks, all green: Pocket Hub on ubuntu-24.04 and on windows-2025 (Python 3.12, Node 20.20.2: 13 files already formatted, ruff clean, mypy strict clean, Ran 69 tests, OK, skipped=1 for the browser tests), format-lint-test-scan, the two firmware builds (built, never uploaded), gitleaks. The follow-up commit is not pushed and has not run in CI."
     },
     {
       "command": "Firefox, Safari, a screen reader, the owner's own screen",
@@ -183,26 +190,26 @@
     }
   ],
   "blockers": [
-    "None for the work itself. Coordination: the base (pull request #9) was reachable and stable, so no Hub file was changed blind. Pushing this branch and opening a pull request were not asked for and wait for the owner's word.",
+    "None for the work itself. The go covered one publication only (« uniquement cette publication »), so the follow-up commit stays local until the owner says to push it.",
     "When the branches meet: DECISIONS.md, STATUS.md, BACKLOG.md, ARCHITECTURE.md, loops/TRACKER.md, devlog/index.html and .github/workflows/ci.yml are also changed by pull request #10 (the reader's portal). The changes are in different sections, but the merge must be done by hand, not by taking one side."
   ],
   "remainingWork": [
     "Owner: look at the page on his own screen; confirm or change D-036 (what is proposed in it), D-037 (two languages) and D-038 (the look).",
-    "Owner: say whether to push the branch and open a draft pull request on top of #9.",
-    "Run the Hub's tests on native Windows and in CI; open the page in Firefox; listen to it with a screen reader (NVDA or Orca).",
+    "Owner: say whether to push the follow-up commit to the same branch; it updates draft pull request #11 and starts CI again.",
+    "Open the page in Firefox; listen to it with a screen reader (NVDA or Orca); install Node.js on the Windows side so that the page's logic tests run there too.",
     "The browser tests are not in CI: a regression in what only a browser shows can pass CI.",
     "Found, not fixed (agent A's code): the Hub measures a plan's five minutes and a backup's age with the time of day; on this machine that clock jumps by 62 s and back every 5 s, so a plan can expire a minute early or late. BACKLOG item 15.",
-    "A Hub process started with --port 0 about two hours before the end of the session (process 1181388) is still running; it was not started by the `make hub` check of this loop and was left alone.",
+    "Two Hubs of pull request #9 were running on the machine during this loop and were left alone: one under WSL on a random port, one on native Windows on the default port 8780 (version 0.1.0). To try this branch beside them, use another port, for example --port 8795. Port 8790 is taken by another program of the owner.",
     "The companion's three other moods are copied by hand from the reader's numbers; generate them from tools/brand/mark.py as the mark is.",
     "Still not built, as before this loop: a real USB listing, real backups and restores, a real flash, the assistant, a journal on disk."
   ],
   "recommendedNextSteps": [
     "Show the page to the owner (make hub, or the devlog pictures) and record his choices on the look and the languages.",
-    "On his word: push the branch and open a draft pull request based on pull request #9; watch the hub job, which now needs Node.",
+    "On his word: push the follow-up commit. When #9 is merged, point pull request #11 at the branch #9 went into, and merge the shared documents by hand with #10.",
     "Next Hub loop as planned in D-034: backup, restore and flash against a fake flasher (M7), with the expiry on a steady clock and the journal on disk.",
     "When a real, read-only USB listing arrives: change core.sourceMode, the strip and D-036 on purpose, and decide whether the page asks the Hub on a timer."
   ],
-  "reportedAt": "2026-12-17T15:02:00-05:00",
+  "reportedAt": "2026-12-17T16:05:00-05:00",
   "submittedBy": "Claude Code (Fable 5.2), Agent Manager session « Pocket Brain — Pocket Hub UX & Branding — Fable 5.2 » — AUTO",
   "cost": {
     "durationSeconds": null,
