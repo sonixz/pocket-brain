@@ -1,6 +1,6 @@
 # Pocket Habit · the life dashboard, designed in a simulator (Loop 010)
 
-> A design proposal, 2026-12-16. **Nothing here is on the device.** The reader still runs RC4, described in [pocket-habit.md](pocket-habit.md).
+> A design proposal, 2026-12-16. On that day nothing here was on the device. Since 2026-12-17 the reader runs RC5, which builds part of it: [pocket-habit.md](pocket-habit.md) says which part.
 > Porting this design is a later loop (RC5) and needs the owner's explicit go.
 
 ## Why

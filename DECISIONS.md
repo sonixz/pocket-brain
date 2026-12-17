@@ -241,7 +241,7 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
 - **Still to confirm:** yes, partly or no as the evening answer on the priority; yes or no for Family; +30 on deep work where the others add 10; calm as a sixth gauge; "days without" as the family measure; the list of habits and how many are on the Today page; the neutral mark against the previous period in Trends (Loop 009 chose no arrows).
 - **Who decides:** the owner. Proposed by the agent in Loop 010; revised with his answers of 2026-12-16.
 
-## D-032 · Pocket Habit on the device: one day note that is rewritten, and screens in a portable library — proposed (2026-12-17), built in Loop 011
+## D-032 · Pocket Habit on the device: one day note that is rewritten, and screens in a portable library — proposed (2026-12-17), built in Loop 011, installed with RC5 on 2026-12-17
 - **Context:** on 2026-12-16 the owner asked for the Loop 010 design on his device: « Si on est rendu au RC5, let's go. Lance le RC5. » The simulator had no storage behind it, and RC4 could only add notes: one log note per entry.
 - **Storage:**
   - **One day note** per day for the device's own entries: `Areas/Habits/<yyyy-mm>/<yyyy-mm-dd>-day.md`. It holds the habit values, the sessions, the session in progress and the answers of the routines. It is **rewritten** at each entry.

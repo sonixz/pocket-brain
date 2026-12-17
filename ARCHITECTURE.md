@@ -60,7 +60,7 @@ The diagram shows who can talk to the notebook. Agents on the home network reach
 | `tools/pb-pair.sh` | One-command pairing from the QR text over pinned HTTPS; token saved 0600 | **Built (004)** |
 | Device agent server (`firmware/overlay`) | `esp_https_server` on 8765, mDNS, pairing QR with pin, approve/deny, agent list, NVS persistence | **Compiled (004); never run** |
 | `lib/pb_memory` habits | Check-in, log, journal and config notes under `Areas/Habits/`; the day note and its `NoteReplacer`; history over both; the `pb_habit_*` tools | **Built (008 to 011)**; day note not yet on the device |
-| `lib/pb_ui` | The Pocket Habit screens as portable C++: `HabitApp` draws through a `Canvas` interface, takes taps as coordinates and the time as a value | **Built (011)**; in RC5, never run on the reader |
+| `lib/pb_ui` | The Pocket Habit screens as portable C++: `HabitApp` draws through a `Canvas` interface, takes taps as coordinates and the time as a value | **Built (011)**; in RC5, installed 2026-12-17, not yet checked on the reader |
 | Pocket Habit activity (`firmware/overlay`) | Thin host: maps `Canvas` to the reader's drawing calls, passes taps and the clock, holds the render lock around state changes | **Compiled (011); never run** |
 | `tools/pbshots` | Draws every Pocket Habit screen to a PNG on a computer with the reader's font tables (GPLv3 label) | **Built (011)** |
 | `tools/brand`, `tools/site`, `site/` | The project's public face: the mark and the composed images, and a static site whose landing page holds the live simulator. No part of the product depends on them ([docs/brand.md](docs/brand.md), [docs/site.md](docs/site.md)) | **Built (012)**; the site is not online |
@@ -95,7 +95,7 @@ The diagram shows the security promise of V1: no agent gets a token unless the o
 
 ```mermaid
 ---
-title: Pocket Habit, who writes what (scope: built in Loop 011 for RC5, never run on the reader) · Last reviewed: 2026-12-17
+title: Pocket Habit, who writes what (scope: built in Loop 011 for RC5, installed 2026-12-17, not yet checked on the reader) · Last reviewed: 2026-12-17
 ---
 flowchart LR
   owner([Owner: taps on the reader])

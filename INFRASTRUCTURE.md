@@ -11,7 +11,7 @@ Pocket Brain has no hosted infrastructure for the product, and will not have any
 | Developer machine (Linux/WSL 2) | `make test`, `pbcard`, PlatformIO build | In use |
 | GitHub Actions | Same host checks plus a gitleaks secret scan | Built (Loop 001) |
 | GitHub Pages | The project site: landing page, simulator, devlog ([docs/site.md](docs/site.md)) | **Online since 2026-12-17** at `https://sonixz.github.io/pocket-brain/`, source GitHub Actions. The workflow starts only by hand, from `main` (Loop 012) |
-| The reader | Firmware | **Installed by hand on the owner's reader** (RC4 on 2026-12-17). Each install is a separate step the owner authorises; nothing deploys by itself ([docs/flash-procedure.md](docs/flash-procedure.md)) |
+| The reader | Firmware | **Installed by hand on the owner's reader** (RC5 on 2026-12-17). Each install is a separate step the owner authorises; nothing deploys by itself ([docs/flash-procedure.md](docs/flash-procedure.md)) |
 
 ## Build and delivery
 

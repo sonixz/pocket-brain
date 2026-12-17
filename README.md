@@ -70,8 +70,8 @@ As of 17 December 2026. The project is pre-alpha and has one user.
 
 | State | What |
 |---|---|
-| **On a device** | Release candidate 4 runs on one reader, the Xteink X4 Pro. Agents search, read and capture notes over MCP on the local Wi-Fi. Pairing and revoking happen on the touch screen. A first Pocket Habit check-in and trends. |
-| **Built, not installed** | Release candidate 5: the screens above. Checked on a computer by scripted taps and as images. They have not run on a reader yet. |
+| **On a device** | Release candidate 5 is installed on one reader, the Xteink X4 Pro. With release candidate 4 on that reader, agents searched, read and captured notes over MCP on the local Wi-Fi, and pairing and revoking happened on the touch screen. |
+| **Installed, not checked yet** | The screens above: release candidate 5, installed on 17 December 2026. They were checked on a computer by scripted taps and as images. How they look and respond on the panel is not confirmed yet. |
 | **Designed** | The journal, the guide and the dot charts of the simulator. |
 | **Later** | Remote access through an outbound-only tunnel, and search by meaning. See [ROADMAP.md](ROADMAP.md) and [BACKLOG.md](BACKLOG.md). |
 

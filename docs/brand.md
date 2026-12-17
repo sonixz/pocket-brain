@@ -60,7 +60,7 @@ Write as one person talking to another across a table.
 | Pocket Brain is an open-source firmware project for the Xteink X4 Pro e-ink reader (ESP32-S3), built on top of CrossPoint Reader. | Pocket Brain turns a small e-ink reader into a daily check-in, a habit log and a notebook your AI agents can read. |
 | Notes live as plain Markdown files on the microSD card, organised with the PARA method. | Everything is a Markdown file in folders on the memory card. Pull the card out and read it anywhere. |
 | Each agent has its own revocable token that you approve on the device. | You approve each agent on the device, and you can take its key back there. |
-| The firmware has never been uploaded or run on a device. | Release candidate 4 runs on one reader. Release candidate 5 is built and not installed yet. |
+| The firmware has never been uploaded or run on a device. | Release candidate 5 is on one reader. Its new screens are not checked on the panel yet. |
 | Do not flash. | Writing firmware can leave a reader unusable. Make a full backup first and test that you can restore it. |
 
 ## The look
