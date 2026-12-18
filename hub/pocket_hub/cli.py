@@ -161,6 +161,12 @@ def _import(folder: Path, data_dir: Path) -> int:
         print(f"pocket-hub: not imported ({err.code}): {err.message}", file=sys.stderr)
         return 1
     print(f"pocket-hub: release {release['tag']} verified and kept as a local build")
+    print(f"pocket-hub: image SHA-256 {release['image_sha256']}")
+    if "replaced" in release:
+        print(
+            f"pocket-hub: it replaces the {release['tag']} image kept before, "
+            f"SHA-256 {release['replaced']['image_sha256']}: a plan made for that image is refused"
+        )
     return 0
 
 

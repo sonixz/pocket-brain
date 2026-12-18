@@ -733,6 +733,31 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.text(french, "#h-fw-rel"), "Versions publiées")
         self.assertEqual(self.text(french, '#rel-local > li [data-slot="state"]'), "Vérifiée")
 
+    def test_a_folder_imported_while_the_page_is_open_shows_its_new_image(self) -> None:
+        """Loop 023a: a rebuilt release replaces the kept one from a terminal; the old digest must go."""
+        import hashlib
+
+        self.with_made_up_release()
+        page = self.open("firmware")
+        page.wait_for_selector("#rel-local > li")
+        assert self.server.catalogue is not None
+        old = self.server.catalogue.local()[0]["image_sha256"]
+        self.assertIn(old, self.text(page, "#rel-local"))
+        rebuilt = fake_image(size=8192, version="fake-2")
+        new = hashlib.sha256(rebuilt).hexdigest()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        files = release_files(rebuilt, tag=MADE_UP, version="0.0.1-test")
+        answer = self.server.catalogue.import_folder(write_release(Path(folder.name) / MADE_UP, files))
+        self.assertEqual(answer["replaced"], {"image_sha256": old})
+        self.go(page, "backups")
+        self.go(page, "firmware")
+        page.wait_for_function(
+            "(sha) => document.querySelector('#rel-local').textContent.includes(sha)", arg=new
+        )
+        self.assertNotIn(old, self.text(page, "#rel-local"))
+        self.assertEqual(page.locator("#rel-local > li").count(), 1)
+
     def test_an_install_needs_a_kept_backup_then_runs_in_simulation(self) -> None:
         self.with_made_up_release()
         data = self.with_backups(read_s=0.05)

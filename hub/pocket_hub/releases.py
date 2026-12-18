@@ -304,9 +304,21 @@ class Catalogue:
             raise BadRelease("not_compatible", "This release is not for the X4 Pro: not kept.")
         (stage / "origin").write_text(origin + "\n", encoding="utf-8")
         final = self._dir / tag
+        before = self._kept_image(final)
         shutil.rmtree(final, ignore_errors=True)
         stage.rename(final)
-        return {**checked.to_json(), "origin": origin}
+        out = {**checked.to_json(), "origin": origin}
+        if before is not None and before != checked.manifest.image_sha256:
+            # Two builds can carry one tag (Loop 022a rebuilt rc6): say which image went away.
+            out["replaced"] = {"image_sha256": before}
+        return out
+
+    def _kept_image(self, folder: Path) -> str | None:
+        """The image digest the manifest of a kept release names, or None when there is none to read."""
+        try:
+            return parse_manifest((folder / MANIFEST_NAME).read_bytes()).image_sha256
+        except (OSError, BadRelease):
+            return None
 
     # --- what is on this computer ------------------------------------------------------------
 

@@ -179,3 +179,44 @@ Afterwards, the RC6 image in the Hub's folder is unchanged and no real backup fo
 - A real rollback in the Hub: the executor still refuses `restore`; it stays `docs/flash-procedure.md` §4b (D-069).
 - Recognising RC6 from a backup's app description (the ELF digest, D-055): not read by the Hub yet.
 - D-051 to D-056 are decided by the owner, not by this stream.
+
+## 9. Loop 023a: the rebuilt RC6 (Loop 022a) in Pocket Hub (Hub stream, 2026-12-18)
+
+Built on the head of draft pull request #20 (`f9ae68b`), on the branch `am/pocket-brain-hub-rc6-integration-023a`. Agent B's worktree and branches were only read. Section 8 stays true of the folder it checked; that image is now **replaced**.
+
+**Checked first (Established):**
+
+- `loops/022a-report.json` is a valid `loop0.report/1`. It names no blocker. D-051, D-052, D-053, D-055 and D-056 keep their status; D-054 has the owner's direction and proposed details. D-069 is still proposed. **None is treated as confirmed here.**
+- CI run 50386987164 (on `f9ae68b`) is green in its six jobs. Its artifact `pocket-brain-x4pro-rc6-86a9b5b…` was downloaded. Run 50378504895 (on `af6488e`) gave the same image too:
+  - `SHA256SUMS`: 5 of 5 files OK, in both artifacts;
+  - `firmware.bin`: 5 846 832 bytes, SHA-256 `c1943c598e3c8dce59559b7487b4b2b52f81660c71ae8cd9ee82f4ed75b9d5b2`, byte for byte the same in both runs;
+  - `firmware.elf`: `84125f9f…7245c7`, the digest the report gives.
+- **Provenance:**
+  - `pocket_brain_commit` in the manifest is `86a9b5b…`, the merge commit GitHub makes for the pull request: its parents are `8a59d78` (Loop 023) and `f9ae68b` (Loop 022a).
+  - Run 50378504895 names `fcaba13…`, whose parents are `8a59d78` and `af6488e`. That explains the only manifest lines that differ between the two runs: the commit, and the digests of `build-info.json` and of the source archive.
+  - The CrossPoint commit is `ebccd99…` and the FreeInk SDK commit `f588436…`. `pocket_brain_dirty` is false.
+- The firmware job's log of run 50386987164 shows a first and a second build in two folders with the same digest. Agent B's three builds give it too.
+- `verify-release`: 8 of 8 X4 Pro checks pass. `release-manifest`, run again on the CI files, writes a manifest **byte for byte equal** to CI's.
+
+**Refused (Established):** the 16-case matrix of section 8, run again on the new folder. The control was kept and the 15 altered copies were refused, the unknown field included.
+
+**Replacing the old folder (Established, in simulation):** both images carry the tag `rc6`, so importing the new folder replaces the kept one.
+
+- The import now says which image went away: `import-release` prints both digests, and its answer has `replaced.image_sha256`. A folder that is refused leaves the kept one as it was.
+- A plan made for the old image is refused when it starts (`image_not_verified`): nothing runs.
+- **One gap, fixed:** the page kept the list « On this computer » it read first. After an import from a terminal it went on showing `928d8908…`, while an install already used `c1943c59…`. The list is now read again when the Firmware view opens, when the tab comes back and when an install is checked (`tests/test_browser.py`, `test_a_folder_imported_while_the_page_is_open_shows_its_new_image`; it fails without the fix).
+
+**The whole path, in simulation (Established):** on WSL and on native Windows, with both real folders (`tests/test_release_replacement.py`, `RealReplacementTests`; `tests/test_rollback_flow.py`, `RealReleaseFolderTests`). Then on Windows, with the page in Chromium in French:
+
+1. The Loop 022 folder is imported.
+2. A backup is taken, in simulation.
+3. An install is planned: 12 of 12 checks pass.
+4. The Loop 022a folder is imported while the Hub runs.
+5. The old plan is refused at Start.
+6. The install is planned again and runs: `c1943c59…` written at `0x10000`, in simulation.
+7. The rollback passes 7 of 7 checks and runs, in simulation.
+8. A tampered copy of the new folder is refused.
+
+Afterwards, the kept image is `c1943c59…` and no real backup folder exists.
+
+**Not done (Missing):** everything section 8 lists, unchanged. D-054's setting is a firmware matter: the Hub neither reads it nor changes it.
