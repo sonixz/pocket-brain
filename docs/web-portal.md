@@ -190,12 +190,13 @@ Loop 016, 2026-12-17, on a computer only:
 
 | Check | Result |
 |---|---|
-| `make test` (ASan, UBSan) | 1,504 checks, 0 failures in six programs; `test_portal` alone: 806 checks, 8 fixtures, 126 exchanges replayed, 37 paths of the exchange format checked against the reader's rule. Then 18 tests of the reference tool and 18 Node tests of the page's logic |
+| `make test` (ASan, UBSan) | 1,504 checks, 0 failures in six programs; `test_portal` alone: 806 checks, 8 fixtures, 126 exchanges replayed, 37 paths of the exchange format checked against the reader's rule. Then 19 tests of the reference tool and 18 Node tests of the page's logic (seen with Node 20, 22 and 24) |
 | Fixture replay detects a change | 5 deliberate changes to copies of the two new fixtures gave 5 failures |
 | `make e2e` | the agent script still passes; `test/e2e/portal_e2e.sh`: 18 steps pass with curl over pinned HTTPS, the six new routes and the real page served byte for byte included |
 | `make portal-page` (`test/e2e/portal_page_test.py`) | 89 checks pass in headless Chromium 159 against two simulators: sign-in by the link, edit, conflict, trash and restore, Pocket Habit correction, export checked by the reference tool and by Python's `zipfile`, round trip into an empty card, an archive packed by the reference tool, refused archives, French, 390 px wide, no request to another host, no console error. Optional tool, not in CI |
 | This document's section 9, as written | `make sim` with the real page and the default folders, `portal` typed, the printed link opened in headless Chromium: signed in, the code gone from the address bar, an export downloaded and accepted by `pbexchange.py check` |
 | `make lint`, `make format-check`, `make tidy`, `make scan`, `make site` | pass |
+| GitHub Actions on the draft pull request | the first run **failed**: with Node 22 the page's logic tests did not start (`node --test` no longer walks a folder; the computer had Node 20). After the fix, the second run passes its four jobs, with the 18 logic tests run by Node 22.23.5 |
 | `firmware/`, `hub/` and the libraries the firmware compiles | unchanged since Loop 014 (`git diff` is empty) |
 | Other browsers, a real phone, the firmware, the reader | **not run** |
 
@@ -248,4 +249,4 @@ curl -s -k --pinnedpubkey "$PIN" https://localhost:8765/portal/api/v1/notes/list
 
 `-k` only skips the certificate-authority check; `--pinnedpubkey` still refuses any certificate that is not the simulator's. Each `portal` gives a new code, good for one sign-in, and a new sign-in ends the session before it.
 
-The page's own tests: `node --test test/web/` for its logic (part of `make test`), and `make portal-page PYTHON=<a Python that has Playwright>` for the page in headless Chromium (optional, not in CI).
+The page's own tests: `bash test/web/run.sh` for its logic (part of `make test`; Node 20 or later), and `make portal-page PYTHON=<a Python that has Playwright>` for the page in headless Chromium (optional, not in CI).

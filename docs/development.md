@@ -9,7 +9,7 @@ For what the product is, see the [README](../README.md). For how the parts fit, 
 - Linux, macOS or WSL 2 with `g++` (C++17) and `make`.
 - Optional: `clang-format` 19 for formatting, `clang-tidy` 19 for static analysis, and [PlatformIO Core](https://docs.platformio.org/) to build the firmware.
 - Optional: a Chromium-based browser that supports `--headless`, to redraw the simulator screenshots and the brand images.
-- Optional: Node.js 20 or later, for the tests of the web portal page's logic. Nothing is installed from npm. Without Node, `make test` says it skipped them; in CI their absence is a failure.
+- Optional: Node.js 20 or later, for the tests of the web portal page's logic (`bash test/web/run.sh`; seen passing with Node 20, 22 and 24). Nothing is installed from npm. Without Node, `make test` says it skipped them; in CI their absence is a failure.
 - Optional: a Python that has the Playwright module and its Chromium, for `make portal-page`.
 
 ## Commands
