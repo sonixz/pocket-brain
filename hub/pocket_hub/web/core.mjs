@@ -268,6 +268,7 @@ export function refusalFields(code) {
       bad_image: ["image_sha256", "image_size"],
       backup_required: ["backup_sha256", "backup_age"],
       backup_too_old: ["backup_age"],
+      image_not_verified: ["image_sha256", "image_size"],
       no_device: ["device"],
       port_busy: ["device"],
       wrong_phrase: ["phrase"],
@@ -280,7 +281,7 @@ export function refusalKey(code) {
   const known = [
     "bad_request", "unknown_operation", "no_device", "port_busy", "bad_image", "backup_required",
     "backup_too_old", "unknown_plan", "plan_expired", "wrong_phrase", "not_confirmed", "device_changed",
-    "offline", "unauthorized",
+    "offline", "unauthorized", "image_not_verified",
   ];
   return `refusal.${known.includes(code) ? code : "other"}`;
 }
@@ -289,10 +290,14 @@ export function refusalKey(code) {
  * Made-up values for a write, so a rehearsal needs no real file. `hex64` gives 64 hex digits.
  * The sizes come from the Hub's own limits: nothing is hard-coded here.
  */
-export function exampleValues(kind, rules, hex64) {
+export function exampleValues(kind, rules, hex64, verified) {
   if (kind === "backup" || !rules) return null;
   const size = kind === "restore" ? rules.flash_size : Math.min(rules.app_slot_size, 4 * 1024 * 1024);
-  return { image_sha256: hex64(), image_size: String(size), backup_sha256: hex64(), backup_age: "1" };
+  // An app image the Hub verified itself, when there is one: with a catalogue, the Hub refuses any other.
+  const image = kind === "flash_app" ? usableReleases(verified)[0] : undefined;
+  return image
+    ? { image_sha256: image.image_sha256, image_size: String(image.image_bytes), backup_sha256: hex64(), backup_age: "1" }
+    : { image_sha256: hex64(), image_size: String(size), backup_sha256: hex64(), backup_age: "1" };
 }
 
 /**
@@ -346,4 +351,97 @@ export function contrast(a, b) {
   };
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
+}
+
+// --- firmware releases and the update assistant --------------------------------------------------
+
+export const RELEASE_ORIGINS = ["github", "local"];
+
+/** Whether the "Look on GitHub" button works, and the line under it. `releases` is the server's. */
+export function releasesButton(conn, releases) {
+  if (conn === "offline" || conn === "unauthorized") return { enabled: false, note: "rel.note.offline" };
+  if (releases === "github") return { enabled: true, note: "rel.note.ready" };
+  if (releases === "local-only") return { enabled: false, note: "rel.note.local" };
+  if (releases === "off") return { enabled: false, note: "rel.note.off" };
+  return { enabled: false, note: "rel.note.wait" };
+}
+
+/** The words of GET /api/releases: never asked, an error, none published, or how many. */
+export function releasesSummary(listing) {
+  if (!listing) return { key: "rel.summary.never" };
+  if (listing.state === "error") {
+    const known = ["offline", "rate_limited", "not_found", "too_large", "bad_answer", "bad_host"];
+    return { key: `rel.summary.error.${known.includes(listing.error) ? listing.error : "other"}` };
+  }
+  if (listing.state !== "ok") return { key: "rel.summary.off" };
+  const n = (listing.releases || []).length;
+  return n === 0 ? { key: "rel.summary.none" } : { key: n === 1 ? "rel.summary.one" : "rel.summary.many", params: { n } };
+}
+
+const SHA = /^[0-9a-f]{64}$/;
+
+/**
+ * One release as the page draws it, published (from GitHub's list) or on this computer.
+ * `downloadable` is true only for a published release whose manifest the Hub checked and found
+ * compatible, and that is not already here.
+ */
+export function releaseView(entry, where) {
+  const local = where === "local";
+  const sha = SHA.test(entry.image_sha256 || "") ? entry.image_sha256 : "";
+  let state;
+  if (local) state = entry.problem ? "changed" : entry.compatible ? "verified" : "incompatible";
+  else if (entry.manifest === "missing") state = "no_manifest";
+  else if (entry.manifest !== "ok") state = "bad_manifest";
+  else if (!entry.compatible) state = "incompatible";
+  else state = entry.downloaded ? "here" : "available";
+  const origin = RELEASE_ORIGINS.includes(entry.origin) ? entry.origin : "unknown";
+  return {
+    name: String(entry.tag || ""),
+    tag: local ? `rel.origin.${origin}` : entry.prerelease ? "rel.tag.pre" : "rel.tag.release",
+    state: `rel.state.${state}`,
+    explain: `rel.explain.${state}`,
+    ok: state === "verified" || state === "available" || state === "here",
+    version: String(entry.version || "") || null,
+    size: Number.isInteger(entry.image_bytes) ? entry.image_bytes : null,
+    sha,
+    from: Array.isArray(entry.upgrade_from) ? entry.upgrade_from.map(String) : [],
+    downloadable: !local && state === "available",
+  };
+}
+
+/** The releases on this computer that a plan may name: verified and compatible. */
+export function usableReleases(local) {
+  return (local || []).filter((r) => !r.problem && r.compatible && SHA.test(r.image_sha256 || ""));
+}
+
+export const UPDATE_CHECKS = [
+  "device", "running", "hardware", "release_verified", "release_compatible", "upgrade_path", "not_same", "backup",
+];
+
+/** The body of POST /api/update/check. */
+export function updateRequest(deviceId, tag, backupSha, backupAge, nowMs) {
+  return {
+    device_id: String(deviceId || ""),
+    tag: String(tag || ""),
+    backup_sha256: String(backupSha || "").trim().toLowerCase(),
+    backup_taken_at: backupTakenAt(backupAge, nowMs),
+  };
+}
+
+/** The server's checks, in its order, with the words to show. Unknown checks are shown as unknown. */
+export function updateView(answer) {
+  if (!answer || !Array.isArray(answer.checks)) return null;
+  const checks = answer.checks.map((c) => ({
+    id: UPDATE_CHECKS.includes(c.id) ? c.id : "unknown",
+    ok: c.ok === true,
+    found: String(c.found ?? ""),
+  }));
+  const ready = answer.ready === true && checks.every((c) => c.ok) && Boolean(answer.request);
+  const failed = checks.filter((c) => !c.ok).length;
+  return {
+    checks,
+    ready,
+    verdict: ready ? "upd.verdict.ready" : failed === 1 ? "upd.verdict.one" : "upd.verdict.many",
+    params: { n: failed, from: String(answer.from || "?"), to: String(answer.to || "?") },
+  };
 }

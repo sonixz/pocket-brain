@@ -17,6 +17,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 from pathlib import Path
@@ -27,7 +28,17 @@ from pocket_hub.operations import PLAN_TTL_S, OperationsService
 from pocket_hub.server import HOST, HubHandler, HubServer
 from pocket_hub.usb import UsbLister
 
+from .fakes_firmware import FakeTransport, fake_image, release_files
 from .test_usb import FAKE_INSTANCE, FAKE_MAC_SERIAL, X4PRO_PLUGGED
+
+# A release made for another board: its manifest says so, so the list shows it as « not for the X4 Pro ».
+C3_HARDWARE = {
+    "board": "other-board",
+    "chip": "esp32c3",
+    "flash_bytes": 4 * 1024 * 1024,
+    "app_offset": "0x10000",
+    "app_max_bytes": 6553600,
+}
 
 HUB_DIR = Path(__file__).resolve().parents[1]
 SECTIONS = {
@@ -554,6 +565,83 @@ class BrowserTests(unittest.TestCase):
                     self.assertNotIn(claim, words, f"{scenario} / {name}")
                 self.assertEqual(page.locator("#strip").get_attribute("data-mode"), "simulation")
 
+    def with_catalogue(self, tags: dict[str, dict[str, bytes]]) -> FakeTransport:
+        """A made-up GitHub behind the Hub: the page still talks only to 127.0.0.1."""
+        from pocket_hub.releases import Catalogue
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        net = FakeTransport(tags)
+        self.server.catalogue = Catalogue(net, Path(folder.name))
+        return net
+
+    def test_releases_are_listed_on_demand_downloaded_and_rehearsed(self) -> None:
+        net = self.with_catalogue(
+            {
+                "rc6": release_files(tag="rc6"),
+                "rc0": release_files(fake_image(chip_id=5), tag="rc0", hardware=C3_HARDWARE),
+            }
+        )
+        page = self.open("firmware")
+        self.assertFalse(page.is_disabled("#rel-look"))
+        self.assertEqual(net.asked, [], "GitHub is not asked before the click")
+        self.assertTrue(page.is_disabled("#upd-check"), "no verified release yet")
+        self.assertEqual(self.text(page, "#upd-release-hint"), "Download or import a release first.")
+
+        page.click("#rel-look")
+        self.said(page, "2 published releases.")
+        rows = "#rel-list > li"
+        self.assertEqual(page.locator(rows).count(), 2)
+        self.assertEqual(
+            self.text(page, f'{rows}:nth-child(1) [data-slot="state"]'), "Checked, ready to download"
+        )
+        self.assertEqual(self.text(page, f'{rows}:nth-child(2) [data-slot="state"]'), "Not for the X4 Pro")
+        self.assertTrue(page.locator(f'{rows}:nth-child(2) [data-act="download"]').is_hidden())
+        self.assertFalse([u for u in net.asked if u.endswith("firmware.bin")], "listing reads manifests only")
+
+        page.click(f'{rows}:nth-child(1) [data-act="download"]')
+        self.said(page, "rc6 downloaded and verified.")
+        self.assertEqual(self.text(page, '#rel-local > li [data-slot="state"]'), "Verified")
+        self.assertEqual(
+            self.text(page, f'{rows}:nth-child(1) [data-slot="state"]'), "Already on this computer"
+        )
+
+        self.assertFalse(page.is_disabled("#upd-check"))
+        page.click("#upd-check")
+        self.said(page, "One check did not pass. Nothing can be planned yet.")
+        self.assertEqual(page.locator("#upd-checks > li[data-fail]").count(), 1)
+        self.assertTrue(page.locator("#upd-rehearse").is_hidden())
+        page.click("#upd-example")
+        page.click("#upd-check")
+        self.said(page, "Every check passed: rc5 to rc6 can be rehearsed.")
+        self.assertEqual(page.locator("#upd-checks > li").count(), 8)
+        page.click("#upd-rehearse")
+        self.said(page, "The rehearsal below is filled in. Make the plan there.")
+        image = page.input_value("#fw-image_sha256")
+        self.assertRegex(image, r"^[0-9a-f]{64}$")
+        page.click('#planner-firmware [data-act="plan"]')
+        self.state(page, "firmware", "planned")
+        page.fill("#fw-phrase", self.text(page, '#planner-firmware [data-slot="phrase"]'))
+        page.click('#planner-firmware [data-act="confirm"]')
+        self.state(page, "firmware", "confirmed")
+        page.click('#planner-firmware [data-act="run"]')
+        self.state(page, "firmware", "done")
+        self.assertEqual(self.text(page, "#strip-mode").upper(), "SIMULATION")
+
+        # A typed digest is no longer enough: the Hub names only images it verified.
+        page.fill("#fw-image_sha256", "c" * 64)
+        page.click('#planner-firmware [data-act="reset"]')
+        page.fill("#fw-image_sha256", "c" * 64)
+        page.click('#planner-firmware [data-act="plan"]')
+        page.wait_for_selector('#planner-firmware [data-slot="plan-error"]:not([hidden])')
+        self.assertIn(
+            "not a release the Hub verified", self.text(page, '#planner-firmware [data-slot="plan-error"]')
+        )
+
+        french = self.open("firmware?lang=fr")
+        self.assertEqual(self.text(french, "#h-fw-rel"), "Versions publiées")
+        self.assertEqual(self.text(french, '#rel-local > li [data-slot="state"]'), "Vérifiée")
+
     def test_the_real_usb_list_is_read_only_asked_for_and_kept_apart(self) -> None:
         self.server.usb = UsbLister(X4PRO_PLUGGED)
         page = self.open("device")
@@ -856,6 +944,27 @@ class BrowserTests(unittest.TestCase):
         shot(desk, "settings-1280")
         self.go(desk, "home")
         shot(desk, "home-after-rehearsal-1280")
+
+        self.with_catalogue(
+            {
+                "rc6": release_files(tag="rc6"),
+                "rc0": release_files(fake_image(chip_id=5), tag="rc0", hardware=C3_HARDWARE),
+            }
+        )
+        fw = self.open("firmware")
+        fw.click("#rel-look")
+        fw.wait_for_selector("#rel-list > li")
+        fw.click('#rel-list > li:nth-child(1) [data-act="download"]')
+        fw.wait_for_selector("#rel-local > li")
+        fw.click("#upd-example")
+        fw.click("#upd-check")
+        fw.wait_for_selector("#upd-rehearse:not([hidden])")
+        shot(fw, "firmware-releases-1280")
+        fw_fr = self.open("firmware", width=390, height=844, scheme="dark", locale="fr-CA")
+        fw_fr.click("#upd-check")
+        fw_fr.wait_for_selector("#upd-checks > li")
+        fw_fr.wait_for_function("() => document.fonts.status === 'loaded'")
+        fw_fr.screenshot(path=str(out / "firmware-update-390-dark-fr.png"), full_page=True)
 
         self.server.usb = UsbLister(X4PRO_PLUGGED)
         listed = self.open("device")

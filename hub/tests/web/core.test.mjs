@@ -337,3 +337,67 @@ test("the strip's real-device line follows the last listing", () => {
   const adapter = { port: "COM3", vid: "1A86", pid: "7523", identification: "serial_adapter" };
   assert.deepEqual(core.usbSummary({ ports: [adapter], listed_at: 1 }), { key: "usb.summary.other.one", params: { n: 1 } });
 });
+
+// --- firmware releases and the update assistant (Loop 018) -----------------------------------------
+
+const SHA_A = "a".repeat(64);
+const PUBLISHED = {
+  tag: "rc6", manifest: "ok", compatible: true, downloaded: false, prerelease: true,
+  version: "0.7.0", image_bytes: 4096, image_sha256: SHA_A, upgrade_from: ["rc5"],
+};
+
+test("the releases button follows the server's catalogue state", () => {
+  assert.deepEqual(core.releasesButton("ok", "github"), { enabled: true, note: "rel.note.ready" });
+  assert.equal(core.releasesButton("ok", "local-only").enabled, false);
+  assert.equal(core.releasesButton("ok", "off").enabled, false);
+  assert.equal(core.releasesButton("offline", "github").enabled, false);
+  assert.equal(core.releasesButton("ok", undefined).note, "rel.note.wait");
+});
+
+test("a published release is downloadable only when its manifest passed every check", () => {
+  const ok = core.releaseView(PUBLISHED, "github");
+  assert.equal(ok.state, "rel.state.available");
+  assert.equal(ok.downloadable, true);
+  assert.equal(ok.tag, "rel.tag.pre");
+  assert.equal(core.releaseView({ ...PUBLISHED, downloaded: true }, "github").downloadable, false);
+  assert.equal(core.releaseView({ ...PUBLISHED, compatible: false }, "github").state, "rel.state.incompatible");
+  assert.equal(core.releaseView({ tag: "rc1", manifest: "missing" }, "github").downloadable, false);
+  assert.equal(core.releaseView({ tag: "rc2", manifest: "invalid" }, "github").state, "rel.state.bad_manifest");
+  assert.equal(core.releaseView({ ...PUBLISHED, image_sha256: "<b>" }, "github").sha, "");
+});
+
+test("a local release that changed on disk is shown as changed and never usable", () => {
+  const here = { ...PUBLISHED, origin: "github" };
+  assert.equal(core.releaseView(here, "local").state, "rel.state.verified");
+  assert.equal(core.releaseView({ ...here, origin: "elsewhere" }, "local").tag, "rel.origin.unknown");
+  const changed = { tag: "rc6", origin: "github", problem: "digest_mismatch", compatible: false };
+  assert.equal(core.releaseView(changed, "local").state, "rel.state.changed");
+  assert.deepEqual(core.usableReleases([here, changed, { ...here, tag: "rc7", compatible: false }]).map((r) => r.tag), ["rc6"]);
+  assert.deepEqual(core.usableReleases(null), []);
+});
+
+test("the made-up example uses a verified image when there is one", () => {
+  const rules = { flash_size: 16777216, app_slot_size: 6553600 };
+  const hex = () => "b".repeat(64);
+  const values = core.exampleValues("flash_app", rules, hex, [{ ...PUBLISHED, origin: "github" }]);
+  assert.equal(values.image_sha256, SHA_A);
+  assert.equal(values.image_size, "4096");
+  assert.equal(core.exampleValues("flash_app", rules, hex, []).image_sha256, "b".repeat(64));
+  assert.equal(core.exampleValues("restore", rules, hex, [PUBLISHED]).image_size, "16777216");
+});
+
+test("the update check request and its verdict", () => {
+  const body = core.updateRequest("sim-x4pro-1", "rc6", ` ${SHA_A.toUpperCase()} `, "1", 3_600_000 * 10);
+  assert.deepEqual(body, { device_id: "sim-x4pro-1", tag: "rc6", backup_sha256: SHA_A, backup_taken_at: 9 * 3600 });
+  const checks = core.UPDATE_CHECKS.map((id) => ({ id, ok: true, found: "x" }));
+  const ready = core.updateView({ checks, ready: true, from: "rc5", to: "rc6", request: { kind: "flash_app" } });
+  assert.equal(ready.ready, true);
+  assert.equal(ready.verdict, "upd.verdict.ready");
+  const one = core.updateView({ checks: [...checks.slice(1), { id: "device", ok: false }], ready: false });
+  assert.equal(one.verdict, "upd.verdict.one");
+  // The page never believes « ready » without every check and a request.
+  assert.equal(core.updateView({ checks: [{ id: "backup", ok: false }], ready: true, request: {} }).ready, false);
+  assert.equal(core.updateView({ checks, ready: true }).ready, false);
+  assert.equal(core.updateView({ checks: [{ id: "<script>", ok: true }] }).checks[0].id, "unknown");
+  assert.equal(core.updateView(null), null);
+});

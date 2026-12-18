@@ -32,7 +32,10 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import __version__
 from .devices import SimulatedSource
+from .firmware import BadRelease
 from .operations import OperationRequest, OperationsService, Refused, rules
+from .releases import Catalogue
+from .update import prechecks
 from .usb import UsbLister
 
 HOST = "127.0.0.1"
@@ -67,13 +70,20 @@ class HubServer(ThreadingHTTPServer):
     allow_reuse_address = sys.platform != "win32"
 
     def __init__(
-        self, port: int, source: SimulatedSource, ops: OperationsService, usb: UsbLister | None = None
+        self,
+        port: int,
+        source: SimulatedSource,
+        ops: OperationsService,
+        usb: UsbLister | None = None,
+        catalogue: Catalogue | None = None,
     ) -> None:
         self.token = secrets.token_urlsafe(32)
         self.source = source
         self.ops = ops
         # Real ports, read-only, kept apart from the simulated bench: plans never see them.
         self.usb = usb if usb is not None else UsbLister.for_this_computer()
+        # Firmware releases: GitHub (read only) and verified copies on this computer. None = off.
+        self.catalogue = catalogue
         super().__init__((HOST, port), HubHandler)
 
     def server_bind(self) -> None:
@@ -222,6 +232,14 @@ class HubHandler(BaseHTTPRequestHandler):
         elif url.path == "/api/usb":
             # Read on demand only: each request reads the registry once, and opens no port.
             self._json(200, self.server.usb.listing())
+        elif url.path == "/api/releases":
+            # Asks GitHub only when the page asks, and keeps the answer five minutes.
+            refresh = parse_qs(url.query).get("refresh", [""])[0] == "1"
+            cat = self.server.catalogue
+            self._json(200, cat.releases(refresh) if cat else {"state": "off", "releases": []})
+        elif url.path == "/api/firmware":
+            cat = self.server.catalogue
+            self._json(200, {"state": "on" if cat else "off", "releases": cat.local() if cat else []})
         elif url.path == "/api/rules":
             self._json(200, rules())
         elif url.path == "/api/journal":
@@ -257,8 +275,31 @@ class HubHandler(BaseHTTPRequestHandler):
                 except ValueError as err:
                     raise Refused("bad_request", str(err)) from None
                 self._json(200, {"scenario": name})
+            elif path == "/api/releases/download":
+                tag = data.get("tag")
+                if not isinstance(tag, str):
+                    raise Refused("bad_request", "tag must be a string.")
+                if self.server.catalogue is None:
+                    raise Refused("releases_off", "The firmware catalogue is off in this Hub.")
+                try:
+                    self._json(200, {"release": self.server.catalogue.download(tag)})
+                except BadRelease as err:
+                    raise Refused(err.code, err.message) from None
+            elif path == "/api/update/check":
+                self._json(200, self._update_check(data))
             elif path == "/api/plans":
-                plan, expires_at = self.server.ops.plan(OperationRequest.from_json(data))
+                request = OperationRequest.from_json(data)
+                cat = self.server.catalogue
+                if cat is not None and request.kind == "flash_app":
+                    # With a catalogue, an app image is one the Hub verified itself, never a typed digest.
+                    known = cat.find_image(request.image_sha256)
+                    if known is None or known.get("image_bytes") != request.image_size:
+                        raise Refused(
+                            "image_not_verified",
+                            "This image is not a verified release on this computer: "
+                            "download or import it first.",
+                        )
+                plan, expires_at = self.server.ops.plan(request)
                 self._json(201, {"plan": plan.to_json(), "expires_at": int(expires_at)})
             elif len(parts) == 4 and parts[:2] == ["api", "plans"] and parts[3] == "confirm":
                 phrase = data.get("phrase")
@@ -282,6 +323,23 @@ class HubHandler(BaseHTTPRequestHandler):
     def _file(self, name: str, ctype: str, status: int = 200) -> None:
         self._send(status, (WEB_DIR / name).read_bytes(), ctype)
 
+    def _update_check(self, data: dict[str, Any]) -> dict[str, Any]:
+        device_id, tag = data.get("device_id"), data.get("tag")
+        backup_sha256, backup_taken_at = data.get("backup_sha256", ""), data.get("backup_taken_at", 0)
+        if not isinstance(device_id, str) or not isinstance(tag, str) or not isinstance(backup_sha256, str):
+            raise Refused("bad_request", "device_id, tag and backup_sha256 must be strings.")
+        if isinstance(backup_taken_at, bool) or not isinstance(backup_taken_at, int):
+            raise Refused("bad_request", "backup_taken_at must be an integer.")
+        cat = self.server.catalogue
+        release = next((r for r in cat.local() if r.get("tag") == tag), None) if cat else None
+        return prechecks(
+            self.server.source.find(device_id),
+            release,
+            backup_sha256,
+            backup_taken_at,
+            self.server.ops.clock(),
+        )
+
     def _status(self) -> dict[str, Any]:
         return {
             "version": __version__,
@@ -291,4 +349,7 @@ class HubHandler(BaseHTTPRequestHandler):
             "scenario": self.server.source.scenario,
             "device_count": len(self.server.source.devices()),
             "usb_listing": self.server.usb.state,
+            "releases": "off"
+            if self.server.catalogue is None
+            else ("github" if self.server.catalogue.online else "local-only"),
         }

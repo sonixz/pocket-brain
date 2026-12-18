@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Brain · Loop 018 — Pocket Hub manages the X4 Pro's firmware, without touching it</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+figure{margin:18px 0}figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+.pair{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0}.pair figure{margin:0;flex:1 1 300px;min-width:0}.pair figure.narrow{flex:0 1 230px}
+img.wide{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+img.phone{width:230px;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+.signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}.signs div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.signs strong{display:block}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 018 — Pocket Hub manages the X4 Pro's firmware, without touching it</h1>
+<p class="lead">2026-12-17 · A release of the firmware now carries a manifest that says what the image is for. Pocket Hub lists the releases published on GitHub, downloads one only after checking it, and walks an RC5 → RC6 update through eight named checks into the dry-run rehearsal. <strong>Nothing reaches the reader. Nothing is published. The real procedure is written; the owner approved it the same day. It has not been run: each phase still needs its own go.</strong></p>
+
+<h2>Why</h2>
+<blockquote lang="fr">« Pocket Hub doit devenir l'outil de gestion matérielle X4 Pro : catalogue des versions RC publiées via GitHub Releases, consultation/téléchargement d'artefacts firmware officiels, vérification SHA-256 et compatibilité matérielle, sauvegarde complète de firmware flash en lecture seule à concevoir, préparation d'un assistant de mise à jour RC5→RC6 via USB avec précontrôles, plan et confirmations explicites. […] AUCUN flash, effacement, reset, ouverture de port ou sauvegarde physique réelle sans autorisation séparée; aucun GitHub Release publié sans approbation, aucune fusion. »</blockquote>
+<p>The same message stopped the Hub's MCP and OpenAI assistant before any of it was written.</p>
+
+<figure><img class="wide" src="img/loop-018/firmware-releases-1280.png" alt="Firmware at 1280 pixels: on the right Published releases with rc6 already on this computer and rc0 not for the X4 Pro, then On this computer with rc6 verified; below, the Update assistant with reader, release, backup digest and eight passed checks, and the button Rehearse this install; then the rehearsal and the Hub's rules"><figcaption>Firmware, after « Look on GitHub », « Download rc6 » and « Run the checks ». <strong>The releases here come from a made-up GitHub used by the tests</strong>; the real repository has none yet.</figcaption></figure>
+
+<h2>The release, and its manifest</h2>
+<p><code>firmware/release.sh</code> now writes <code>pocket-brain-firmware.json</code> (format <code>pocket-brain-firmware/1</code>, <a href="../docs/firmware-releases.md">docs/firmware-releases.md</a>). It holds:</p>
+<ul>
+<li>the image's size, SHA-256 and address;</li>
+<li>the board, chip and flash it is for;</li>
+<li>the regions it leaves alone;</li>
+<li>the releases it may replace.</li>
+</ul>
+<p>The Hub makes the manifest from the folder's own files and the image's own header, and refuses an image that is not an ESP32-S3 app fitting the slot. <code>SHA256SUMS</code> then covers the manifest too, and CI writes one for RC5.</p>
+<div class="signs">
+<div><strong>8 checks, all shown</strong>board, chip (manifest and image header), flash, address, fits the Hub's own 6 553 600-byte limit, app-only, kept regions</div>
+<div><strong>The real RC5, in a scratch copy</strong>5 738 624 bytes, ESP32-S3, IDF v5.5.5, 8 of 8, imported as a local build</div>
+<div><strong>No GitHub Release</strong>publishing is a draft the owner reads, then publishes by hand: proposed, not built</div>
+</div>
+
+<h2>Read only, GitHub only</h2>
+<p>Nothing is asked of GitHub before the click.</p>
+<ul>
+<li><strong>Listing</strong> reads each release's small manifest, never its image.</li>
+<li><strong>Downloading</strong> fetches three files into a staging folder and checks:
+  <ul>
+  <li>the size;</li>
+  <li>the SHA-256, against the manifest and <code>SHA256SUMS</code>;</li>
+  <li>the image header;</li>
+  <li>the eight checks.</li>
+  </ul>
+  A release that fails is deleted. A verified one is checked again each time it is listed, so a file changed on disk shows as changed.</li>
+<li><strong>The network</strong> is HTTPS, GET only, no token, four GitHub hosts (redirects included). A test fails if any other module imports a network library.</li>
+</ul>
+
+<h2>The update assistant</h2>
+<p>A reader, a verified release and the digest of a backup less than 24 hours old go in. Eight checks come out, in a fixed order, and none is ever skipped:</p>
+<ol>
+<li>the reader is there;</li>
+<li>it runs its firmware;</li>
+<li>it is an ESP32-S3 with 16 MB;</li>
+<li>the release is verified;</li>
+<li>the release is made for the X4 Pro;</li>
+<li>the release may replace what the reader runs;</li>
+<li>the reader does not already run it;</li>
+<li>the backup is fresh.</li>
+</ol>
+<p>When all eight pass, « Rehearse this install » fills the existing rehearsal, which still asks for its phrase and runs dry. With a catalogue, a typed digest is refused (<code>image_not_verified</code>): a plan names only an image the Hub checked itself.</p>
+<div class="pair">
+<figure class="narrow"><img class="phone" src="img/loop-018/firmware-update-390-dark-fr.png" alt="Firmware on a phone, dark, French: Versions publiées, Sur cet ordinateur with rc6 Vérifiée, Assistant de mise à jour with seven checks passed and one not passed, the backup"><figcaption>390 px, dark, French. With no backup digest, the eighth check does not pass and nothing can be planned.</figcaption></figure>
+<figure><figcaption><strong>The real procedure, for approval</strong> (<a href="../docs/x4pro-update-procedure.md">docs/x4pro-update-procedure.md</a>, D-063). Each phase needs its own authorisation:
+<ol>
+<li>identify the reader (<code>flash-id</code>);</li>
+<li>back it up twice, compare the two, then check with <code>flashimg</code>;</li>
+<li>write at 0x10000 and verify;</li>
+<li>the owner looks at the reader.</li>
+</ol>
+There are two rollbacks. The commands are the ones <a href="../docs/flash-procedure.md">docs/flash-procedure.md</a> already established. <strong>Not run.</strong></figcaption></figure>
+</div>
+
+<h2>Real use</h2>
+<p>The Hub was launched with the command its README gives, <code>python -m pocket_hub serve</code>, on WSL, with a scratch data folder. The steps, against the real GitHub:</p>
+<ol>
+<li><code>/api/status</code> said version 0.4.0, releases <code>github</code>, hardware actions disabled.</li>
+<li><code>/api/releases</code> asked the real GitHub API and got <code>[]</code>. That is true: no release is published.</li>
+<li><code>import-release</code> took the RC5 copy, and <code>/api/firmware</code> listed rc5 as a compatible local build of 5 738 624 bytes.</li>
+<li>The update check of rc5 on the simulated RC5 reader failed on « may replace » and « not already running ». That is the right answer.</li>
+</ol>
+
+<h2>Checks</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>WSL: the hub tests with Chromium and Node</td><td>161 tests passed (17 in the browser, 35 logic tests in Node)</td></tr>
+<tr><td>Native Windows, Python 3.13</td><td>161 tests passed</td></tr>
+<tr><td>ruff, mypy, format, <code>make scan</code></td><td>Clean (332 files)</td></tr>
+<tr><td>The real RC5 folder, scratch copy: <code>release-manifest</code>, <code>verify-release</code>, <code>import-release</code></td><td>Passed: 8 of 8, kept</td></tr>
+<tr><td>The real GitHub API, through the Hub</td><td>Passed: 0 releases, which is true</td></tr>
+<tr><td>CI on draft pull request #14 (run 50197600437)</td><td>Six of six green, after one fix: mypy also checks the tests in CI. The CrossPoint job built RC5 again, wrote its manifest and passed 8 of 8, with the same SHA-256 as the local build (<code>38d2d568…</code>).</td></tr>
+<tr><td>On the reader</td><td><strong>Not run, on purpose.</strong> No port opened, no backup, no write.</td></tr>
+</table>
+
+<h2>What is left</h2>
+<ul>
+<li>The owner's answer on the real procedure. Then an <code>EsptoolExecutor</code>, one phase and one authorisation at a time. Native Windows or WSL is to be chosen.</li>
+<li>The <em>release-draft</em> workflow, only after approval. Signatures, if HTTPS is not trust enough.</li>
+<li>A Backups list of real dumps, with their <code>flashimg</code> checks.</li>
+<li>The server's « found » words are English in the French page.</li>
+<li>D-060 to D-063 are proposed. The loop is not accepted until the owner says so. Nothing is merged.</li>
+</ul>
+</main>
+</body>
+</html>

@@ -26,6 +26,12 @@ import {
   refusalFields,
   refusalKey,
   planLifetime,
+  releasesButton,
+  releasesSummary,
+  releaseView,
+  updateRequest,
+  updateView,
+  usableReleases,
   secondsLeft,
   sourceMode,
   usbButton,
@@ -57,6 +63,12 @@ const state = {
   focusPlanner: null,
   usb: null, // the last read-only USB listing; asked for only when the button is pressed
   usbBusy: false,
+  releases: null, // the last GET /api/releases; asked for only when the button is pressed
+  relBusy: false,
+  downloading: "", // the tag being downloaded
+  local: null, // verified releases on this computer (GET /api/firmware)
+  update: null, // the last answer of POST /api/update/check
+  updBusy: false,
 };
 const planners = {};
 const drawn = {};
@@ -259,6 +271,9 @@ function refresh() {
       state.journal = journal;
       if (state.scenarios.length === 0) state.scenarios = (await api("/api/scenarios")).scenarios;
       if (!state.rules) state.rules = await api("/api/rules");
+      if (state.local === null && status.releases && status.releases !== "off") {
+        state.local = (await api("/api/firmware")).releases;
+      }
       state.loaded = true;
       setConn("ok");
     } catch (err) {
@@ -569,6 +584,174 @@ function renderFirmware() {
       return row;
     }),
   );
+}
+
+// --- firmware releases: GitHub (read only) and the verified copies here -------------------------
+
+function drawRelease(entry, where) {
+  const view = releaseView(entry, where);
+  const frag = $("tpl-release").content.cloneNode(true);
+  localize(frag); // first: the slots below then get their own words
+  const slot = (name) => frag.querySelector(`[data-slot="${name}"]`);
+  put(slot("name"), { text: view.name });
+  slot("tag").textContent = t(view.tag);
+  slot("state").textContent = t(view.state);
+  slot("explain").textContent = t(view.explain);
+  slot("version").textContent = view.version || "–";
+  slot("size").textContent = view.size == null ? "–" : t("rel.bytes", { n: number(view.size) });
+  slot("sha").textContent = view.sha || "–";
+  slot("from").textContent = view.from.length ? view.from.join(", ") : "–";
+  frag.querySelector(".rel").toggleAttribute("data-ok", view.ok);
+  const button = frag.querySelector('[data-act="download"]');
+  button.hidden = !view.downloadable;
+  slot("download").textContent = t(state.downloading === view.name ? "rel.downloading" : "rel.download", { tag: view.name });
+  button.disabled = Boolean(state.downloading) || stale();
+  button.addEventListener("click", () => downloadRelease(view.name));
+  return frag;
+}
+
+function renderReleases() {
+  const button = releasesButton(state.conn, state.status ? state.status.releases : undefined);
+  $("rel-look").disabled = !button.enabled || state.relBusy;
+  const summary = releasesSummary(state.releases);
+  $("rel-note").textContent = state.relBusy ? t("rel.note.busy") : state.releases ? t(summary.key, summary.params) : t(button.note);
+  $("rel-list").replaceChildren(...((state.releases && state.releases.releases) || []).map((r) => drawRelease(r, "github")));
+  const local = state.local || [];
+  $("rel-local-note").textContent = t(local.length ? "rel.local.some" : "rel.local.none");
+  $("rel-local").replaceChildren(...local.map((r) => drawRelease(r, "local")));
+}
+
+async function lookReleases() {
+  if (state.relBusy) return;
+  state.relBusy = true;
+  renderReleases();
+  try {
+    state.releases = await api(`/api/releases${state.releases ? "?refresh=1" : ""}`);
+    const summary = releasesSummary(state.releases);
+    announce(t(summary.key, summary.params));
+  } catch (err) {
+    if (!(err instanceof HubError)) throw err;
+    announce(t("rel.failed"));
+  }
+  state.relBusy = false;
+  render();
+}
+
+async function downloadRelease(tag) {
+  if (state.downloading) return;
+  state.downloading = tag;
+  renderReleases();
+  try {
+    await api("/api/releases/download", { tag });
+    state.local = (await api("/api/firmware")).releases;
+    state.releases = await api("/api/releases");
+    announce(t("rel.downloaded", { tag }));
+  } catch (err) {
+    if (!(err instanceof HubError)) throw err;
+    announce(`${t("rel.download.failed", { tag })} ${t(refusalKey(err.code))}`);
+  }
+  state.downloading = "";
+  render();
+}
+
+// --- the update assistant: prechecks, then the rehearsal ----------------------------------------
+
+function renderUpdate() {
+  const off = plannerOff(state.conn, mode());
+  const device = $("upd-device");
+  const chosen = device.value;
+  device.replaceChildren(
+    ...(state.devices.length
+      ? state.devices.map((d) => {
+          const option = el("option", "", t("plan.device.option", { label: d.label, status: t(modeKey("device.mode", d.mode)) }));
+          option.value = d.id;
+          return option;
+        })
+      : [el("option", "", t("plan.device.none"))]),
+  );
+  if (state.devices.some((d) => d.id === chosen)) device.value = chosen;
+  const release = $("upd-release");
+  const pickedTag = release.value;
+  const usable = usableReleases(state.local);
+  release.replaceChildren(
+    ...(usable.length
+      ? usable.map((r) => {
+          const option = el("option", "", t("upd.release.option", { tag: r.tag, version: r.version || "?" }));
+          option.value = r.tag;
+          return option;
+        })
+      : [el("option", "", t("upd.release.none"))]),
+  );
+  if (usable.some((r) => r.tag === pickedTag)) release.value = pickedTag;
+  $("upd-release-hint").textContent = t(usable.length ? "upd.release.hint" : "upd.release.hint.none");
+  const blocked = Boolean(off) || state.devices.length === 0 || usable.length === 0 || state.updBusy;
+  device.disabled = Boolean(off) || state.devices.length === 0;
+  release.disabled = Boolean(off) || usable.length === 0;
+  $("upd-check").disabled = blocked;
+
+  const view = updateView(state.update);
+  $("upd-verdict").hidden = !view;
+  $("upd-rehearse").hidden = !(view && view.ready);
+  if (!view) {
+    $("upd-checks").replaceChildren();
+    return;
+  }
+  $("upd-verdict").textContent = t(view.verdict, view.params);
+  $("upd-checks").replaceChildren(
+    ...view.checks.map((check) => {
+      const row = el("li");
+      if (!check.ok) row.setAttribute("data-fail", "");
+      const words = el("div");
+      words.append(
+        el("p", "", `${t(check.ok ? "upd.ok" : "upd.no")} ${t(`upd.check.${check.id}`)}`),
+        serverText("p", "check-found", check.found),
+      );
+      row.append(icon(check.ok ? "i-check" : "i-cross"), words);
+      return row;
+    }),
+  );
+}
+
+async function runUpdateCheck() {
+  if (state.updBusy) return;
+  state.updBusy = true;
+  renderUpdate();
+  const body = updateRequest($("upd-device").value, $("upd-release").value, $("upd-backup").value, $("upd-age").value, Date.now());
+  try {
+    state.update = await api("/api/update/check", body);
+    const view = updateView(state.update);
+    announce(t(view.verdict, view.params));
+  } catch (err) {
+    if (!(err instanceof HubError)) throw err;
+    state.update = null;
+    announce(t(refusalKey(err.code)));
+  }
+  state.updBusy = false;
+  renderUpdate();
+}
+
+function updateExample() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  $("upd-backup").value = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  $("upd-age").value = "1";
+  announce(t("upd.example.done"));
+}
+
+/** Hands the checked request to the Firmware rehearsal: the Hub still makes the plan and asks its phrase. */
+function rehearseUpdate() {
+  const request = state.update && state.update.request;
+  const planner = planners.firmware;
+  if (!request || !planner) return;
+  planner.reset(false);
+  planner.field("device").value = request.device_id;
+  planner.field("image_sha256").value = request.image_sha256;
+  planner.field("image_size").value = String(request.image_size);
+  planner.field("backup_sha256").value = request.backup_sha256;
+  planner.field("backup_age").value = $("upd-age").value;
+  planner.update();
+  planner.focusStart();
+  announce(t("upd.rehearse.done"));
 }
 
 function renderRules() {
@@ -942,7 +1125,7 @@ class Planner {
       crypto.getRandomValues(bytes);
       return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
     };
-    const values = exampleValues(this.kind, state.rules, hex64);
+    const values = exampleValues(this.kind, state.rules, hex64, state.local);
     if (!values) return;
     for (const [name, value] of Object.entries(values)) this.field(name).value = value;
     this.hints();
@@ -965,6 +1148,8 @@ function render() {
   renderHome();
   renderDevice();
   renderFirmware();
+  renderReleases();
+  renderUpdate();
   renderRules();
   renderSettings();
   for (const planner of Object.values(planners)) planner.update();
@@ -1043,6 +1228,13 @@ function start() {
   });
   $("alert-retry").addEventListener("click", () => refresh());
   $("usb-look").addEventListener("click", () => listUsb());
+  $("rel-look").addEventListener("click", () => lookReleases());
+  $("upd-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    runUpdateCheck();
+  });
+  $("upd-example").addEventListener("click", () => updateExample());
+  $("upd-rehearse").addEventListener("click", () => rehearseUpdate());
   $("journal-more").addEventListener("click", () => {
     state.journalAll = !state.journalAll;
     renderJournal();

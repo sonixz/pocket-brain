@@ -45,11 +45,18 @@ In order. Items need the owner's go before they start. Device writes need a new 
         - the Linux side (`/sys/class/tty/*/device`, read-only), never opening a port;
         - a USB device without a COM port (a reader in a mode that makes no serial port) is not seen: SetupAPI would see it, at the cost of `ctypes` (refused in D-039 for now);
         - whether a port is held by another program, and the reader's mode and firmware: only by opening the port, which needs its own decision.
+    - ~~L018 · Firmware releases and the update assistant, non-destructive~~: done in Loop 018 (D-060 to D-063). Left from it:
+        - ~~the owner's approval of the real procedure~~: approved on 2026-12-17 (D-063); next, an `EsptoolExecutor` loop, one phase and one authorisation at a time;
+        - native Windows esptool, or WSL with usbipd (D-027): the owner's choice;
+        - the *release-draft* workflow (draft pre-release on `workflow_dispatch`, published by hand), only after approval;
+        - Hub-side backups: a « Backups » list of real dumps with their SHA-256, `flashimg` checks shown in the page;
+        - the server's « found » words are English in the French page (the update checks);
+        - signatures on releases (D-060 alternatives), if the trust in GitHub's HTTPS is not enough.
+    - **M8 · The Hub's assistant (MCP client, OpenAI)**: stopped by the owner on 2026-12-17 in favour of L018; not started, nothing kept.
     - **M2 · Shared core for the RC6 portal** on the host: one write lock for the screen, MCP and the web; ETag; an OpenAPI description; `/api/v1` served by `pbsim`.
     - **M3 · Import and export** (format, validator, fuzzing, RC4 and RC5 notes).
     - **M4 · The portal's web interface** against `pbsim` (notes, Pocket Habit, statistics).
     - **M5 · The portal in the firmware**, built only (flash margin about 815 KB after RC5, internal RAM for a second TLS session to measure).
-    - **M8 · The Hub's assistant**: OpenAI key in the operating system's keyring, MCP client to the reader, no hardware tool given to the model, no key in the page.
 16. **RC5 anomalies still open** (recorded, not fixed; read-only checks on 2026-12-17 by the Loop 001 session, Brain journals « RC5 habit access over MCP and Today date issue » and « retour de PY sur RC5 »; nothing on the reader was touched in Loop 013):
     - **The day that « did not reset »** (cause established): entries made on the evening of 2026-12-16 under RC4 carry the date 2026-12-17, because the reader's clock had no time zone and ran on universal time (five hours ahead of Québec). Pocket Habit sums every entry of the current date; it resets nothing. Gaps it shows: nothing warns that the time zone is not set; an entry already written cannot be corrected from the reader or by an agent (Undo covers only the taps since the screen opened). The owner decides what to do with the test entries of the 17th.
     - **`pb_list_notes` on the folder `Areas/Habits`** answers « No notes » even with the habits permission, while the folder `Areas` lists the habit notes (seen on the reader; cause not yet read in the code).
