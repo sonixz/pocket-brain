@@ -1,5 +1,5 @@
-"""The page's jobs: a backup (Loop 020) and an install (Loop 021), each with prechecks, a plan, its
-phrase, a job with progress, and protected files.
+"""The page's jobs: a backup (Loop 020), an install (Loop 021) and a rollback rehearsal (Loop 023),
+each with prechecks, a plan, its phrase, a job with progress, and protected files.
 
 An install is planned only with a backup this Hub kept and checked (it must pass ``check_backup``
 with the new image's size: partition table, app0 at 0x10000 and booted, room for the image), so the
@@ -14,6 +14,11 @@ simulated, and in this version they cannot be swapped from the page:
   esptool 5.3.0 from a made-up 16 MB flash, and can be told to fail in the ways listed in
   ``OUTCOMES`` and ``UPDATE_OUTCOMES`` so that every error the page must handle can be seen. Its
   ``write-flash`` writes nothing anywhere: the image is only read to check that it exists.
+
+A rollback writes a kept backup back over the whole flash (the ``restore`` plan, docs/flash-procedure.md
+§4b). The Hub's real executor does not build it and still refuses it (``restore_not_built``): the
+rehearsal here runs the §4b commands against ``SimulatedEsptool`` only, so the page can show what a
+rollback asks for and how it can fail, without adding a real way to write 16 MB.
 
 Simulated backups go to their own folder, ``<data>/simulated/backups``, never to ``<data>/backups``
 where real ones go: a simulated file can never be named by a real write.
@@ -46,6 +51,7 @@ from .dump import check_backup
 from .esptool_exec import EsptoolExecutor, RunResult
 from .firmware import APP_DESC_MAGIC, IMAGE_NAME
 from .operations import (
+    BACKUP_MAX_AGE_S,
     FLASH_SIZE,
     ExecutionResult,
     Journal,
@@ -61,9 +67,11 @@ OUTCOMES = ("works", "unplugged", "reads_differ", "wrong_flash", "boots_app1")
 STAGES = ("flash_id", "read_1", "read_2", "checks")
 UPDATE_OUTCOMES = ("works", "unplugged", "verify_fails", "wrong_flash")
 UPDATE_STAGES = ("recheck", "flash_id", "write", "verify")
-STAGES_OF = {"backup": STAGES, "flash_app": UPDATE_STAGES}
-OUTCOMES_OF = {"backup": OUTCOMES, "flash_app": UPDATE_OUTCOMES}
-DONE = frozenset({"backed_up", "flashed"})
+ROLLBACK_OUTCOMES = UPDATE_OUTCOMES
+ROLLBACK_STAGES = UPDATE_STAGES
+STAGES_OF = {"backup": STAGES, "flash_app": UPDATE_STAGES, "restore": ROLLBACK_STAGES}
+OUTCOMES_OF = {"backup": OUTCOMES, "flash_app": UPDATE_OUTCOMES, "restore": ROLLBACK_OUTCOMES}
+DONE = frozenset({"backed_up", "flashed", "restored"})
 KEPT = frozenset({"backed_up", "backup_check_failed"})  # the codes after which a backup file is kept
 NEEDED_BYTES = 3 * FLASH_SIZE  # two reads, and room to spare
 CHECK_IDS = (
@@ -86,6 +94,15 @@ UPDATE_CHECK_IDS = (
     "backup_kept",
     "backup",
     "backup_passes",
+    "esptool",
+    "no_job",
+)
+ROLLBACK_CHECK_IDS = (
+    "device",
+    "hardware",
+    "backup_kept",
+    "backup_passes",
+    "backup_fresh",
     "esptool",
     "no_job",
 )
@@ -157,15 +174,16 @@ class SimulatedEsptool:
             # The image is opened to prove it is there; nothing is written anywhere.
             image = Path(argv[-1])
             image_bytes = image.stat().st_size
+            at = int(argv[-2], 16)
             time.sleep(self.read_s)
             if command == "write-flash":
                 if self.outcome == "unplugged":
                     return RunResult(2, "A serial exception error occurred: the device disconnected")
-                return RunResult(0, f"Wrote {image_bytes} bytes at 0x00010000.\nHash of data verified.")
+                return RunResult(0, f"Wrote {image_bytes} bytes at {at:#010x}.\nHash of data verified.")
             if self.outcome == "verify_fails":
                 return RunResult(2, "Verification failed: the flash content differs from the image")
             return RunResult(
-                0, f"Verifying {image_bytes} bytes at 0x00010000...\n-- verify OK (digest matched)"
+                0, f"Verifying {image_bytes} bytes at {at:#010x}...\n-- verify OK (digest matched)"
             )
         return RunResult(2, "not simulated")
 
@@ -177,7 +195,7 @@ class Job:
     device_id: str
     outcome: str
     started_at: int
-    kind: str = "backup"  # backup or flash_app
+    kind: str = "backup"  # backup, flash_app or restore (the rollback rehearsal)
     state: str = "running"  # running, done, failed
     stages: dict[str, str] = field(default_factory=dict)
     finished_at: int | None = None
@@ -378,6 +396,76 @@ class BackupFlow:
         plan, expires_at = self.ops.plan(OperationRequest.from_json(request))
         return self._planned(answer, plan, expires_at, device_id, outcome)
 
+    # --- a rollback: a kept backup written back over the whole flash, rehearsed -----------------
+
+    def rollback_prechecks(self, device: Device | None, backup_file: str, outcome: str) -> dict[str, Any]:
+        """Every check of a rollback, in the order of ``ROLLBACK_CHECK_IDS``."""
+        checks: list[dict[str, Any]] = []
+
+        def check(check_id: str, ok: bool, found: str) -> None:
+            checks.append({"id": check_id, "ok": bool(ok), "found": found})
+
+        check("device", device is not None, device.label if device else "none")
+        is_x4 = device is not None and (device.chip, device.flash_size) == ("ESP32-S3", "16MB")
+        check("hardware", is_x4, f"{device.chip}, {device.flash_size}" if device else "none")
+        record = next((r for r in self.records() if r["file"] == backup_file), None)
+        kept = record is not None and bool(record["present"]) and bool(record["read_only"])
+        if record is None:
+            check("backup_kept", False, "choose a backup this Hub took")
+        else:
+            check("backup_kept", kept, "kept, read-only" if kept else "missing or writable")
+        sha = str(record["sha256"]) if record else ""
+        if kept and record is not None:
+            checked = check_backup(self.folder / str(record["file"]))
+            failed = [c["id"] for c in checked["checks"] if not c["ok"]]
+            passes = not failed and checked["sha256"] == sha
+            check(
+                "backup_passes",
+                passes,
+                f"all {len(checked['checks'])} pass"
+                if passes
+                else "fails: " + (", ".join(failed) or "digest"),
+            )
+        else:
+            check("backup_passes", False, "no backup to read")
+        taken_at = int(record["taken_at"] or 0) if record else 0
+        age = self.clock() - taken_at
+        fresh = record is not None and 0 <= age <= BACKUP_MAX_AGE_S
+        check(
+            "backup_fresh",
+            fresh,
+            f"taken {int(age // 60)} min ago, limit {BACKUP_MAX_AGE_S // 3600} h" if record else "none",
+        )
+        version = SimulatedEsptool(outcome).run(["esptool", "version"], 60)
+        check("esptool", version.code == 0, version.output if version.code == 0 else "not found")
+        with self._lock:
+            busy = self._running is not None
+        check("no_job", not busy, "a job is running" if busy else "none running")
+        out: dict[str, Any] = {"checks": checks, "ready": all(c["ok"] for c in checks), "simulated": True}
+        if out["ready"]:
+            out["request"] = {
+                "kind": "restore",
+                "device_id": device.id if device else "",
+                "image_sha256": sha,
+                "image_size": FLASH_SIZE,
+                "backup_sha256": sha,
+                "backup_taken_at": taken_at,
+            }
+        return out
+
+    def prepare_rollback(self, device_id: str, backup_file: str, outcome: str) -> dict[str, Any]:
+        """The rollback's prechecks and, when all pass, a ``restore`` plan naming the backup."""
+        if outcome not in ROLLBACK_OUTCOMES:
+            raise Refused("bad_request", f"outcome must be one of {', '.join(ROLLBACK_OUTCOMES)}.")
+        answer = self.rollback_prechecks(self.source.find(device_id), backup_file, outcome)
+        if not answer["ready"]:
+            failed = ",".join(c["id"] for c in answer["checks"] if not c["ok"])
+            self.ops.journal.append(self.clock(), "refused", "", "rollback_prechecks", failed)
+            return answer
+        request = answer.pop("request")
+        plan, expires_at = self.ops.plan(OperationRequest.from_json(request))
+        return self._planned(answer, plan, expires_at, device_id, outcome)
+
     # --- the job ------------------------------------------------------------------------------
 
     def start(self, plan_id: str, phrase: str) -> Job:
@@ -435,6 +523,8 @@ class BackupFlow:
         if job is None:
             return ExecutionResult(False, "no_job", "A job runs only from the page's Start.", ())
         device = self.source.find(plan.request.device_id)
+        if plan.request.kind == "restore":
+            return self._run_rollback(SimulatedEsptool(outcome, self.read_s), plan, job)
         executor = EsptoolExecutor(
             SimulatedEsptool(outcome, self.read_s),
             ("esptool",),
@@ -497,6 +587,82 @@ class BackupFlow:
                 result.would_run,
             )
         return result
+
+    def _run_rollback(self, esptool: SimulatedEsptool, plan: Plan, job: Job) -> ExecutionResult:
+        """The §4b commands against the simulated esptool only. Never given a real runner."""
+        done: list[str] = []
+
+        def stage(name: str, state: str) -> None:
+            with self._lock:
+                job.stages[name] = state
+
+        def stop(at: str, code: str, message: str) -> ExecutionResult:
+            stage(at, "failed")
+            return ExecutionResult(
+                bool(done), code, message + " Stopped here; nothing after this step ran.", tuple(done)
+            )
+
+        req = plan.request
+        stage("recheck", "running")
+        record = next((r for r in self.records() if r["sha256"] == req.backup_sha256), None)
+        path = self.folder / str(record["file"]) if record else None
+        if path is None or not path.is_file():
+            return stop("recheck", "backup_unknown", "The plan names a backup this Hub does not keep.")
+        checked = check_backup(path)
+        if not checked["ok"] or checked["sha256"] != req.backup_sha256:
+            return stop(
+                "recheck", "backup_check_failed", "The backup changed or no longer passes its checks."
+            )
+        stage("recheck", "done")
+        base = ["esptool", "--chip", "esp32s3", "--port", "SIM", "--baud", "460800"]
+        keep = ["--flash-mode", "keep", "--flash-freq", "keep", "--flash-size", "keep"]
+        stage("flash_id", "running")
+        done.append("flash-id")
+        res = esptool.run([*base, "--before", "default-reset", "--after", "no-reset-stub", "flash-id"], 60)
+        if res.code != 0 or "16MB" not in res.output:
+            return stop("flash_id", "wrong_flash", "The flash id is not the X4 Pro's 16 MB.")
+        stage("flash_id", "done")
+        stage("write", "running")
+        done.append("write-flash 0x0")
+        res = esptool.run(
+            [
+                *base,
+                "--before",
+                "no-reset",
+                "--after",
+                "no-reset-stub",
+                "write-flash",
+                *keep,
+                "0x0",
+                str(path),
+            ],
+            600,
+        )
+        if res.code != 0 or "Hash of data verified" not in res.output:
+            return stop(
+                "write",
+                "write_failed",
+                f"write-flash did not confirm its hash (exit {res.code}). With a real reader: do not "
+                "unplug it, run the same three commands again.",
+            )
+        stage("write", "done")
+        stage("verify", "running")
+        done.append("verify-flash 0x0")
+        res = esptool.run(
+            [*base, "--before", "no-reset", "--after", "hard-reset", "verify-flash", *keep, "0x0", str(path)],
+            600,
+        )
+        if res.code != 0 or "digest matched" not in res.output:
+            return stop("verify", "verify_failed", f"verify-flash did not match (exit {res.code}).")
+        stage("verify", "done")
+        return ExecutionResult(
+            True,
+            "restored",
+            f"Backup {path.name} written back from 0x0 and verified. "
+            "Simulated: nothing was written to any reader. The Hub does not do a real rollback: it "
+            "stays the manual procedure of docs/flash-procedure.md §4b.",
+            tuple(done),
+        )
 
     def job(self, job_id: str) -> Job:
         with self._lock:

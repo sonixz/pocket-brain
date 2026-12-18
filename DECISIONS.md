@@ -796,6 +796,18 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
     - then, on the owner's go for each phase, the swap of the device source and the runner (D-067's consequence) and the real phases of D-063.
   - The rehearsal planner below the assistant is unchanged and still accepts typed digests, for dry runs only.
 
+## D-069 · The Hub takes RC6 from CI as any release; the manifest refuses unknown fields; a rollback is rehearsed in simulation only — proposed (2026-12-18); built in Loop 023
+- **Context:** the owner's directive of 2026-12-18: « intégrer les artefacts RC6 de la Loop 022 (PR #18 …) dans Pocket Hub et valider le parcours complet en simulation Windows/WSL … vérifie sauvegarde préalable, refus d'artefacts invalides, simulation de mise à jour et rollback … Ne traite pas les décisions D-051 à D-056 comme approuvées ». Loop 022 made RC6 a firmware (0.7.0) and a release folder; CI run 50347416652 built it twice to `928d8908…70ac07`.
+- **Choice (proposed):**
+  - **No special case for RC6.** The Hub takes the CI artifact's folder through the same `verify-release` and `import-release` as any release, and offers it only once imported. The Firmware card now says « RC6, the web portal in the firmware · Built, never run on a reader » and that D-051 to D-056 wait for the owner.
+  - **A manifest field the Hub does not know is refused,** at every level (top, `image`, `hardware`, `install`, each `files` entry). Found by tampering with a copy of the real RC6 folder: `"flash_bootloader": true` was silently ignored and the folder imported. A field the Hub ignores could one day be read by another tool as a request.
+  - **The rollback is rehearsed, not built.** After an install job, finished or failed, the assistant offers « Rehearse the rollback to this backup »: seven checks (reader, X4 Pro, backup kept read-only, backup passes its checks, less than 24 h old, esptool, no job), a `restore` plan writing the whole backup from `0x0`, its phrase `restore <device> <4 hex>`, four stages. The commands are those of `docs/flash-procedure.md` §4b, run against `SimulatedEsptool` only, by `BackupFlow._run_rollback`, which is never given a real runner. **The real executor still refuses a restore** (`restore_not_built`): a real rollback stays the manual §4b procedure, under its own authorisation.
+- **Alternatives:**
+  - Building restore into `EsptoolExecutor`: it would add the first real 16 MB write path of the Hub. That is the owner's decision, not a side effect of a simulation loop.
+  - Rolling back by installing RC5's app image: `upgrade_from` would refuse rc6 → rc5, and the backup restores the settings too (D-016's rollback is the full backup).
+  - Ignoring unknown manifest fields for forward compatibility: the format is versioned (`pocket-brain-firmware/1`); a new field means a new format.
+- **Consequences:** the whole path (backup, install rc5 → rc6, rollback) runs on Windows and WSL with the real RC6 folder, in simulation. A real rollback needs the owner's decision on building restore into the Hub, or the manual procedure.
+
 ## D-066 · A `release-draft` workflow makes draft pre-releases; the owner publishes by hand — decided by the owner (2026-12-17); built in Loop 019, never run
 - **Choice:** `.github/workflows/release-draft.yml`.
   - **How it starts.** By hand only (`workflow_dispatch`), from `main` only.

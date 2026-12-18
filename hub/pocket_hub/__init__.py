@@ -5,4 +5,4 @@ operations on it. In this version every device is simulated and no operation
 ever reaches hardware: the only executor is a dry run.
 """
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"

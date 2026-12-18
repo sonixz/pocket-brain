@@ -312,9 +312,9 @@
             <p class="hint" id="rel-local-note"></p>
             <ul class="rel-list" id="rel-local"></ul>
             <div class="card later-card note-card" id="rel-rc6">
-              <p class="tag later" data-i18n="rel.rc6.tag">Not a firmware yet</p>
-              <h3 data-i18n="rel.rc6.title">RC6, the web portal</h3>
-              <p data-i18n="rel.rc6.note">RC6 runs today only on a computer: its core is tested there and its page is served by the simulator. No firmware holds it yet, so there is nothing to install. The Hub lists RC6 here once a release folder with its manifest exists.</p>
+              <p class="tag later" data-i18n="rel.rc6.tag">Built, never run on a reader</p>
+              <h3 data-i18n="rel.rc6.title">RC6, the web portal in the firmware</h3>
+              <p data-i18n="rel.rc6.note">RC6 is firmware 0.7.0: RC5 plus the web portal, built twice by CI with the same image. It has never started on a reader, and its decisions D-051 to D-056 wait for the owner. The Hub lists it under « On this computer » once its release folder is imported, and installs it only in simulation, after a backup.</p>
             </div>
           </section>
         </div>
@@ -353,6 +353,7 @@
             </div>
           </form>
           <div class="refusal" id="upd-error" role="alert" hidden></div>
+          <p class="hint rb-note" id="upd-rb-note" data-i18n="rb.note" hidden>Rollback rehearsal: the backup named in the plan is written back over the whole flash, from 0x0. The Hub does not do a real rollback: it stays the manual procedure of the flash document, §4b.</p>
           <p class="upd-verdict" id="upd-verdict" hidden></p>
           <ul class="checks" id="upd-checks"></ul>
           <form class="take-confirm" id="upd-confirm" novalidate hidden>
@@ -365,7 +366,7 @@
               <input id="upd-typed" autocomplete="off" autocapitalize="off" spellcheck="false">
             </div>
             <div class="actions">
-              <button type="submit" class="btn main" id="upd-start"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="upd.start">Start the simulated install</span></button>
+              <button type="submit" class="btn main" id="upd-start"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span id="upd-start-label">Start the simulated install</span></button>
               <button type="button" class="btn small" id="upd-cancel" data-i18n="take.cancel">Cancel</button>
             </div>
           </form>
@@ -376,7 +377,10 @@
               <p class="result-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg><span id="upd-result-title"></span></p>
               <p class="check-found" id="upd-result-message" lang="en"></p>
             </div>
-            <button type="button" class="btn" id="upd-again" hidden data-i18n="upd.again">Start over</button>
+            <div class="actions">
+              <button type="button" class="btn" id="upd-rollback" hidden data-i18n="rb.button">Rehearse the rollback to this backup</button>
+              <button type="button" class="btn" id="upd-again" hidden data-i18n="upd.again">Start over</button>
+            </div>
           </div>
         </section>
 

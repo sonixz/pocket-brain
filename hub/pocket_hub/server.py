@@ -316,7 +316,18 @@ class HubHandler(BaseHTTPRequestHandler):
                         str(fields["device_id"]), str(fields["tag"]), str(fields["backup"]), str(outcome)
                     ),
                 )
-            elif path in {"/api/backup/start", "/api/update/start"}:
+            elif path == "/api/rollback/prepare":
+                fields = {k: data.get(k) for k in ("device_id", "backup")}
+                outcome = data.get("outcome", "works")
+                if not all(isinstance(v, str) for v in (*fields.values(), outcome)):
+                    raise Refused("bad_request", "device_id, backup and outcome must be strings.")
+                self._json(
+                    200,
+                    self._flow().prepare_rollback(
+                        str(fields["device_id"]), str(fields["backup"]), str(outcome)
+                    ),
+                )
+            elif path in {"/api/backup/start", "/api/update/start", "/api/rollback/start"}:
                 plan_id, phrase = data.get("plan_id"), data.get("phrase")
                 if not isinstance(plan_id, str) or not isinstance(phrase, str):
                     raise Refused("bad_request", "plan_id and phrase must be strings.")
@@ -394,6 +405,7 @@ class HubHandler(BaseHTTPRequestHandler):
             "update": "simulated"
             if self.server.backups is not None and self.server.backups.catalogue is not None
             else "off",
+            "rollback": "off" if self.server.backups is None else "simulated",
             "releases": "off"
             if self.server.catalogue is None
             else ("github" if self.server.catalogue.online else "local-only"),

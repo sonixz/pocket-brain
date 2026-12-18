@@ -35,6 +35,7 @@ import {
   releasesSummary,
   releaseView,
   updateRequest,
+  rollbackRequest,
   updateView,
   usableReleases,
   secondsLeft,
@@ -76,7 +77,8 @@ const state = {
   updDeadline: 0, // when its plan expires, on the steady clock
   updBusy: false,
   updError: "", // a refusal key
-  updJob: null, // the install job being followed (GET /api/jobs/<id>)
+  updJob: null, // the install or rollback job being followed (GET /api/jobs/<id>)
+  updRollback: false, // the assistant rehearses a rollback to the install's backup
   take: null, // the last answer of POST /api/backup/prepare
   takeDeadline: 0, // when its plan expires, on the steady clock
   takeBusy: false,
@@ -720,6 +722,8 @@ function renderUpdate() {
   error.textContent = state.updError ? t(state.updError) : "";
 
   const view = updateView(state.update);
+  $("upd-rb-note").hidden = !state.updRollback;
+  $("upd-start-label").textContent = t(state.updRollback ? "rb.start" : "upd.start");
   $("upd-verdict").hidden = !view;
   if (view) $("upd-verdict").textContent = t(view.verdict, view.params);
   $("upd-checks").replaceChildren(
@@ -728,7 +732,7 @@ function renderUpdate() {
       if (!check.ok) row.setAttribute("data-fail", "");
       const words = el("div");
       words.append(
-        el("p", "", `${t(check.ok ? "upd.ok" : "upd.no")} ${t(`upd.check.${check.id}`)}`),
+        el("p", "", `${t(check.ok ? "upd.ok" : "upd.no")} ${t(checkKey(view, check.id))}`),
         serverText("p", "check-found", check.found),
       );
       row.append(icon(check.ok ? "i-check" : "i-cross"), words);
@@ -745,6 +749,13 @@ function renderUpdate() {
     tickUpdate();
   }
   renderJobInto("upd", state.updJob);
+  const job = jobView(state.updJob);
+  $("upd-rollback").hidden = !(job && job.canRollBack);
+}
+
+// A rollback writes no new image: its backup check has its own words.
+function checkKey(view, id) {
+  return view.rollback && id === "backup_passes" ? "rb.check.backup_passes" : `upd.check.${id}`;
 }
 
 function tickUpdate() {
@@ -755,16 +766,23 @@ function tickUpdate() {
   if (left === 0) $("upd-start").disabled = true;
 }
 
-async function runUpdateCheck() {
+async function runUpdateCheck(rollback = false) {
   if (state.updBusy) return;
   state.updBusy = true;
+  state.updRollback = rollback;
   state.updError = "";
   state.updJob = null;
+  state.update = null; // an earlier plan must not show while the new checks run
   $("upd-typed").value = "";
   renderUpdate();
-  const body = updateRequest($("upd-device").value, $("upd-release").value, $("upd-backup").value, $("upd-outcome").value);
+  const device = $("upd-device").value;
+  const backup = $("upd-backup").value;
+  const outcome = $("upd-outcome").value;
+  const [path, body] = rollback
+    ? ["/api/rollback/prepare", rollbackRequest(device, backup, outcome)]
+    : ["/api/update/prepare", updateRequest(device, $("upd-release").value, backup, outcome)];
   try {
-    state.update = await api("/api/update/prepare", body);
+    state.update = await api(path, body);
     const view = updateView(state.update);
     if (view.ready) state.updDeadline = performance.now() + planLifetime(state.rules, state.update.expires_at, Date.now()) * 1000;
     announce(t(view.verdict, view.params));
@@ -786,9 +804,10 @@ async function startUpdate() {
   state.updError = "";
   renderUpdate();
   try {
-    const answer = await api("/api/update/start", { plan_id: view.plan.id, phrase: $("upd-typed").value });
+    const start = view.rollback ? "/api/rollback/start" : "/api/update/start";
+    const answer = await api(start, { plan_id: view.plan.id, phrase: $("upd-typed").value });
     state.updJob = answer.job;
-    announce(t("upd.started"));
+    announce(t(view.rollback ? "rb.started" : "upd.started"));
     state.updBusy = false;
     renderUpdate();
     $("upd-job").focus();
@@ -815,6 +834,7 @@ function cancelUpdate() {
 function againUpdate() {
   state.update = null;
   state.updJob = null;
+  state.updRollback = false;
   state.updError = "";
   renderUpdate();
   $("upd-check").focus();
@@ -1519,6 +1539,8 @@ function start() {
   });
   $("upd-cancel").addEventListener("click", () => cancelUpdate());
   $("upd-again").addEventListener("click", () => againUpdate());
+  // The rollback names the backup the install's plan named: the select still holds it.
+  $("upd-rollback").addEventListener("click", () => runUpdateCheck(true));
   $("take-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
     runTakeCheck();

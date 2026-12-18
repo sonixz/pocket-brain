@@ -127,3 +127,53 @@ This file is the coordination note. Nothing was started in that stream, and none
 - nothing else: the manifest, `SHA256SUMS` and provenance are made by `release.sh`.
 
 The Hub does not depend on the portal's code, and the portal does not depend on the Hub's.
+
+## 8. Loop 023: the RC6 artifacts in Pocket Hub (Hub stream, 2026-12-18)
+
+Built on the head of draft pull request #18 (`0c1523c`), on the branch `am/pocket-brain-hub-rc6-integration`. Agent B's worktree and branches were only read.
+
+**Checked first (Established):**
+
+- `loops/022-report.json` is a valid `loop0.report/1` with no warning. It names no blocker and lists D-051 to D-056 as proposed or assumed. **None is treated as confirmed here.**
+- CI run 50347416652 (on `0c1523c`) is green in its six jobs. Its artifact `pocket-brain-x4pro-rc6-5e56f50…` was downloaded:
+  - `SHA256SUMS`: 5 of 5 files OK;
+  - `firmware.bin`: 5 842 992 bytes, SHA-256 `928d8908938c22b7c1136427d6cb0ff5cc0d9f4bc1154a89772dc4f56770ac07`;
+  - `firmware.elf`: `e825bb3f…16d60e`, the digest the report gives.
+- The firmware job's log shows two builds in two folders with the same image digest. Agent B's two builds on another computer give it too.
+- `verify-release`: 8 of 8 X4 Pro checks pass. `import-release` keeps the folder.
+- `release-manifest --tag rc6 --version 0.7.0 --upgrade-from rc5 --built-by release.sh`, run again on the CI files, writes a manifest **byte for byte equal** to CI's.
+
+**Refused (Established):** 16 copies of the real folder, each changed in one way, went through `verify-release` and `import-release`. The control was kept. Each of these was refused:
+
+- a flipped bit;
+- a flipped bit with `SHA256SUMS` recomputed;
+- offset `0x0`;
+- chip `esp32c3`;
+- flash 4 MB;
+- an image larger than the slot;
+- a full-flash install method;
+- the bootloader no longer kept;
+- an unknown `built_by`;
+- a malformed commit;
+- format version 2;
+- `firmware.bin` missing;
+- `SHA256SUMS` missing;
+- an image header for another chip.
+
+**One gap, fixed:** an unknown field (`"flash_bootloader": true`) used to be ignored. It is now refused at every level of the manifest (D-069).
+
+**The whole path, in simulation (Established):** with the real RC6 folder, on WSL and on native Windows (`tests/test_rollback_flow.py`, `RealReleaseFolderTests`, and the page in Chromium in French on Windows):
+
+1. Without a backup, the install has no plan: 3 checks fail.
+2. A backup is taken: simulated, kept read-only.
+3. The install rc5 → rc6 passes 12 of 12 checks and runs, in simulation.
+4. The rollback passes 7 of 7 checks; its plan writes the backup from `0x0` and it runs, in simulation.
+
+Afterwards, the RC6 image in the Hub's folder is unchanged and no real backup folder exists.
+
+**Not done (Missing):**
+
+- Anything on a reader: no backup, install or rollback was real.
+- A real rollback in the Hub: the executor still refuses `restore`; it stays `docs/flash-procedure.md` §4b (D-069).
+- Recognising RC6 from a backup's app description (the ELF digest, D-055): not read by the Hub yet.
+- D-051 to D-056 are decided by the owner, not by this stream.

@@ -47,6 +47,17 @@ class ManifestTests(unittest.TestCase):
         self.refuses("bad_manifest", upgrade_from=["../etc"])
         self.refuses("bad_manifest", files=[])
 
+    def test_a_field_this_hub_does_not_know_is_refused(self) -> None:
+        # Loop 023: found by tampering with a copy of the real RC6 folder; it used to be ignored.
+        for where in ("", "image", "hardware", "install", "files"):
+            with self.subTest(where=where):
+                data = manifest_for(fake_image())
+                part = data if where == "" else data[where][0] if where == "files" else data[where]
+                part["flash_bootloader"] = True
+                with self.assertRaises(BadRelease) as ctx:
+                    parse_manifest(json.dumps(data).encode())
+                self.assertIn("flash_bootloader: unknown field", ctx.exception.message)
+
     def test_image_and_files_must_agree(self) -> None:
         self.refuses("bad_manifest", files=[{"name": "firmware.bin", "bytes": 1, "sha256": "0" * 64}])
 

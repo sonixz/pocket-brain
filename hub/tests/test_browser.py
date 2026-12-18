@@ -609,6 +609,19 @@ class BrowserTests(unittest.TestCase):
         page.click("#upd-start")
         page.wait_for_selector("#upd-result:not([hidden])", timeout=20000)
 
+    def rollback(self, page: Any, outcome: str) -> None:
+        page.select_option("#upd-outcome", outcome)
+        page.click("#upd-rollback")
+        page.wait_for_selector("#upd-confirm:not([hidden])")
+        self.assertFalse(page.locator("#upd-rb-note").is_hidden())
+        self.assertEqual(page.locator("#upd-checks > li").count(), 7)
+        self.assertNotIn("new image", self.text(page, "#upd-checks"))
+        self.assertTrue(self.text(page, "#upd-phrase").startswith("restore "))
+        self.assertIn("from 0x0", self.text(page, "#upd-steps"))
+        page.fill("#upd-typed", self.text(page, "#upd-phrase"))
+        page.click("#upd-start")
+        page.wait_for_selector("#upd-result:not([hidden])", timeout=20000)
+
     def take_backup(self, page: Any, outcome: str) -> None:
         page.select_option("#take-outcome", outcome)
         page.click("#take-check")
@@ -728,7 +741,8 @@ class BrowserTests(unittest.TestCase):
         before = {p.name: p.read_bytes() for p in release_dir.iterdir()}
         page = self.open("firmware")
         self.assertIn("RC6", self.text(page, "#rel-rc6"))
-        self.assertIn("nothing to install", self.text(page, "#rel-rc6"))
+        self.assertIn("never started on a reader", self.text(page, "#rel-rc6"))
+        self.assertIn("D-051 to D-056", self.text(page, "#rel-rc6"))
         self.assertTrue(page.is_disabled("#upd-backup"), "no backup kept yet")
         self.assertFalse(page.locator("#upd-take").is_hidden())
         page.click("#upd-check")
@@ -775,6 +789,24 @@ class BrowserTests(unittest.TestCase):
             "in the plan.",
         )
         self.assertEqual(page.locator('#upd-stages > li[data-state="failed"]').count(), 1)
+
+        # Loop 023: the failed install offers the rollback to the backup its plan named.
+        self.assertFalse(page.locator("#upd-rollback").is_hidden())
+        self.rollback(page, "works")
+        self.said(
+            page,
+            "Simulated rollback finished: the backup written back and verified. Nothing was written to "
+            "any reader.",
+        )
+        self.assertTrue(page.locator("#upd-confirm").is_hidden(), "the plan is gone once the job started")
+        self.assertEqual(page.locator('#upd-stages > li[data-state="done"]').count(), 4)
+        self.assertIn("Write the whole backup from 0x0", self.text(page, "#upd-stages"))
+        self.assertTrue(page.locator("#upd-rollback").is_hidden(), "no rollback of a rollback")
+        self.assertEqual({p.name: p.read_bytes() for p in release_dir.iterdir()}, before)
+        self.assertFalse((data / "backups").exists())
+        page.click("#upd-again")
+        self.assertTrue(page.locator("#upd-rb-note").is_hidden())
+        self.assertEqual(self.text(page, "#upd-start-label"), "Start the simulated install")
 
     def test_the_real_usb_list_is_read_only_asked_for_and_kept_apart(self) -> None:
         self.server.usb = UsbLister(X4PRO_PLUGGED)
@@ -1148,13 +1180,21 @@ class BrowserTests(unittest.TestCase):
         upd_fr.locator("#upd-job").scroll_into_view_if_needed()
         upd_fr.wait_for_function("() => document.fonts.status === 'loaded'")
         upd_fr.screenshot(path=str(out / "firmware-install-failed-390-dark-fr.png"), full_page=True)
+        self.rollback(upd_fr, "works")
+        upd_fr.locator("#upd-job").scroll_into_view_if_needed()
+        upd_fr.screenshot(path=str(out / "firmware-rollback-390-dark-fr.png"), full_page=True)
+        upd.click("#upd-again")
+        self.install(upd, "verify_fails")
+        self.rollback(upd, "works")
+        upd.locator("#update").scroll_into_view_if_needed()
+        shot(upd, "firmware-rollback-1280")
 
         gate = self.browser.new_context(**ENGLISH_LIGHT_DESKTOP).new_page()
         self.addCleanup(gate.context.close)
         gate.goto(f"{self.base}/")
         gate.wait_for_function("() => document.fonts.status === 'loaded'")
         gate.screenshot(path=str(out / "no-key-1280.png"))
-        self.assertGreaterEqual(len(list(out.glob("*.png"))), 13)
+        self.assertGreaterEqual(len(list(out.glob("*.png"))), 15)
 
 
 if __name__ == "__main__":
