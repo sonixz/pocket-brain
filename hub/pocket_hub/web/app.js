@@ -73,6 +73,7 @@ const state = {
   relBusy: false,
   downloading: "", // the tag being downloaded
   local: null, // verified releases on this computer (GET /api/firmware)
+  localStale: false, // asked again when the Firmware view opens, the tab comes back or an install is checked
   update: null, // the last answer of POST /api/update/prepare
   updDeadline: 0, // when its plan expires, on the steady clock
   updBusy: false,
@@ -288,8 +289,9 @@ function refresh() {
       if (state.scenarios.length === 0) state.scenarios = (await api("/api/scenarios")).scenarios;
       if (!state.rules) state.rules = await api("/api/rules");
       if (status.backup && status.backup !== "off") state.records = (await api("/api/backups")).records;
-      if (state.local === null && status.releases && status.releases !== "off") {
-        state.local = (await api("/api/firmware")).releases;
+      if ((state.local === null || state.localStale) && status.releases && status.releases !== "off") {
+        state.localStale = false;
+        state.local = (await api("/api/firmware")).releases; // import-release may have replaced a folder
       }
       state.loaded = true;
       setConn("ok");
@@ -773,6 +775,7 @@ async function runUpdateCheck(rollback = false) {
   state.updError = "";
   state.updJob = null;
   state.update = null; // an earlier plan must not show while the new checks run
+  state.localStale = true;
   $("upd-typed").value = "";
   renderUpdate();
   const device = $("upd-device").value;
@@ -1484,7 +1487,10 @@ function applyRoute(moved) {
     window.scrollTo(0, 0);
     heading.focus({ preventScroll: true });
   }
-  if (performance.now() - state.lastRefresh > REFRESH_AFTER_MS) refresh();
+  if (state.route.section === "firmware") {
+    state.localStale = true; // a folder imported from a terminal shows without a reload
+    refresh();
+  } else if (performance.now() - state.lastRefresh > REFRESH_AFTER_MS) refresh();
 }
 
 function setChoice(name, value) {
@@ -1567,7 +1573,9 @@ function start() {
     input.addEventListener("change", () => setChoice(input.name, input.value));
   }
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && performance.now() - state.lastRefresh > REFRESH_AFTER_MS) refresh();
+    if (document.visibilityState !== "visible") return;
+    state.localStale = true;
+    if (performance.now() - state.lastRefresh > REFRESH_AFTER_MS) refresh();
   });
   window.setInterval(() => {
     for (const planner of Object.values(planners)) planner.tick(false);

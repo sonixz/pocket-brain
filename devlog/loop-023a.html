@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 023a — The rebuilt RC6 in Pocket Hub · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.45;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+figure{margin:18px 0}figure img{max-width:100%;width:560px;height:auto;border-radius:8px;border:1px solid var(--line);display:block}figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+figure.meter svg{width:100%;height:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}.m-base{fill:#257de0}.m-added{fill:#f47230}.m-free{fill:#e6e8e3}.m-label{fill:var(--muted);font-size:13px}.m-value{fill:var(--fg);font-size:15px;font-weight:600}.m-axis{fill:var(--muted);font-size:12px}.m-lead{fill:none;stroke:var(--muted);stroke-width:1}@media(prefers-color-scheme:dark){.m-base{fill:#338ced}.m-added{fill:#e76624}.m-free{fill:#2d332e}}h3{font-size:17px;margin:26px 0 6px}td.r{white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 023a — The rebuilt RC6 in Pocket Hub: one tag, two images, the old one replaced</h1>
+<p class="lead">2026-12-18 · Loop 022a rebuilt RC6 under the same tag. Pocket Hub checks the new image's provenance, replaces the old folder in simulation and says so, then runs backup → install → rollback again on Windows and WSL. Real use found that the page went on showing the old digest; that is fixed. Nothing was written to a reader.</p>
+
+<h2>Why</h2>
+<blockquote>« Mission de suivi 023a : vérifier provenance et manifeste de l'artefact final, remplacer l'ancien dossier uniquement en simulation, rejouer parcours sauvegarde/installation/rollback simulés et tests Windows/WSL/Web … Ne pas présumer D-069 ni autres décisions confirmées. »</blockquote>
+<p>Loop 022a added D-054's setting to the firmware, so the RC6 image changed: <code>928d8908…70ac07</code> (Loop 022) became <code>c1943c59…b9d5b2</code>. Both carry tag <code>rc6</code> and version <code>0.7.0</code>. A Hub that kept the first folder must take the second, and must not mix them up.</p>
+
+<h2>Checked before anything was built</h2>
+<table>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>Is report 022a complete?</td><td><strong>Yes.</strong> It is a valid <code>loop0.report/1</code>. It names no blocker. D-051 to D-053, D-055 and D-056 keep their status. D-054 has the owner's direction, and its details are proposed. This loop treats none of them as confirmed, and D-069 neither.</td></tr>
+  <tr><td>Are the CI files the ones the report names?</td><td><strong>Yes.</strong> Run 50386987164 (head <code>f9ae68b</code>) has 6 of 6 jobs green, and all 5 files of <code>SHA256SUMS</code> check. <code>firmware.bin</code> is 5,846,832 bytes, <code>c1943c59…b9d5b2</code>; <code>firmware.elf</code> is <code>84125f9f…7245c7</code>.</td></tr>
+  <tr><td>Is the build reproducible?</td><td><strong>Yes.</strong> The firmware job's log shows a first and a second build with the same digest. The earlier run 50378504895 gives the same image and ELF, byte for byte, and so do agent B's three builds.</td></tr>
+  <tr><td>Where does it come from?</td><td>The manifest names commit <code>86a9b5b…</code>: the merge commit GitHub makes for the pull request, whose parents are <code>8a59d78</code> (Loop 023) and <code>f9ae68b</code> (Loop 022a). CrossPoint is at <code>ebccd99…</code> and the FreeInk SDK at <code>f588436…</code>, and the tree was not dirty. Between the two runs only the commit and the digests of <code>build-info.json</code> and of the source archive differ.</td></tr>
+  <tr><td>Is the manifest the Hub's own?</td><td><strong>Yes.</strong> <code>release-manifest</code>, run again on the CI files, writes it byte for byte. <code>verify-release</code> passes 8 of 8 checks.</td></tr>
+  <tr><td>Are tampered copies refused?</td><td><strong>Yes.</strong> The 16-case matrix, run again on the new folder: the control is kept and the 15 altered copies are refused.</td></tr>
+</table>
+
+<h2>What changed in the Hub (0.8.1)</h2>
+<ul>
+  <li><strong>The import names the image it replaces.</strong> When a release folder arrives under a tag the Hub already keeps, with another image, <code>import-release</code> prints both digests. Its answer carries <code>replaced.image_sha256</code>. A refused folder leaves the kept one as it was.</li>
+  <li><strong>The page reads « On this computer » again.</strong> It used to read the list once. After an import from a terminal it went on showing <code>928d8908…</code> while an install already used <code>c1943c59…</code>. It now reads the list again when the Firmware view opens, when the tab comes back and when an install is checked.</li>
+  <li><strong>Already true, now tested:</strong> a plan made for the replaced image stops at Start with <code>image_not_verified</code>. Nothing runs.</li>
+</ul>
+
+<h2>Real use on Windows (Chromium, fr-CA)</h2>
+<p>The Hub was started as the README says, and the page was used through Chromium. The script is outside the repository. This is its transcript:</p>
+<pre>import old rc6 (Loop 022): exit 0
+    pocket-hub: image SHA-256 928d8908938c22b7c1136427d6cb0ff5cc0d9f4bc1154a89772dc4f56770ac07
+backup: Sauvegarde gardée : les deux lectures sont identiques et toutes les vérifications ont réussi.
+install planned for the old image, checks: 12 failed: 0
+import new rc6 (Loop 022a) while the Hub runs: exit 0
+    pocket-hub: image SHA-256 c1943c598e3c8dce59559b7487b4b2b52f81660c71ae8cd9ee82f4ed75b9d5b2
+    pocket-hub: it replaces the rc6 image kept before, SHA-256 928d8908…70ac07: a plan made for that image is refused
+start of the old plan: L'image n'est plus une version vérifiée sur cet ordinateur. Rien n'a été écrit.
+install planned again, checks: 12 failed: 0
+install: Installation simulée terminée : écrite et vérifiée. | Image c1943c598e3c… written at 0x10000 and verified. Simulated
+rollback checks: 7 failed: 0
+rollback: Rollback simulé terminé : la sauvegarde réécrite et vérifiée. Rien n'a été écrit sur aucune liseuse.
+import tampered copy of the new rc6: exit 1  (bad_manifest: flash_bootloader: unknown field)
+kept rc6 image: c1943c598e3c8dce59559b7487b4b2b52f81660c71ae8cd9ee82f4ed75b9d5b2
+real backups folder exists: False</pre>
+<figure><img src="img/loop-023a/windows-rc6-local-fr.png" alt="Pocket Hub's Firmware page on Windows, in French: under « Sur cet ordinateur », rc6 version 0.7.0, 5 846 832 octets, SHA-256 c1943c598e3c…b9d5b2, replaces rc5; below it the RC6 card says built, never started on a reader."><figcaption>After the replacement, without a reload: only the new image. The first run of this script showed <code>928d8908…</code> here, which is how the gap was found. The simulation strip at the top is the page's own, fixed to the window.</figcaption></figure>
+
+<h2>Tests</h2>
+<table>
+  <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
+  <tr><td>Hub suite on WSL, Chromium, both real folders</td><td class="r">passed</td><td>243 tests, 1 skipped (Windows registry).</td></tr>
+  <tr><td>Hub suite on native Windows, both real folders</td><td class="r">passed</td><td>243 tests, 2 skipped (screenshots, Node).</td></tr>
+  <tr><td>The page's logic, Node 20 and Node 24</td><td class="r">passed</td><td>42 of 42 on each.</td></tr>
+  <tr><td>New browser test without the fix</td><td class="r">failed, as it should</td><td>The page kept the old digest; with the fix it passes.</td></tr>
+  <tr><td>ruff, mypy, <code>make scan</code></td><td class="r">passed</td><td>Clean.</td></tr>
+</table>
+
+<h2>What is still not done</h2>
+<ul>
+  <li>Anything on a reader. RC6 has never run on one, and no backup, install or rollback was real.</li>
+  <li>A real rollback in the Hub: D-069 is proposed, and the executor still refuses <code>restore</code>.</li>
+  <li>D-051 to D-056, D-067, D-068 and D-069 wait for the owner.</li>
+</ul>
+</main>
+</body>
+</html>
