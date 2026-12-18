@@ -317,7 +317,9 @@ class PageTests(unittest.TestCase):
                 self.assertNotIn(node.attrs.get("type", "text"), {"file", "password", "hidden"})
             self.assertNotIn(node.tag, {"iframe", "object", "embed", "video", "audio", "canvas"})
         forms = self.of("form", self.nodes)
-        self.assertEqual(len(forms), 6, "the planner's two, the update assistant's two, the backup's two")
+        self.assertEqual(
+            len(forms), 7, "the planner's two, the update assistant's two, the backup's two, My device's one"
+        )
         for form in forms:
             self.assertNotIn("action", form.attrs)
             self.assertNotIn("method", form.attrs)

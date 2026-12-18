@@ -844,6 +844,42 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
   - Ignoring unknown manifest fields for forward compatibility: the format is versioned (`pocket-brain-firmware/1`); a new field means a new format.
 - **Consequences:** the whole path (backup, install rc5 → rc6, rollback) runs on Windows and WSL with the real RC6 folder, in simulation. A real rollback needs the owner's decision on building restore into the Hub, or the manual procedure.
 
+## D-070 · « My device »: the page identifies and backs up the real reader on the owner's click — the direction is the owner's (2026-12-18); the details are proposed; built in Loop 024, **never run on the reader**
+
+- **Context:**
+  - Until Loop 023a the page never reached a device: only the terminal command `hardware` did, one phase per typed phrase (D-063 to D-065).
+  - The owner's directive of 2026-12-18: « implémente UX 'Mon appareil' : sélection explicite COM7/autres ports, identification réelle déclenchée uniquement par clic utilisateur … parcours sauvegarde physique complet avec double lecture, SHA256, stockage sécurisé, confirmations, journal et états d'erreur … Distingue sans ambiguïté Simulation vs Réel … l'utilisateur veut une interface sans terminal. »
+- **What is the owner's:** a real identify and a real backup from the page, each started by the owner's click; an explicit port choice; Simulation and Real told apart without ambiguity; no terminal needed to use them.
+- **What is proposed (Loop 024), and waits for the owner:**
+  - **One module, `hub/pocket_hub/mydevice.py`.** It plans with the same rules and phrase (`operations.py`) and runs the same executor and esptool commands (`esptool_exec.py`) as the terminal command. It never builds the runner that starts esptool: `cli.py` hands it one.
+  - **The port is the owner's choice.** It comes from Windows's read-only list. None is chosen by default, even when one port is the only « possibly your X4 Pro ». Any listed port can be chosen; actions are offered only on one listed as `303A:1001`. The list is read again at each check and again just before the job runs.
+  - **Every action, every time:** the checks; a plan with its steps; a warning that starts with « REAL »; the phrase `identify usb-com7 xxxx` or `backup usb-com7 xxxx`, typed; then Start. One plan runs once and expires after 5 minutes.
+  - **A backup needs an identify** of the same port in the last 15 minutes, so the owner has seen the flash id first.
+  - **The backup** is the terminal's: `flash-id`, `read-flash 0x0 16MB` twice into two new files, the two SHA-256 compared, `dump.check_backup`, one file kept read-only with its record in `<data>/backups` (private folder), never overwritten. An unfinished read keeps no file. Two reads that differ are both kept, read-only, for a look.
+  - **One real job at a time.** The port cannot be changed while one runs.
+  - **The journal** of real actions is hash-chained and shown in the panel. It is also added to `<data>/journal.jsonl`, the file the terminal command writes. Neither keeps esptool's output, which carries the chip's MAC address.
+  - **Simulation and Real:** the panel carries a solid « Real · your reader » tag and a thick frame. While a real job runs, the strip turns to ink and says « REAL — a real action is running on your reader on COM7 ». The rest of the page keeps saying Simulation. The status reports `hardware_actions: on_request`.
+  - **On by default** on Windows with the port list; `serve --no-hardware` turns it off. Off Windows, or with `--no-usb`, the panel says why it is off.
+  - **Not built:** restore and `flash_app` are named in the module and refused with `not_built` (« Loop 025 »). Erase and eFuse do not exist anywhere in the Hub.
+- **Why:** the owner wants no terminal. One path to the reader, the terminal's, keeps one set of checks and one set of tests. Asking for an identify before a backup costs one click, and shows that the port answers before a read of several minutes.
+- **Alternatives:**
+  - A second executor for the page: two paths to keep equal.
+  - Choosing COM7 automatically when it is the only candidate: refused by the directive (« sélection explicite »).
+  - Off by default, turned on with `serve --hardware`: safer, but it needs the terminal the owner wants to avoid. It is still available the other way round, with `--no-hardware`.
+- **Costs:**
+  - **The page can now read the whole reader.** It writes nothing to it, but a backup holds the Wi-Fi settings and secrets in NVS; it stays on this computer, read-only, never sent to the page.
+  - A started backup cannot be cancelled from the page: stopping it means unplugging, which keeps no file.
+  - Launching the Hub still needs one command (D-071).
+- **Evidence (a computer only):** `tests/test_mydevice.py` (25 tests with a made-up port list and the simulated esptool as runner), `tests/test_safety.py` (`test_the_page_reaches_the_real_reader_only_through_my_device`), three browser tests, `tests/web/core.test.mjs`. **Not shown:** any of it against the real reader.
+- **Who decides:** the owner.
+
+## D-071 · Opening Pocket Hub without a terminal — proposed (2026-12-18), not built
+
+- **Context:** the owner wants an interface without a terminal (Loop 024). The Hub is still started with `python -m pocket_hub serve`, and its address, with this run's key, is printed in that terminal.
+- **Choice (proposed for Loop 025):** a launcher on Windows (a shortcut that starts the Hub in the background) that opens the page in the default browser by itself. That needs one module allowed to open the browser (`webbrowser` or `os.startfile`), both forbidden today by `tests/test_safety.py`.
+- **Alternatives:** a packaged app (PyInstaller): heavier, and a new build to verify; a Windows service: runs when nobody asked.
+- **Who decides:** the owner.
+
 ## D-066 · A `release-draft` workflow makes draft pre-releases; the owner publishes by hand — decided by the owner (2026-12-17); built in Loop 019, never run
 - **Choice:** `.github/workflows/release-draft.yml`.
   - **How it starts.** By hand only (`workflow_dispatch`), from `main` only.

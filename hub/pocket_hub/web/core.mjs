@@ -79,8 +79,22 @@ export function parts(template) {
  */
 export function sourceMode(status) {
   if (!status) return "loading";
-  const simulated = status.device_source === "simulated" && status.hardware_actions === "disabled";
-  return simulated ? "simulation" : "unknown";
+  // « on_request » (Loop 024): the bench stays simulated; only « My device » reaches the real reader.
+  const known = status.hardware_actions === "disabled" || (status.hardware_actions === "on_request" && status.my_device === "on");
+  return status.device_source === "simulated" && known ? "simulation" : "unknown";
+}
+
+/** Whether the page offers real actions (« My device »), as the Hub says. */
+export function realOffered(status) {
+  return Boolean(status) && status.hardware_actions === "on_request" && status.my_device === "on";
+}
+
+/** What the strip says: REAL while a real job runs, whatever else the page shows. */
+export function stripMode(status, realJob) {
+  const m = sourceMode(status);
+  if (m === "loading" || m === "unknown") return m;
+  if (realJob && realJob.real === true && realJob.state === "running") return "real";
+  return realOffered(status) ? "simulation_real" : "simulation";
 }
 
 /** True only when the server itself marked this device as simulated. */
@@ -282,7 +296,7 @@ export function refusalKey(code) {
     "bad_request", "unknown_operation", "no_device", "port_busy", "bad_image", "backup_required",
     "backup_too_old", "unknown_plan", "plan_expired", "wrong_phrase", "not_confirmed", "device_changed",
     "offline", "unauthorized", "image_not_verified", "job_running", "unknown_job", "backups_off",
-    "releases_off",
+    "releases_off", "hardware_off", "not_built", "port_not_listed",
   ];
   return `refusal.${known.includes(code) ? code : "other"}`;
 }
@@ -566,6 +580,95 @@ export function recordView(record) {
     ok: record.ok === true,
     readOnly: record.read_only === true,
     failed: checks.filter((c) => c && c.ok !== true).map((c) => String(c.id)),
-    simulated: record.simulated !== false,
+    real: record.real === true,
+    simulated: record.real !== true && record.simulated !== false,
+  };
+}
+
+// --- « My device »: the real reader, on the owner's click (Loop 024) ------------------------------
+
+export const MY_CHECKS = ["port_chosen", "port_listed", "identified", "esptool", "folder_ready", "free_space", "no_job"];
+export const MY_STAGES = { identify: ["flash_id"], backup: ["flash_id", "read_1", "read_2", "checks"] };
+export const MY_KINDS = ["identify", "backup"];
+const MY_RESULTS = [
+  "identified", "backed_up", "esptool_failed", "wrong_flash", "read_failed", "reads_differ",
+  "backup_check_failed", "file_exists", "file_error", "no_device", "plan_expired", "device_changed",
+  "unknown_plan", "not_built",
+];
+
+/** GET /api/mydevice, as the panel shows it. Nothing is offered unless the Hub says « on ». */
+export function myDeviceView(view, conn, nowS) {
+  const live = conn !== "offline" && conn !== "unauthorized";
+  const state = view && typeof view.state === "string" ? view.state : "off";
+  const on = live && state === "on";
+  const running = Boolean(view && view.running && view.running.state === "running");
+  const ports = on && Array.isArray(view.ports) ? view.ports.map((p) => ({ ...usbPortView(p), choosable: p.choosable === true })) : [];
+  const chosen = on && typeof view.chosen === "string" && ports.some((p) => p.port === view.chosen) ? view.chosen : null;
+  const port = ports.find((p) => p.port === chosen) || null;
+  const usable = Boolean(port && port.choosable && view.listed === true);
+  const at = Number(view && view.identified_at) || 0;
+  const limit = Number(view && view.identify_fresh_s) || 0;
+  const fresh = at > 0 && nowS - at >= 0 && nowS - at <= limit;
+  return {
+    on,
+    offKey: on ? "" : live ? `my.off.${["off", "no_port_list"].includes(state) ? state : "off"}` : "my.off.offline",
+    ports,
+    chosen,
+    running,
+    canChoose: on && !running,
+    canIdentify: on && usable && !running,
+    canBackup: on && usable && fresh && !running,
+    hintKey: !on ? "" : !chosen ? "my.hint.choose" : !usable ? "my.hint.not_x4" : !fresh ? "my.hint.identify_first" : "my.hint.ready",
+    identifiedMinutes: at > 0 ? Math.max(0, Math.floor((nowS - at) / 60)) : null,
+    records: on && Array.isArray(view.records) ? view.records.map(recordView).filter(Boolean) : [],
+    journal: on && Array.isArray(view.journal) ? view.journal.slice(-8).reverse() : [],
+    chainOk: Boolean(view && view.chain_ok),
+  };
+}
+
+/** The answer of POST /api/mydevice/prepare. */
+export function myCheckView(answer) {
+  if (!answer || !Array.isArray(answer.checks) || !MY_KINDS.includes(answer.kind)) return null;
+  const checks = answer.checks.map((c) => ({
+    id: MY_CHECKS.includes(c.id) ? c.id : "unknown",
+    ok: c.ok === true,
+    found: String(c.found ?? ""),
+  }));
+  const plan = answer.plan && typeof answer.plan.phrase === "string" ? answer.plan : null;
+  const ready = answer.real === true && answer.ready === true && checks.every((c) => c.ok) && Boolean(plan);
+  const failed = checks.filter((c) => !c.ok).length;
+  return {
+    kind: answer.kind,
+    port: String(answer.port || ""),
+    checks,
+    ready,
+    plan: ready ? { id: String(plan.id), phrase: plan.phrase, steps: (plan.steps || []).map(String) } : null,
+    expiresAt: ready ? Number(answer.expires_at) || 0 : 0,
+    verdict: ready ? `my.verdict.ready.${answer.kind}` : failed === 1 ? "upd.verdict.one" : "upd.verdict.many",
+    params: { n: failed, port: String(answer.port || "") },
+  };
+}
+
+/** A real job (GET /api/mydevice/jobs/<id>). Only a job the Hub marked real is drawn as one. */
+export function myJobView(job) {
+  if (!job || typeof job.id !== "string" || job.real !== true || !MY_KINDS.includes(job.kind)) return null;
+  const byId = Object.fromEntries((job.stages || []).map((s) => [s.id, s.state]));
+  const stages = MY_STAGES[job.kind].map((id) => {
+    const value = byId[id];
+    return { id, state: ["waiting", "running", "done", "failed"].includes(value) ? value : "waiting" };
+  });
+  const running = job.state === "running";
+  const result = job.result || null;
+  const code = result ? String(result.code || "") : "";
+  return {
+    id: job.id,
+    kind: job.kind,
+    port: String(job.port || ""),
+    running,
+    ok: job.state === "done" && code === (job.kind === "backup" ? "backed_up" : "identified"),
+    stages,
+    resultKey: running ? "" : `my.result.${MY_RESULTS.includes(code) ? code : "other"}`,
+    message: result ? String(result.message || "") : "",
+    record: result && result.record ? recordView(result.record) : null,
   };
 }

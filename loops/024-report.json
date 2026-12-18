@@ -1,0 +1,117 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-024",
+  "summary": "Loop 024 follows Loop 023a after the owner's green light of 2026-12-18 for software work, with no physical operation: « My device » in Pocket Hub. The audit found that the existing hardware path (EsptoolExecutor, operations plans and phrase, real_device, the read-only port list) was reachable only from the terminal. The new mydevice.py gives the page one panel where the owner chooses a port; none is chosen by default, and actions are offered only on a port listed as 303A:1001. A click on Identify or Back up shows the checks, a plan whose warning begins with « REAL », and a phrase to type. Only then does the Hub run the terminal's executor through a runner cli.py hands in. A backup needs an identify of the same port in the last 15 minutes. It reads the 16 MB twice, compares the SHA-256, checks the copy and keeps one read-only file and its record in <data>/backups. The journal is hash-chained, marked real and written to journal.jsonl. One job runs at a time. While it runs, the strip turns to ink and says REAL. Restore and flash_app are named in the module and refused not_built until Loop 025, and docs/hub-hardware.md gives their interfaces. Hub 0.9.0. Everything was tested with a made-up port list, the simulated esptool and fake runners. Nothing ran on the reader, and no COM port was opened.",
+  "delivered": [
+    "Audit of the existing hardware architecture and commands (esptool_exec, operations, hardware, usb, cli), in devlog/loop-024.html and docs/hub-hardware.md.",
+    "hub/pocket_hub/mydevice.py: explicit port choice (validated, must be listed, read again at checks and at start), identify (4 checks) and backup (7 checks: identify within 15 minutes, esptool answers, private folder writable, 48 MB free, no job), plans through OperationsService with the terminal's phrase, one real job at a time, stages, result with the record (no path), journal hash-chained and appended to journal.jsonl with real: true; restore and flash_app refused not_built.",
+    "Server API /api/mydevice (view, choose, forget, prepare, start, jobs); status hardware_actions on_request and my_device; 404 hardware_off, 501 not_built; serve --no-hardware.",
+    "Page: My device panel (thick frame, solid tag « Real · your reader »), port radios with no default, hints, checks, plan with a « REAL » warning, phrase, Start naming the port, stages, result, real records and journal; the strip turns to ink with REAL and the port while a real job runs; English and French.",
+    "Tests: 25 in test_mydevice.py (module and HTTP), 3 browser tests and screenshots, 4 Node tests, a safety test that the page reaches the reader only through My device; browser tests launch serve with --no-hardware.",
+    "Docs: docs/hub-hardware.md (architecture, sequence, states, API, Loop 025 interfaces, open questions), D-070 and D-071 proposed, hub README, STATUS, ARCHITECTURE diagram, TRACKER, devlog with five screenshots.",
+    "Windows check of the real serve: My device on, no port chosen, reader not plugged; status and view read; no port opened."
+  ],
+  "changedFiles": [
+    "ARCHITECTURE.md",
+    "DECISIONS.md",
+    "STATUS.md",
+    "devlog/img/loop-024/mydevice-backup-done-1280.png",
+    "devlog/img/loop-024/mydevice-backup-plan-1280.png",
+    "devlog/img/loop-024/mydevice-backup-running-1280.png",
+    "devlog/img/loop-024/mydevice-identify-390-dark-fr.png",
+    "devlog/img/loop-024/mydevice-nothing-chosen-1280.png",
+    "devlog/index.html",
+    "devlog/loop-024.html",
+    "docs/hub-hardware.md",
+    "hub/README.md",
+    "hub/pocket_hub/__init__.py",
+    "hub/pocket_hub/cli.py",
+    "hub/pocket_hub/mydevice.py",
+    "hub/pocket_hub/server.py",
+    "hub/pocket_hub/web/app.js",
+    "hub/pocket_hub/web/core.mjs",
+    "hub/pocket_hub/web/index.html",
+    "hub/pocket_hub/web/strings.mjs",
+    "hub/pocket_hub/web/style.css",
+    "hub/tests/test_browser.py",
+    "hub/tests/test_mydevice.py",
+    "hub/tests/test_safety.py",
+    "hub/tests/test_web_page.py",
+    "hub/tests/web/core.test.mjs",
+    "loops/024-mission.md",
+    "loops/024-report.json",
+    "loops/TRACKER.md"
+  ],
+  "decisions": [
+    "Proposed D-070: real identify and backup from the page through the terminal's executor; port chosen by the owner; identify within 15 minutes before a backup; on by default on Windows, off with serve --no-hardware. The direction is the owner's; the details wait for them.",
+    "Proposed D-071: a Windows launcher that opens the page without a terminal; it needs webbrowser or os.startfile, forbidden today by test_safety.",
+    "Not treated as confirmed: D-069 (rollback stays a rehearsal; a real restore is the owner's call in Loop 025), D-051 to D-056, D-067, D-068."
+  ],
+  "tests": [
+    {
+      "command": "python -m unittest discover -s tests -t . (WSL, Chromium headless shell, both real RC6 folders)",
+      "result": "passed",
+      "notes": "272 tests, 1 skipped (Windows registry)."
+    },
+    {
+      "command": "python -m unittest discover -s tests -t . (native Windows, Python 3.13, both real RC6 folders)",
+      "result": "passed",
+      "notes": "272 tests, 2 skipped (screenshots, Node). A first run failed: the restarted-Hub test started serve with My device on, so the strip differed. Tests now launch serve with --no-hardware; rerun green."
+    },
+    {
+      "command": "node --test hub/tests/web/*.test.mjs (Node 20 and Node 24)",
+      "result": "passed",
+      "notes": "46 of 46 on each."
+    },
+    {
+      "command": "python -m unittest tests.test_mydevice",
+      "result": "passed",
+      "notes": "25 tests: ports, identify, failures (no esptool, silent port, other chip, unplugged), backup (two reads, read-only, no file when unplugged, reads differ, failed checks, space, folder), one job, journal file, no path in the view, HTTP (status, identify, Origin 403, 501, 404)."
+    },
+    {
+      "command": "browser tests test_my_device_* and test_screenshots_for_the_devlog",
+      "result": "passed",
+      "notes": "No preselected port; COM7 chosen; identify and backup after the phrase; strip REAL while running; French error for a silent port."
+    },
+    {
+      "command": "ruff format, ruff check, mypy pocket_hub, make scan",
+      "result": "passed",
+      "notes": "Clean; scan 472 files clean."
+    },
+    {
+      "command": "real serve on Windows, GET /api/status and /api/mydevice, then stop",
+      "result": "passed",
+      "notes": "0.9.0, hardware_actions on_request, my_device on, chosen None, COM1 and COM3-COM6 listed, none choosable (reader not plugged). No port opened."
+    },
+    {
+      "command": "GitHub Actions on draft PR #22, run 50404152220, head e0d7aad",
+      "result": "passed",
+      "notes": "6 of 6 jobs: format, lint, test and public-safety scan; gitleaks; Pocket Hub on ubuntu-24.04 and windows-2025; firmware build; CrossPoint + Pocket Brain firmware (built, never uploaded)."
+    }
+  ],
+  "blockers": [
+    "No blocker stopped this loop. The first real identify from the page is the owner's click, not this session's."
+  ],
+  "remainingWork": [
+    "Owner: D-070 (and its details: default on, 15-minute identify), D-071, D-069, D-051 to D-056, D-067, D-068.",
+    "Owner: the first real identify, then backup, from My device with the reader on COM7; this session ran neither.",
+    "Loop 025: flash_app and restore from My device, after the owner's decisions; restore needs the executor's first 16 MB write path and a same-reader proof without keeping the MAC.",
+    "A launcher without a terminal (D-071).",
+    "Watch the browser test test_an_unplugged_reader_is_explained_and_leaves_no_file: it failed once in a full run and passed alone (timing)."
+  ],
+  "recommendedNextSteps": [
+    "Owner: read devlog/loop-024.html and docs/hub-hardware.md.",
+    "Owner: start the Hub on Windows (cd hub, python -m pocket_hub serve), plug the reader, open Device, choose COM7, click Identify, read the plan and type the phrase.",
+    "Owner: answer D-070 and D-071, naming each."
+  ],
+  "reportedAt": "2026-12-18T18:00:00-05:00",
+  "submittedBy": "Claude Code (Opus 5.5), session Pocket Brain — RC6 architecture + Desktop Hub — AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  },
+  "notes": "« Simulated esptool » means SimulatedEsptool and fake runners: no program was started against a port, and nothing was read from or written to a reader. The Windows check script is outside the repository (local temp folder). Screenshots use a made-up port list. Code commit e0d7aad; this report's CI evidence was added in a follow-up docs commit."
+}

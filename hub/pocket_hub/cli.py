@@ -13,6 +13,7 @@ from .devices import DEFAULT_SCENARIO, SCENARIOS, SimulatedSource
 from .esptool_exec import SubprocessRunner
 from .firmware import BadRelease, build_manifest, is_compatible, verify_folder, write_manifest
 from .hardware import default_esptool, run_phase
+from .mydevice import MyDevice
 from .operations import OperationsService
 from .releases import Catalogue, HttpsTransport, default_data_dir
 from .server import DEFAULT_PORT, HubServer
@@ -48,6 +49,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--no-usb",
         action="store_true",
         help="do not offer the read-only list of real USB serial ports (Windows only)",
+    )
+    serve.add_argument(
+        "--no-hardware",
+        action="store_true",
+        help="the page offers no real action on a reader: simulation only (Loop 024, D-070)",
     )
     serve.add_argument(
         "--data-dir",
@@ -179,12 +185,24 @@ def _serve(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         catalogue = Catalogue(None if args.offline else HttpsTransport(), args.data_dir or default_data_dir())
         ops = OperationsService(source=source)
         backups = BackupFlow(source, args.data_dir or default_data_dir(), ops.journal, catalogue=catalogue)
-        server = HubServer(args.port, source, ops, usb, catalogue, backups)
+        # The page's real actions (identify, backup) go through the terminal command's executor; the
+        # runner that starts esptool is built here and handed over, never built by the page's code.
+        mydevice = MyDevice(
+            usb,
+            args.data_dir or default_data_dir(),
+            None if args.no_hardware else SubprocessRunner,
+            default_esptool(),
+        )
+        server = HubServer(args.port, source, ops, usb, catalogue, backups, mydevice)
     except OSError as err:
         print(f"pocket-hub: cannot listen on 127.0.0.1:{args.port}: {err.strerror or err}", file=sys.stderr)
         print("pocket-hub: try another port, for example --port 0", file=sys.stderr)
         return 2
-    print(f"Pocket Hub {__version__} (simulated devices; hardware actions disabled)")
+    if mydevice.state == "on":
+        print(f"Pocket Hub {__version__} (simulated bench; real reader only from My device, on your click)")
+        print(f"My device: identify and backup of the port you choose; real backups in {mydevice.folder}")
+    else:
+        print(f"Pocket Hub {__version__} (simulated devices; hardware actions disabled)")
     print(f"Real USB ports: {USB_WORDS[usb.state]}")
     print(f"Backups from the page: simulated reader and esptool, files in {backups.folder}")
     print(

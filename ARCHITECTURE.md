@@ -143,7 +143,7 @@ Pocket Hub is the part of Pocket Brain that runs on the owner's computer, Window
 
 ```mermaid
 ---
-title: Pocket Hub, parts and trust boundaries (scope - Loops 013 to 021 as built, dashed = later loops, not built) · Last reviewed 2026-12-18
+title: Pocket Hub, parts and trust boundaries (scope - Loops 013 to 024 as built, dashed = later loops, not built) · Last reviewed 2026-12-18
 ---
 flowchart LR
   owner([Owner])
@@ -153,7 +153,8 @@ flowchart LR
     ops[operations.py: plan, phrase, expiry, journal]
     dry[DryRunExecutor: refuses every hardware action]
     sim[devices.py: simulated devices, 5 scenarios]
-    real[esptool_exec.py: 5 esptool commands; the real runner from the terminal only]
+    real[esptool_exec.py: 5 esptool commands; the real runner built by cli.py only]
+    mydev[mydevice.py: My device, the owner's port, real identify and backup on a phrase]
     term[hardware command: one phase, a typed phrase]
     bflow[backup_flow.py: backup, install and rollback rehearsal jobs from the page, simulated reader and esptool]
     simstore[(simulated/backups: read-only files, never served)]
@@ -175,12 +176,15 @@ flowchart LR
   server --> sim
   owner -- python -m pocket_hub hardware --> term
   term -- plan, phrase, journal --> ops
-  ops -- only from the terminal command --> real
+  ops -- from the terminal command --> real
+  server -- choose, prepare, start, on the owner's click --> mydev
+  mydev -- same plans, phrase, journal; identify and backup only --> real
+  mydev -- port chosen by the owner, read again before each job --> usb
   server -- prepare, start, follow, list --> bflow
   bflow -- same plan, phrase, journal; SimulatedEsptool --> real
   real -- simulated reads only, from the page --> simstore
   bflow -- an install names a verified image and a kept backup --> store
-  real -. USB, each phase on the owner's go; identify ran once .-> reader
+  real -. USB, each action on the owner's phrase; identify ran once from the terminal, never from the page .-> reader
   server -- GET /api/usb, on a click --> usb
   usb -- reads SERIALCOMM and Enum USB --> registry
   reader -- when plugged in, Windows records its COM port --> registry
@@ -193,7 +197,7 @@ flowchart LR
   assistant -. HTTPS, key never in the page .-> openai
 ```
 
-The diagram shows what exists and where the lines stop. Solid arrows are built and tested: the page talks only to its own server on 127.0.0.1; the server hands every operation to the operations layer, which hands it to the dry-run executor. Dashed parts are later loops or paths not yet used, each needing its own decision. Since Loop 019 (D-065) one path to the reader is built: the terminal command `hardware`, one phase per plan and typed phrase, through `esptool_exec.py`, the only module that may start a program. Its first phase, identify, ran once on the owner's reader (2026-12-17); backup and write have not. The page's plans keep the dry-run executor. Since Loop 020 (D-067) the page also takes backups through the same executor, but with `SimulatedEsptool`, which starts no program and opens no port; its files go to `simulated/backups`, read-only, apart from real ones, and the page receives records, never files or paths. Since Loop 021 (D-068) the same jobs include an install: it plans only with an image the Hub verified and a backup it kept in `simulated/backups`, and the simulated `write-flash` writes nothing. RC6 enters the catalogue only when its release folder is imported (Loop 023). A folder rebuilt under the same tag replaces the kept one, and the import names the replaced image's digest; a plan made for that image is refused when it starts (Loop 023a, `docs/rc6-readiness.md` §9). The only path to the internet is the read-only catalogue described below. It matters because a firmware write is the one action that can brick the reader, so the code that could do it is not written until the owner decides. The read-only list (Loop 017) is the one built part that sees the real world, and it sees it second-hand: it reads what Windows recorded about the ports it created, never the reader itself, and no port is opened. It feeds only the « Your reader » card; the operations layer never reads it, so a real port cannot become the target of a plan. The firmware catalogue (Loop 018, D-060 to D-062) is the one built part that reaches the internet: read-only, GitHub's public releases only, from one module. What it brings is kept only once `firmware.py` has recomputed and checked it, and a plan can name only such an image, still run dry. It leaves out the RC6 web portal on the reader, which is a separate component, and the inside of the page, which is the next diagram.
+The diagram shows what exists and where the lines stop. Solid arrows are built and tested: the page talks only to its own server on 127.0.0.1; the server hands every operation to the operations layer, which hands it to the dry-run executor. Dashed parts are later loops or paths not yet used, each needing its own decision. Since Loop 019 (D-065) one path to the reader is built: the terminal command `hardware`, one phase per plan and typed phrase, through `esptool_exec.py`, the only module that may start a program. Its first phase, identify, ran once on the owner's reader (2026-12-17); backup and write have not. The page's plans keep the dry-run executor. Since Loop 020 (D-067) the page also takes backups through the same executor, but with `SimulatedEsptool`, which starts no program and opens no port; its files go to `simulated/backups`, read-only, apart from real ones, and the page receives records, never files or paths. Since Loop 021 (D-068) the same jobs include an install: it plans only with an image the Hub verified and a backup it kept in `simulated/backups`, and the simulated `write-flash` writes nothing. RC6 enters the catalogue only when its release folder is imported (Loop 023). A folder rebuilt under the same tag replaces the kept one, and the import names the replaced image's digest; a plan made for that image is refused when it starts (Loop 023a, `docs/rc6-readiness.md` §9). The only path to the internet is the read-only catalogue described below. It matters because a firmware write is the one action that can brick the reader, so the code that could do it is not written until the owner decides. The read-only list (Loop 017) is the one built part that sees the real world, and it sees it second-hand: it reads what Windows recorded about the ports it created, never the reader itself, and no port is opened. It feeds only the « Your reader » card; the operations layer never reads it, so a real port cannot become the target of a plan. The firmware catalogue (Loop 018, D-060 to D-062) is the one built part that reaches the internet: read-only, GitHub's public releases only, from one module. What it brings is kept only once `firmware.py` has recomputed and checked it, and a plan can name only such an image, still run dry. Since Loop 024 (D-070, proposed) the page has a second path to that executor, « My device » (`mydevice.py`): on the port the owner chose from the read-only list, read again before each job, it runs a real identify, and a real backup within 15 minutes of an identify, each after checks, a plan and a typed phrase. It gets the real runner from `cli.py` and builds none; restore and install are refused `not_built` until Loop 025; it has run only against a simulated esptool ([docs/hub-hardware.md](docs/hub-hardware.md)). It leaves out the RC6 web portal on the reader, which is a separate component, and the inside of the page, which is the next diagram.
 
 ### The page (Loop 015)
 

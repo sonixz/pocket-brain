@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 024 — « My device »: the real reader from the page, on the owner's click · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.45;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+figure{margin:18px 0}figure img{max-width:100%;width:560px;height:auto;border-radius:8px;border:1px solid var(--line);display:block}figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+figure.meter svg{width:100%;height:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}.m-base{fill:#257de0}.m-added{fill:#f47230}.m-free{fill:#e6e8e3}.m-label{fill:var(--muted);font-size:13px}.m-value{fill:var(--fg);font-size:15px;font-weight:600}.m-axis{fill:var(--muted);font-size:12px}.m-lead{fill:none;stroke:var(--muted);stroke-width:1}@media(prefers-color-scheme:dark){.m-base{fill:#338ced}.m-added{fill:#e76624}.m-free{fill:#2d332e}}h3{font-size:17px;margin:26px 0 6px}td.r{white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 024 — « My device »: the real reader from the page, on the owner's click</h1>
+<p class="lead">2026-12-18 · Pocket Hub 0.9.0 has a panel, My device, where the owner chooses their reader's port and runs a real identify or a real backup. Each one waits for the checks, a plan that opens with « REAL », and a typed phrase. The strip turns to ink and says REAL while a job runs. Restore and RC6 install are prepared for Loop 025 and refused until then. <strong>Built and tested with a made-up port list and a simulated esptool: nothing ran on the reader.</strong></p>
+
+<h2>Why</h2>
+<blockquote>« implémente UX 'Mon appareil' : sélection explicite COM7/autres ports, identification réelle déclenchée uniquement par clic utilisateur (mais NE PAS l'exécuter toi-même), parcours sauvegarde physique complet avec double lecture, SHA256, stockage sécurisé, confirmations, journal et états d'erreur, tests avec mocks/simulateurs. Distingue sans ambiguïté Simulation vs Réel. … Important: l'utilisateur veut une interface sans terminal. »</blockquote>
+<p>Until 0.8.1 the page could not reach a reader: a real identify or backup needed <code>python -m pocket_hub hardware … --port COM7</code> in a terminal. The owner asked how to switch the page to the real reader. The honest answer was « you can't ». This loop changes that answer for identify and backup only.</p>
+
+<h2>Audit: what already existed</h2>
+<table>
+  <tr><th>Part</th><th>Before this loop</th><th>Used by My device</th></tr>
+  <tr><td><code>esptool_exec.py</code></td><td>The one executor that runs esptool: identify, backup (two reads, SHA-256, checks, read-only), flash_app; restore refused</td><td>As is, same commands</td></tr>
+  <tr><td><code>operations.py</code></td><td>Plans, phrase, expiry, single use, hash-chained journal</td><td>As is, with its own journal of real actions</td></tr>
+  <tr><td><code>hardware.py</code></td><td>The terminal phases; <code>real_device(port, listing)</code> turns a listed 303A:1001 port into a device</td><td><code>real_device</code>, read again at each check and at the start</td></tr>
+  <tr><td><code>usb.py</code></td><td>Read-only port list from the Windows registry</td><td>The ports the owner chooses from</td></tr>
+  <tr><td><code>cli.py</code></td><td>The only place that builds <code>SubprocessRunner</code></td><td>Hands it to My device (unless <code>serve --no-hardware</code>)</td></tr>
+</table>
+
+<h2>What the owner sees</h2>
+<figure><img src="img/loop-024/mydevice-nothing-chosen-1280.png" alt="My device panel: thick frame, solid tag Real · your reader; two ports, COM7 possibly your X4 Pro and COM4 a Bluetooth link, neither chosen; Identify and Back up disabled, the hint says choose a port first."><figcaption>Nothing chosen for the owner. The strip at the top still says SIMULATION, and adds that only My device reaches the real reader. Made-up port list.</figcaption></figure>
+<figure><img src="img/loop-024/mydevice-backup-plan-1280.png" alt="The backup plan: five steps, the phrase backup usb-com7 64fa typed, a Start button that names COM7, expiry 5:00; below, the journal of real actions with the identify just before."><figcaption>A backup is offered once COM7 was identified, for 15 minutes. The plan, the phrase, and Start naming the port.</figcaption></figure>
+<figure><img src="img/loop-024/mydevice-backup-running-1280.png" alt="While the backup runs, the strip at the top is ink, says REAL and A real action is running on your reader on COM7, do not unplug it; stages: flash id done, first read running."><figcaption>While the job runs, the strip turns to ink and says REAL. The port cannot be changed.</figcaption></figure>
+<figure><img src="img/loop-024/mydevice-backup-done-1280.png" alt="The result: Real backup kept, both reads matched and every check passed, the file is read-only; its name and SHA-256."><figcaption>The result names the file and its SHA-256, never a path. The simulated esptool gave these bytes.</figcaption></figure>
+<figure><img src="img/loop-024/mydevice-identify-390-dark-fr.png" alt="On a phone, dark, French: the identify plan, the phrase to type, and a disabled Start button until it is typed."><figcaption>390 px, dark, French. Start stays disabled until the phrase is typed.</figcaption></figure>
+
+<h2>Simulation and Real, told apart</h2>
+<ul>
+  <li><strong>Words:</strong> every real plan's warning begins with « REAL » (« RÉEL »). Every real job, record and journal line carries <code>real: true</code>.</li>
+  <li><strong>Shape, not colour:</strong> a solid tag and a thick frame on the panel; an inverted strip while a job runs. The brand stays ink on paper.</li>
+  <li><strong>Places:</strong> real backups in <code>&lt;data&gt;/backups</code>; simulated ones in <code>&lt;data&gt;/simulated/backups</code>. Real actions use the <code>/api/mydevice/*</code> calls only.</li>
+</ul>
+
+<h2>Errors the page explains</h2>
+<p>Each of these has a test with the simulated esptool or a fake runner:</p>
+<ul>
+  <li>no esptool;</li>
+  <li>a port that does not answer;</li>
+  <li>another flash chip;</li>
+  <li>the reader unplugged after the plan: stopped before esptool;</li>
+  <li>unplugged during a read: no file kept;</li>
+  <li>two reads that differ: both kept, read-only;</li>
+  <li>a copy that fails its checks;</li>
+  <li>no room, or a folder that cannot be written;</li>
+  <li>an expired plan, a plan run twice, a second job;</li>
+  <li>a port no longer listed;</li>
+  <li>restore or flash asked for (<code>not_built</code>, 501).</li>
+</ul>
+
+<h2>Real use on Windows (no port opened)</h2>
+<p>The real <code>serve</code> was started on Windows with a throw-away data folder. The script read <code>/api/status</code> and <code>/api/mydevice</code>, then stopped the Hub. The reader was not plugged in.</p>
+<pre>Pocket Hub 0.9.0 (simulated bench; real reader only from My device, on your click)
+My device: identify and backup of the port you choose; real backups in …\pockethub-l024-…\backups
+version 0.9.0 | hardware_actions on_request | my_device on | device_source simulated
+state on | chosen None | ports [COM1 builtin, COM3–COM6 bluetooth; none choosable]
+records 0 | journal 0 | built ['identify', 'backup'] | later ['flash_app', 'restore']</pre>
+
+<h2>Prepared for Loop 025</h2>
+<p><a href="../docs/hub-hardware.md">docs/hub-hardware.md</a> names the interface. <code>MyDevice.prepare(kind)</code> answers with checks and a plan, <code>start(plan_id, phrase)</code> starts a job, and <code>job_json(id)</code> follows it. Stages are listed per kind. <code>LATER = ("flash_app", "restore")</code> is refused today. Install reuses the terminal's write-and-verify path. Restore needs the owner's decision first: it is the first full 16 MB write.</p>
+
+<h2>Tests</h2>
+<table>
+  <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
+  <tr><td>Hub suite on WSL, Chromium, both real folders</td><td class="r">passed</td><td>272 tests, 1 skipped (Windows registry).</td></tr>
+  <tr><td>Hub suite on native Windows, both real folders</td><td class="r">passed</td><td>272 tests, 2 skipped (screenshots, Node).</td></tr>
+  <tr><td>The page's logic, Node 20 and Node 24</td><td class="r">passed</td><td>46 of 46 on each.</td></tr>
+  <tr><td>My device: module and API</td><td class="r">passed</td><td>25 tests, fake port list, simulated esptool, fake runner.</td></tr>
+  <tr><td>Browser: off, identify then backup, errors in French</td><td class="r">passed</td><td>3 tests plus screenshots.</td></tr>
+  <tr><td>Safety: the page reaches the reader only through My device</td><td class="r">passed</td><td>No runner built there; identify and backup only; no write, erase or eFuse.</td></tr>
+  <tr><td>ruff, mypy, <code>make scan</code></td><td class="r">passed</td><td>Clean.</td></tr>
+  <tr><td>GitHub Actions on draft PR #22 (run 50404152220, <code>e0d7aad</code>)</td><td class="r">passed</td><td>6 of 6 jobs, Hub on Ubuntu and Windows included.</td></tr>
+</table>
+
+<h2>What is still not done</h2>
+<ul>
+  <li>Anything on the reader from the page. The owner clicks the first real identify.</li>
+  <li>Restore and RC6 install from the page (Loop 025). D-069 is still open.</li>
+  <li>A launcher without a terminal (D-071, proposed).</li>
+  <li>D-070 and D-071 wait for the owner, as do D-051 to D-056, D-067, D-068 and D-069.</li>
+</ul>
+</main>
+</body>
+</html>

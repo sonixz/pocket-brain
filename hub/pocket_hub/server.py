@@ -34,6 +34,7 @@ from . import __version__
 from .backup_flow import BackupFlow
 from .devices import SimulatedSource
 from .firmware import BadRelease
+from .mydevice import MyDevice
 from .operations import OperationRequest, OperationsService, Refused, rules
 from .releases import Catalogue
 from .update import prechecks
@@ -65,6 +66,8 @@ REFUSAL_STATUS = {
     "unknown_job": HTTPStatus.NOT_FOUND,
     "backups_off": HTTPStatus.NOT_FOUND,
     "releases_off": HTTPStatus.NOT_FOUND,
+    "hardware_off": HTTPStatus.NOT_FOUND,
+    "not_built": HTTPStatus.NOT_IMPLEMENTED,
 }
 
 
@@ -81,6 +84,7 @@ class HubServer(ThreadingHTTPServer):
         usb: UsbLister | None = None,
         catalogue: Catalogue | None = None,
         backups: BackupFlow | None = None,
+        mydevice: MyDevice | None = None,
     ) -> None:
         self.token = secrets.token_urlsafe(32)
         self.source = source
@@ -91,6 +95,8 @@ class HubServer(ThreadingHTTPServer):
         self.catalogue = catalogue
         # The page's backup workflow: simulated readers and a simulated esptool only. None = off.
         self.backups = backups
+        # « My device » (Loop 024, D-070): the owner's real reader, on the owner's click. None = off.
+        self.mydevice = mydevice
         super().__init__((HOST, port), HubHandler)
 
     def server_bind(self) -> None:
@@ -255,6 +261,15 @@ class HubHandler(BaseHTTPRequestHandler):
                 self._json(200, {"job": self._flow().job_json(url.path.rsplit("/", 1)[1])})
             except Refused as err:
                 self._error(REFUSAL_STATUS.get(err.code, HTTPStatus.CONFLICT), err.code, err.message)
+        elif url.path == "/api/mydevice":
+            # Reads Windows's port list once; opens no port and starts nothing.
+            md = self.server.mydevice
+            self._json(200, md.view() if md else {"state": "off", "real": True, "ports": [], "records": []})
+        elif url.path.startswith("/api/mydevice/jobs/"):
+            try:
+                self._json(200, {"job": self._mine().job_json(url.path.rsplit("/", 1)[1])})
+            except Refused as err:
+                self._error(REFUSAL_STATUS.get(err.code, HTTPStatus.CONFLICT), err.code, err.message)
         elif url.path == "/api/rules":
             self._json(200, rules())
         elif url.path == "/api/journal":
@@ -290,6 +305,23 @@ class HubHandler(BaseHTTPRequestHandler):
                 except ValueError as err:
                     raise Refused("bad_request", str(err)) from None
                 self._json(200, {"scenario": name})
+            elif path == "/api/mydevice/choose":
+                port = data.get("port")
+                if not isinstance(port, str):
+                    raise Refused("bad_request", "port must be a string.")
+                self._json(200, self._mine().choose(port))
+            elif path == "/api/mydevice/forget":
+                self._json(200, self._mine().forget())
+            elif path == "/api/mydevice/prepare":
+                kind = data.get("kind")
+                if not isinstance(kind, str):
+                    raise Refused("bad_request", "kind must be a string.")
+                self._json(200, self._mine().prepare(kind))
+            elif path == "/api/mydevice/start":
+                plan_id, phrase = data.get("plan_id"), data.get("phrase")
+                if not isinstance(plan_id, str) or not isinstance(phrase, str):
+                    raise Refused("bad_request", "plan_id and phrase must be strings.")
+                self._json(202, {"job": self._mine().start(plan_id, phrase).to_json()})
             elif path == "/api/releases/download":
                 tag = data.get("tag")
                 if not isinstance(tag, str):
@@ -375,6 +407,13 @@ class HubHandler(BaseHTTPRequestHandler):
             raise Refused("backups_off", "Backups from the page are off in this Hub.")
         return self.server.backups
 
+    def _mine(self) -> MyDevice:
+        if self.server.mydevice is None:
+            raise Refused(
+                "hardware_off", "Real actions are off in this Hub: the page offers simulation only."
+            )
+        return self.server.mydevice
+
     def _update_check(self, data: dict[str, Any]) -> dict[str, Any]:
         device_id, tag = data.get("device_id"), data.get("tag")
         backup_sha256, backup_taken_at = data.get("backup_sha256", ""), data.get("backup_taken_at", 0)
@@ -392,11 +431,16 @@ class HubHandler(BaseHTTPRequestHandler):
             self.server.ops.clock(),
         )
 
+    def _real_on(self) -> bool:
+        return self.server.mydevice is not None and self.server.mydevice.state == "on"
+
     def _status(self) -> dict[str, Any]:
         return {
             "version": __version__,
             "listening": f"{HOST}:{self.server.port}",
-            "hardware_actions": "disabled",
+            # « on_request »: the real reader is reached only from « My device », on the owner's click.
+            "hardware_actions": "on_request" if self._real_on() else "disabled",
+            "my_device": self.server.mydevice.state if self.server.mydevice else "off",
             "device_source": "simulated",
             "scenario": self.server.source.scenario,
             "device_count": len(self.server.source.devices()),

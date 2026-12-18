@@ -446,3 +446,15 @@ input:disabled, select:disabled, textarea:disabled { border-style: dashed; color
 .stages li[data-state="waiting"] { opacity: .75; }
 .take-job .result[data-fail] { border-style: dashed; }
 .take-job:focus { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+/* --- « My device » (Loop 024): the real reader. Told apart by words and by shape, never by colour
+   alone: a solid « Real » tag, a thick frame, and a strip turned to ink while a real job runs. --- */
+.real-panel { border: 4px solid var(--ink); }
+.tag.realact::before { content: ""; flex: none; width: 9px; height: 9px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+.real-warn { margin: 0 0 10px; padding: 10px 12px; border: 3px solid var(--ink); border-radius: var(--r-field); font-weight: 700; }
+.my-actions h3, .real-panel h3 { font-size: 16px; margin: 18px 0 6px; }
+.strip[data-mode="real"] { background: var(--ink); color: var(--on-ink); }
+.strip[data-mode="real"] .strip-dither { background: repeating-linear-gradient(135deg, var(--on-ink) 0 7px, transparent 7px 14px); border-right-color: var(--on-ink); }
+.strip[data-mode="real"] .strip-mode { background: var(--on-ink); color: var(--ink); }
+.strip[data-mode="real"] .strip-real { border-left-color: var(--on-ink); }
+.strip[data-mode="real"] .strip-real-value { color: inherit; }

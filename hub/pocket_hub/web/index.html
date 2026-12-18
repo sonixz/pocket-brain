@@ -265,6 +265,68 @@
           </section>
         </div>
 
+        <!-- « My device » (Loop 024, D-070): the only place where the page reaches the real reader. -->
+        <section class="panel real-panel" id="mydev" aria-labelledby="h-mydev">
+          <div class="panel-head">
+            <h2 id="h-mydev" data-i18n="my.title">My device</h2>
+            <p class="tag solid realact"><span data-i18n="my.tag">Real · your reader</span></p>
+          </div>
+          <p class="sub" data-i18n="my.sub">Here, and only here, the Hub reaches your real reader. Nothing happens until you choose its port, click an action, read the plan and type its phrase. Everything else in the Hub is a simulation.</p>
+          <p class="refusal" id="my-off" hidden></p>
+          <div id="my-on">
+            <fieldset class="scenarios my-ports-box">
+              <legend data-i18n="my.ports.legend">1. Choose your reader's port</legend>
+              <div id="my-ports" class="choices"></div>
+              <p class="hint" id="my-ports-empty" hidden data-i18n="my.ports.empty">Windows lists no serial port. Plug the reader in with a data cable, then look again.</p>
+              <button type="button" class="btn small" id="my-look" data-i18n="my.look">Look again</button>
+              <button type="button" class="btn small" id="my-forget" hidden data-i18n="my.forget">Choose no port</button>
+            </fieldset>
+            <div class="my-actions">
+              <h3 data-i18n="my.actions.title">2. Act on the real reader</h3>
+              <p class="hint" id="my-hint"></p>
+              <div class="actions">
+                <button type="button" class="btn" id="my-identify"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plug"/></svg><span data-i18n="my.identify">Identify the reader (real)</span></button>
+                <button type="button" class="btn" id="my-backup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="my.backup">Back up the reader (real)</span></button>
+              </div>
+              <p class="hint" data-i18n="my.later">Restoring a backup and installing RC6 on the real reader are not built yet (Loop 025). In the Firmware section they stay rehearsals.</p>
+            </div>
+            <div class="refusal" id="my-error" role="alert" hidden></div>
+            <p class="upd-verdict" id="my-verdict" hidden></p>
+            <ul class="checks" id="my-checks"></ul>
+            <form class="take-confirm real-confirm" id="my-confirm" novalidate hidden>
+              <p class="real-warn" id="my-warn"></p>
+              <p class="plan-meta"><span data-i18n="plan.id">Plan</span> <code id="my-plan-id"></code><span class="expiry"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg><span id="my-expiry"></span></span></p>
+              <ol class="plan-steps" id="my-steps" lang="en"></ol>
+              <p class="phrase-ask"><span data-i18n="my.phrase.ask">To act on your real reader, type this phrase:</span> <strong><code id="my-phrase"></code></strong></p>
+              <div class="field">
+                <label for="my-typed" data-i18n="plan.phrase">Confirmation phrase</label>
+                <input id="my-typed" autocomplete="off" autocapitalize="off" spellcheck="false">
+              </div>
+              <div class="actions">
+                <button type="submit" class="btn main" id="my-start"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span id="my-start-label"></span></button>
+                <button type="button" class="btn small" id="my-cancel" data-i18n="take.cancel">Cancel</button>
+              </div>
+            </form>
+            <div class="take-job" id="my-job" tabindex="-1" hidden>
+              <h3 id="my-job-title"></h3>
+              <ol class="checks stages" id="my-stages"></ol>
+              <div class="result" id="my-result" hidden>
+                <p class="result-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg><span id="my-result-title"></span></p>
+                <p class="check-found" id="my-result-message" lang="en"></p>
+                <p class="check-found" id="my-result-record"></p>
+              </div>
+              <button type="button" class="btn" id="my-again" hidden data-i18n="my.again">Close</button>
+            </div>
+            <h3 data-i18n="my.records.title">Real backups on this computer</h3>
+            <p class="hint" data-i18n="my.records.where">Kept read-only in the Hub's real backups folder (PocketHub\backups in your local app data on Windows), apart from the simulated ones. They hold your reader's whole memory, its Wi-Fi settings included: never share them.</p>
+            <p class="hint" id="my-records-empty" data-i18n="my.records.empty">No real backup yet.</p>
+            <ul class="checks" id="my-records"></ul>
+            <h3 data-i18n="my.journal.title">Journal of real actions</h3>
+            <p class="hint" id="my-chain"></p>
+            <ol class="checks" id="my-journal"></ol>
+          </div>
+        </section>
+
         <section class="panel" aria-labelledby="h-bench">
           <div class="panel-head">
             <h2 id="h-bench" data-i18n="device.bench.title">On the bench</h2>

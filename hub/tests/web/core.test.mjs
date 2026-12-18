@@ -510,3 +510,66 @@ test("rollback (Loop 023): request, checks and job are the rehearsal's own", () 
   assert.equal(core.jobView({ ...install, state: "failed", result: { code: "verify_failed" } }).canRollBack, true);
   assert.equal(core.jobView({ ...install, state: "done", result: { code: "flashed" } }).canRollBack, true);
 });
+
+// --- « My device » (Loop 024) ----------------------------------------------------------------------
+
+test("the strip says REAL only while the Hub's real job runs", () => {
+  const on = { device_source: "simulated", hardware_actions: "on_request", my_device: "on" };
+  const off = { device_source: "simulated", hardware_actions: "disabled" };
+  assert.equal(core.sourceMode(on), "simulation");
+  assert.equal(core.sourceMode({ ...on, my_device: "off" }), "unknown");
+  assert.equal(core.stripMode(off, null), "simulation");
+  assert.equal(core.stripMode(on, null), "simulation_real");
+  assert.equal(core.stripMode(on, { real: true, state: "running", port: "COM7" }), "real");
+  assert.equal(core.stripMode(on, { real: true, state: "done" }), "simulation_real");
+  assert.equal(core.stripMode(on, { state: "running" }), "simulation_real", "a job not marked real is not real");
+  assert.equal(core.stripMode({ ...on, device_source: "usb" }, { real: true, state: "running" }), "unknown");
+  assert.equal(core.realOffered(off), false);
+});
+
+test("My device chooses no port, and a backup needs a fresh identify", () => {
+  const ports = [
+    { port: "COM7", vid: "303A", pid: "1001", identification: "possible_x4pro", choosable: true },
+    { port: "COM4", vid: "", pid: "", identification: "bluetooth", choosable: false },
+  ];
+  const base = { state: "on", ports, chosen: null, listed: false, identified_at: null, identify_fresh_s: 900, records: [], journal: [], chain_ok: true };
+  let v = core.myDeviceView(base, "ok", 1000);
+  assert.equal(v.chosen, null);
+  assert.equal(v.canIdentify, false);
+  assert.equal(v.hintKey, "my.hint.choose");
+  v = core.myDeviceView({ ...base, chosen: "COM4", listed: false }, "ok", 1000);
+  assert.equal(v.canIdentify, false);
+  assert.equal(v.hintKey, "my.hint.not_x4");
+  v = core.myDeviceView({ ...base, chosen: "COM7", listed: true }, "ok", 1000);
+  assert.deepEqual([v.canIdentify, v.canBackup, v.hintKey], [true, false, "my.hint.identify_first"]);
+  v = core.myDeviceView({ ...base, chosen: "COM7", listed: true, identified_at: 400 }, "ok", 1000);
+  assert.deepEqual([v.canBackup, v.identifiedMinutes, v.hintKey], [true, 10, "my.hint.ready"]);
+  v = core.myDeviceView({ ...base, chosen: "COM7", listed: true, identified_at: 1 }, "ok", 1000);
+  assert.equal(v.canBackup, false, "older than 15 minutes");
+  v = core.myDeviceView({ ...base, chosen: "COM7", listed: true, identified_at: 400, running: { state: "running" } }, "ok", 1000);
+  assert.deepEqual([v.canIdentify, v.canBackup, v.canChoose], [false, false, false]);
+  v = core.myDeviceView({ ...base, chosen: "COM9", listed: true }, "ok", 1000);
+  assert.equal(v.chosen, null, "a port the list no longer has is not shown as chosen");
+});
+
+test("My device is off unless the Hub says on, and says why", () => {
+  assert.equal(core.myDeviceView(null, "ok", 0).offKey, "my.off.off");
+  assert.equal(core.myDeviceView({ state: "no_port_list" }, "ok", 0).offKey, "my.off.no_port_list");
+  assert.equal(core.myDeviceView({ state: "weird" }, "ok", 0).offKey, "my.off.off");
+  assert.equal(core.myDeviceView({ state: "on", ports: [] }, "offline", 0).offKey, "my.off.offline");
+  assert.equal(core.myDeviceView({ state: "on", ports: [] }, "offline", 0).on, false);
+});
+
+test("a real plan and a real job are drawn only when the Hub marked them real", () => {
+  const plan = { id: "a".repeat(64), phrase: "identify usb-com7 aaaa", steps: ["flash-id"] };
+  const checks = [{ id: "port_chosen", ok: true, found: "COM7" }];
+  assert.equal(core.myCheckView({ kind: "identify", real: true, ready: true, checks, plan, port: "COM7" }).ready, true);
+  assert.equal(core.myCheckView({ kind: "identify", ready: true, checks, plan }).ready, false);
+  assert.equal(core.myCheckView({ kind: "erase", real: true, ready: true, checks, plan }), null);
+  const job = { id: "j", kind: "backup", real: true, state: "done", port: "COM7", stages: [], result: { code: "backed_up", record: { sha256: "b".repeat(64), real: true, file: "x4pro-1-a.bin" } } };
+  const view = core.myJobView(job);
+  assert.deepEqual([view.ok, view.resultKey, view.record.real, view.record.simulated], [true, "my.result.backed_up", true, false]);
+  assert.equal(core.myJobView({ ...job, real: false }), null);
+  assert.equal(core.myJobView({ ...job, result: { code: "something_new" }, state: "failed" }).resultKey, "my.result.other");
+  assert.equal(core.refusalKey("not_built"), "refusal.not_built");
+});
