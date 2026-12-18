@@ -38,9 +38,13 @@ The Hub downloads only three of them: the manifest, `SHA256SUMS` and `firmware.b
                 "app_offset": "0x10000", "app_max_bytes": 6553600 },
   "install": { "method": "app-only", "keeps": ["bootloader", "partition-table", "nvs", "otadata", "littlefs"] },
   "upgrade_from": ["rc5"],
-  "files": [ { "name": "firmware.bin", "bytes": 5800000, "sha256": "<64 hex>" } ]
+  "files": [ { "name": "firmware.bin", "bytes": 5800000, "sha256": "<64 hex>" } ],
+  "provenance": { "freeink_sdk_commit": "<40 hex>", "source_date_epoch": 1797465600,
+                  "platformio_core": "6.2.0", "built_by": "release.sh" }
 }
 ```
+
+`provenance` (since Loop 021, D-068) is optional, so older manifests still read. When it is present, all four fields are required and checked, and nothing else may be in it. `built_by` is `release.sh` or `release-draft`. With the two commits, it is what someone needs to rebuild the same bytes. The partition layout is not in the manifest: the Hub reads it from the owner's own backup ([docs/rc6-readiness.md](rc6-readiness.md) §5).
 
 The manifest is read strictly (`hub/pocket_hub/firmware.py`, `parse_manifest`):
 

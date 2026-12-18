@@ -282,6 +282,7 @@ export function refusalKey(code) {
     "bad_request", "unknown_operation", "no_device", "port_busy", "bad_image", "backup_required",
     "backup_too_old", "unknown_plan", "plan_expired", "wrong_phrase", "not_confirmed", "device_changed",
     "offline", "unauthorized", "image_not_verified", "job_running", "unknown_job", "backups_off",
+    "releases_off",
   ];
   return `refusal.${known.includes(code) ? code : "other"}`;
 }
@@ -415,20 +416,36 @@ export function usableReleases(local) {
 }
 
 export const UPDATE_CHECKS = [
-  "device", "running", "hardware", "release_verified", "release_compatible", "upgrade_path", "not_same", "backup",
+  "device", "running", "hardware", "release_verified", "release_compatible", "upgrade_path", "not_same",
+  "backup_kept", "backup", "backup_passes", "esptool", "no_job",
+];
+export const UPDATE_OUTCOMES = ["works", "unplugged", "verify_fails", "wrong_flash"];
+export const UPDATE_STAGES = ["recheck", "flash_id", "write", "verify"];
+const UPDATE_RESULTS = [
+  "flashed", "write_failed", "verify_failed", "wrong_flash", "image_not_verified", "image_changed",
+  "backup_unknown", "backup_check_failed", "esptool_failed", "file_error", "plan_expired", "device_changed",
+  "unknown_plan",
 ];
 
-/** The body of POST /api/update/check. */
-export function updateRequest(deviceId, tag, backupSha, backupAge, nowMs) {
+/** The body of POST /api/update/prepare. The backup is named by its file name, never by a path. */
+export function updateRequest(deviceId, tag, backup, outcome) {
   return {
     device_id: String(deviceId || ""),
     tag: String(tag || ""),
-    backup_sha256: String(backupSha || "").trim().toLowerCase(),
-    backup_taken_at: backupTakenAt(backupAge, nowMs),
+    backup: String(backup || ""),
+    outcome: UPDATE_OUTCOMES.includes(outcome) ? outcome : "works",
   };
 }
 
-/** The server's checks, in its order, with the words to show. Unknown checks are shown as unknown. */
+/** The kept backups an install may name: every check passed and the file is read-only. Newest first. */
+export function backupChoices(records) {
+  return (records || [])
+    .map(recordView)
+    .filter((r) => r && r.ok && r.readOnly)
+    .sort((a, b) => b.takenAt - a.takenAt);
+}
+
+/** The server's checks, in its order, with the words to show, and the plan when all passed. */
 export function updateView(answer) {
   if (!answer || !Array.isArray(answer.checks)) return null;
   const checks = answer.checks.map((c) => ({
@@ -436,11 +453,14 @@ export function updateView(answer) {
     ok: c.ok === true,
     found: String(c.found ?? ""),
   }));
-  const ready = answer.ready === true && checks.every((c) => c.ok) && Boolean(answer.request);
+  const plan = answer.plan && typeof answer.plan.phrase === "string" ? answer.plan : null;
+  const ready = answer.ready === true && checks.every((c) => c.ok) && Boolean(plan);
   const failed = checks.filter((c) => !c.ok).length;
   return {
     checks,
     ready,
+    plan: ready ? { id: String(plan.id), phrase: plan.phrase, steps: (plan.steps || []).map(String) } : null,
+    expiresAt: ready ? Number(answer.expires_at) || 0 : 0,
     verdict: ready ? "upd.verdict.ready" : failed === 1 ? "upd.verdict.one" : "upd.verdict.many",
     params: { n: failed, from: String(answer.from || "?"), to: String(answer.to || "?") },
   };
@@ -482,24 +502,29 @@ export function phraseMatches(typed, phrase) {
   return typeof phrase === "string" && phrase.length > 0 && String(typed || "").trim() === phrase;
 }
 
-/** A job of GET /api/backup/jobs/<id>, as the page shows it. */
+/** A job of GET /api/jobs/<id> (a backup or an install), as the page shows it. */
 export function jobView(job) {
   if (!job || typeof job.id !== "string") return null;
+  const install = job.kind === "flash_app";
   const byId = Object.fromEntries((job.stages || []).map((s) => [s.id, s.state]));
-  const stages = BACKUP_STAGES.map((id) => {
+  const stages = (install ? UPDATE_STAGES : BACKUP_STAGES).map((id) => {
     const value = byId[id];
     return { id, state: ["waiting", "running", "done", "failed"].includes(value) ? value : "waiting" };
   });
   const running = job.state === "running";
   const result = job.result || null;
   const code = result ? String(result.code || "") : "";
-  const record = result && result.record ? recordView(result.record) : null;
+  const record = result && result.record && !install ? recordView(result.record) : null;
+  const known = install ? UPDATE_RESULTS : BACKUP_RESULTS;
+  const prefix = install ? "upd" : "take";
   return {
     id: job.id,
+    install,
     running,
-    ok: job.state === "done" && code === "backed_up",
+    ok: job.state === "done" && code === (install ? "flashed" : "backed_up"),
     stages,
-    resultKey: running ? "" : `take.result.${BACKUP_RESULTS.includes(code) ? code : "other"}`,
+    stagePrefix: install ? "upd.stage" : "take.stage",
+    resultKey: running ? "" : `${prefix}.result.${known.includes(code) ? code : "other"}`,
     message: result ? String(result.message || "") : "",
     record,
   };

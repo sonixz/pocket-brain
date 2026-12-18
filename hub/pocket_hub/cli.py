@@ -71,6 +71,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--version", dest="fw_version", required=True, help="firmware version, for example 0.7.0"
     )
     make.add_argument("--upgrade-from", action="append", default=[], help="a release this one may replace")
+    make.add_argument(
+        "--built-by",
+        choices=("release.sh", "release-draft"),
+        default="release.sh",
+        help="who built it: release.sh by hand, or the release-draft workflow",
+    )
 
     imp = sub.add_parser(
         "import-release", help="copy a verified local release folder into the Hub's data folder"
@@ -110,7 +116,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "verify-release":
         return _verify(args.folder)
     if args.command == "release-manifest":
-        return _manifest(args.folder, args.tag, args.fw_version, tuple(args.upgrade_from))
+        return _manifest(args.folder, args.tag, args.fw_version, tuple(args.upgrade_from), args.built_by)
     if args.command == "import-release":
         return _import(args.folder, args.data_dir or default_data_dir())
     return _serve(parser, args)
@@ -136,9 +142,11 @@ def _verify(folder: Path) -> int:
 IMAGE_WORDS = "firmware.bin {n} bytes, SHA-256 {d}, equal to the manifest and to SHA256SUMS"
 
 
-def _manifest(folder: Path, tag: str, version: str, upgrade_from: tuple[str, ...]) -> int:
+def _manifest(
+    folder: Path, tag: str, version: str, upgrade_from: tuple[str, ...], built_by: str = "release.sh"
+) -> int:
     try:
-        manifest = build_manifest(folder, tag, version, upgrade_from)
+        manifest = build_manifest(folder, tag, version, upgrade_from, built_by)
     except BadRelease as err:
         print(f"pocket-hub: no manifest ({err.code}): {err.message}", file=sys.stderr)
         return 1
@@ -164,7 +172,7 @@ def _serve(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         usb = UsbLister.for_this_computer(enabled=not args.no_usb)
         catalogue = Catalogue(None if args.offline else HttpsTransport(), args.data_dir or default_data_dir())
         ops = OperationsService(source=source)
-        backups = BackupFlow(source, args.data_dir or default_data_dir(), ops.journal)
+        backups = BackupFlow(source, args.data_dir or default_data_dir(), ops.journal, catalogue=catalogue)
         server = HubServer(args.port, source, ops, usb, catalogue, backups)
     except OSError as err:
         print(f"pocket-hub: cannot listen on 127.0.0.1:{args.port}: {err.strerror or err}", file=sys.stderr)
@@ -173,6 +181,7 @@ def _serve(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     print(f"Pocket Hub {__version__} (simulated devices; hardware actions disabled)")
     print(f"Real USB ports: {USB_WORDS[usb.state]}")
     print(f"Backups from the page: simulated reader and esptool, files in {backups.folder}")
+    print("Installs from the page: simulated reader and esptool, nothing is written to any reader")
     print(
         "Firmware releases: "
         + ("this computer only (--offline)" if args.offline else "GitHub Releases, read only, when you ask")

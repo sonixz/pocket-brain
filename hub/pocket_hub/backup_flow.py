@@ -1,4 +1,9 @@
-"""The page's backup workflow: prechecks, plan, phrase, a job with progress, protected files (Loop 020).
+"""The page's jobs: a backup (Loop 020) and an install (Loop 021), each with prechecks, a plan, its
+phrase, a job with progress, and protected files.
+
+An install is planned only with a backup this Hub kept and checked (it must pass ``check_backup``
+with the new image's size: partition table, app0 at 0x10000 and booted, room for the image), so the
+backup is part of every install plan, never an option.
 
 The workflow is the real one: the same plan and phrase rules (operations.py), the same executor and
 the same backup checks (esptool_exec.py, dump.py) the terminal command uses. Only two parts are
@@ -6,8 +11,9 @@ simulated, and in this version they cannot be swapped from the page:
 
 - the reader comes from the simulated bench (devices.py);
 - esptool is ``SimulatedEsptool``: it starts no program and opens no port. It answers like
-  esptool 5.3.0 from a made-up 16 MB flash, and can be told to fail in five ways so that every error
-  the page must handle can be seen.
+  esptool 5.3.0 from a made-up 16 MB flash, and can be told to fail in the ways listed in
+  ``OUTCOMES`` and ``UPDATE_OUTCOMES`` so that every error the page must handle can be seen. Its
+  ``write-flash`` writes nothing anywhere: the image is only read to check that it exists.
 
 Simulated backups go to their own folder, ``<data>/simulated/backups``, never to ``<data>/backups``
 where real ones go: a simulated file can never be named by a real write.
@@ -36,8 +42,9 @@ from pathlib import Path
 from typing import Any
 
 from .devices import Device, SimulatedSource
+from .dump import check_backup
 from .esptool_exec import EsptoolExecutor, RunResult
-from .firmware import APP_DESC_MAGIC
+from .firmware import APP_DESC_MAGIC, IMAGE_NAME
 from .operations import (
     FLASH_SIZE,
     ExecutionResult,
@@ -47,9 +54,16 @@ from .operations import (
     Plan,
     Refused,
 )
+from .releases import Catalogue
+from .update import prechecks as release_prechecks
 
 OUTCOMES = ("works", "unplugged", "reads_differ", "wrong_flash", "boots_app1")
 STAGES = ("flash_id", "read_1", "read_2", "checks")
+UPDATE_OUTCOMES = ("works", "unplugged", "verify_fails", "wrong_flash")
+UPDATE_STAGES = ("recheck", "flash_id", "write", "verify")
+STAGES_OF = {"backup": STAGES, "flash_app": UPDATE_STAGES}
+OUTCOMES_OF = {"backup": OUTCOMES, "flash_app": UPDATE_OUTCOMES}
+DONE = frozenset({"backed_up", "flashed"})
 KEPT = frozenset({"backed_up", "backup_check_failed"})  # the codes after which a backup file is kept
 NEEDED_BYTES = 3 * FLASH_SIZE  # two reads, and room to spare
 CHECK_IDS = (
@@ -59,6 +73,20 @@ CHECK_IDS = (
     "esptool",
     "folder_ready",
     "free_space",
+    "no_job",
+)
+UPDATE_CHECK_IDS = (
+    "device",
+    "running",
+    "hardware",
+    "release_verified",
+    "release_compatible",
+    "upgrade_path",
+    "not_same",
+    "backup_kept",
+    "backup",
+    "backup_passes",
+    "esptool",
     "no_job",
 )
 SIM_VERSION = "simulated esptool 5.3.0 (no program, no port)"
@@ -98,7 +126,7 @@ class SimulatedEsptool:
     """A Runner that answers like esptool 5.3.0. No program is started and no port is opened."""
 
     def __init__(self, outcome: str = "works", read_s: float = 0.0) -> None:
-        if outcome not in OUTCOMES:
+        if outcome not in OUTCOMES and outcome not in UPDATE_OUTCOMES:
             raise ValueError(outcome)
         self.outcome = outcome
         self.read_s = read_s
@@ -107,7 +135,9 @@ class SimulatedEsptool:
     def run(self, argv: Sequence[str], timeout_s: float) -> RunResult:
         if argv[-1] == "version":
             return RunResult(0, SIM_VERSION)
-        command = next((a for a in argv if a in {"flash-id", "read-flash"}), "")
+        command = next(
+            (a for a in argv if a in {"flash-id", "read-flash", "write-flash", "verify-flash"}), ""
+        )
         if command == "flash-id":
             size = "4MB" if self.outcome == "wrong_flash" else "16MB"
             return RunResult(0, _FLASH_ID.format(size=size))
@@ -123,6 +153,20 @@ class SimulatedEsptool:
                 body = body[:-1] + b"\x00"
             target.write_bytes(body)
             return RunResult(0, f"Read {FLASH_SIZE} bytes at 0x00000000")
+        if command in {"write-flash", "verify-flash"}:
+            # The image is opened to prove it is there; nothing is written anywhere.
+            image = Path(argv[-1])
+            image_bytes = image.stat().st_size
+            time.sleep(self.read_s)
+            if command == "write-flash":
+                if self.outcome == "unplugged":
+                    return RunResult(2, "A serial exception error occurred: the device disconnected")
+                return RunResult(0, f"Wrote {image_bytes} bytes at 0x00010000.\nHash of data verified.")
+            if self.outcome == "verify_fails":
+                return RunResult(2, "Verification failed: the flash content differs from the image")
+            return RunResult(
+                0, f"Verifying {image_bytes} bytes at 0x00010000...\n-- verify OK (digest matched)"
+            )
         return RunResult(2, "not simulated")
 
 
@@ -133,14 +177,20 @@ class Job:
     device_id: str
     outcome: str
     started_at: int
+    kind: str = "backup"  # backup or flash_app
     state: str = "running"  # running, done, failed
-    stages: dict[str, str] = field(default_factory=lambda: dict.fromkeys(STAGES, "waiting"))
+    stages: dict[str, str] = field(default_factory=dict)
     finished_at: int | None = None
     result: dict[str, Any] | None = None
+
+    def __post_init__(self) -> None:
+        if not self.stages:
+            self.stages = dict.fromkeys(STAGES_OF[self.kind], "waiting")
 
     def to_json(self) -> dict[str, Any]:
         return {
             "id": self.id,
+            "kind": self.kind,
             "plan_id": self.plan_id,
             "device_id": self.device_id,
             "outcome": self.outcome,
@@ -154,7 +204,8 @@ class Job:
 
 
 class BackupFlow:
-    """Backups taken from the page, one at a time, on simulated readers with a simulated esptool."""
+    """Backups and installs from the page, one job at a time, on simulated readers with a simulated
+    esptool. Installs need the catalogue of verified releases on this computer."""
 
     def __init__(
         self,
@@ -164,8 +215,10 @@ class BackupFlow:
         clock: Callable[[], float] = time.time,
         read_s: float = 1.2,
         free_bytes: Callable[[Path], int] | None = None,
+        catalogue: Catalogue | None = None,
     ) -> None:
         self.source = source
+        self.catalogue = catalogue
         self.folder = data_dir / "simulated" / "backups"
         self.clock = clock
         self.read_s = read_s
@@ -173,6 +226,7 @@ class BackupFlow:
         self.ops = OperationsService(source=source, executor=self, clock=clock, journal=journal)
         self._outcomes: dict[str, str] = {}
         self._devices: dict[str, str] = {}
+        self._kinds: dict[str, str] = {}
         self._jobs: dict[str, Job] = {}
         self._running: Job | None = None
         self._lock = threading.Lock()
@@ -207,7 +261,7 @@ class BackupFlow:
         )
         with self._lock:
             busy = self._running is not None
-        check("no_job", not busy, "a backup is running" if busy else "none running")
+        check("no_job", not busy, "a job is running" if busy else "none running")
         return checks
 
     def _folder_ready(self) -> tuple[bool, str]:
@@ -233,24 +287,109 @@ class BackupFlow:
         plan, expires_at = self.ops.plan(
             OperationRequest.from_json({"kind": "backup", "device_id": device_id})
         )
+        return self._planned(answer, plan, expires_at, device_id, outcome)
+
+    def _planned(
+        self, answer: dict[str, Any], plan: Plan, expires_at: float, device_id: str, outcome: str
+    ) -> dict[str, Any]:
         with self._lock:
             self._outcomes[plan.id] = outcome
             self._devices[plan.id] = device_id
+            self._kinds[plan.id] = plan.request.kind
         answer["plan"] = plan.to_json()
         answer["expires_at"] = int(expires_at)
         return answer
+
+    # --- an install: a verified release, a kept backup, every check -----------------------------
+
+    def _image_for(self, sha256: str) -> Path | None:
+        found = self.catalogue.find_image(sha256) if self.catalogue else None
+        return self.catalogue.folder / str(found["tag"]) / IMAGE_NAME if found and self.catalogue else None
+
+    def update_prechecks(
+        self, device: Device | None, release: dict[str, Any] | None, backup_file: str, outcome: str
+    ) -> dict[str, Any]:
+        """Every check of an install, passed or not, in the order of ``UPDATE_CHECK_IDS``."""
+        record = next((r for r in self.records() if r["file"] == backup_file), None)
+        sha = str(record["sha256"]) if record else ""
+        taken_at = int(record["taken_at"] or 0) if record else 0
+        base = release_prechecks(device, release, sha, taken_at, self.clock())
+        by_id = {c["id"]: c for c in base["checks"]}
+        kept = record is not None and bool(record["present"]) and bool(record["read_only"])
+        if record is None:
+            kept_found = "choose a backup this Hub took"
+        else:
+            kept_found = "kept, read-only" if kept else "missing or writable"
+        image_bytes = int(release.get("image_bytes", 0)) if release and "problem" not in release else 0
+        if kept and record is not None:
+            checked = check_backup(self.folder / str(record["file"]), image_bytes)
+            failed = [c["id"] for c in checked["checks"] if not c["ok"]]
+            passes = not failed and checked["sha256"] == sha
+            passes_found = (
+                f"all {len(checked['checks'])} pass"
+                if passes
+                else "fails: " + (", ".join(failed) or "digest")
+            )
+        else:
+            passes, passes_found = False, "no backup to read"
+        version = SimulatedEsptool(outcome).run(["esptool", "version"], 60)
+        with self._lock:
+            busy = self._running is not None
+        extra = {
+            "backup_kept": {"id": "backup_kept", "ok": kept, "found": kept_found},
+            "backup_passes": {"id": "backup_passes", "ok": passes, "found": passes_found},
+            "esptool": {
+                "id": "esptool",
+                "ok": version.code == 0,
+                "found": version.output if version.code == 0 else "not found",
+            },
+            "no_job": {
+                "id": "no_job",
+                "ok": not busy,
+                "found": "a job is running" if busy else "none running",
+            },
+        }
+        checks = [by_id.get(i) or extra[i] for i in UPDATE_CHECK_IDS]
+        ready = all(c["ok"] for c in checks) and "request" in base
+        out: dict[str, Any] = {
+            "checks": checks,
+            "ready": ready,
+            "from": base["from"],
+            "to": base["to"],
+            "simulated": True,
+        }
+        if ready:
+            out["request"] = base["request"]
+        return out
+
+    def prepare_update(self, device_id: str, tag: str, backup_file: str, outcome: str) -> dict[str, Any]:
+        """The install's prechecks and, when all pass, a ``flash_app`` plan naming the backup."""
+        if outcome not in UPDATE_OUTCOMES:
+            raise Refused("bad_request", f"outcome must be one of {', '.join(UPDATE_OUTCOMES)}.")
+        if self.catalogue is None:
+            raise Refused("releases_off", "Firmware releases are off in this Hub.")
+        release = next((r for r in self.catalogue.local() if r.get("tag") == tag), None)
+        answer = self.update_prechecks(self.source.find(device_id), release, backup_file, outcome)
+        if not answer["ready"]:
+            failed = ",".join(c["id"] for c in answer["checks"] if not c["ok"])
+            self.ops.journal.append(self.clock(), "refused", "", "update_prechecks", failed)
+            return answer
+        request = answer.pop("request")
+        plan, expires_at = self.ops.plan(OperationRequest.from_json(request))
+        return self._planned(answer, plan, expires_at, device_id, outcome)
 
     # --- the job ------------------------------------------------------------------------------
 
     def start(self, plan_id: str, phrase: str) -> Job:
         with self._lock:
             if self._running is not None:
-                raise Refused("job_running", "A backup is already running: wait for it to finish.")
+                raise Refused("job_running", "A job is already running: wait for it to finish.")
         self.ops.confirm(plan_id, phrase)
         with self._lock:
             if self._running is not None:
-                raise Refused("job_running", "A backup is already running: wait for it to finish.")
+                raise Refused("job_running", "A job is already running: wait for it to finish.")
             outcome = self._outcomes.get(plan_id, "works")
+            kind = self._kinds.get(plan_id, "backup")
             now = int(self.clock())
             job = Job(
                 id=hashlib.sha256(f"{plan_id}{now}".encode()).hexdigest()[:16],
@@ -258,10 +397,11 @@ class BackupFlow:
                 device_id=self._devices.get(plan_id, ""),
                 outcome=outcome,
                 started_at=now,
+                kind=kind,
             )
             self._jobs[job.id] = job
             self._running = job
-        threading.Thread(target=self._work, args=(job,), daemon=True, name=f"backup-{job.id}").start()
+        threading.Thread(target=self._work, args=(job,), daemon=True, name=f"{kind}-{job.id}").start()
         return job
 
     def _work(self, job: Job) -> None:
@@ -275,15 +415,15 @@ class BackupFlow:
             payload = {
                 "executed": False,
                 "code": "internal_error",
-                "message": f"An unexpected error stopped the backup ({type(err).__name__}).",
+                "message": f"An unexpected error stopped the job ({type(err).__name__}).",
                 "would_run": [],
             }
-        record = self._latest_record() if payload["code"] in KEPT else None
+        record = self._latest_record() if job.kind == "backup" and payload["code"] in KEPT else None
         with self._lock:
             if record is not None:
                 payload["record"] = record
             job.result = payload
-            job.state = "done" if payload["code"] == "backed_up" else "failed"
+            job.state = "done" if payload["code"] in DONE else "failed"
             job.finished_at = int(self.clock())
             self._running = None
 
@@ -293,16 +433,18 @@ class BackupFlow:
             job = self._running
             outcome = self._outcomes.pop(plan.id, "works")
         if job is None:
-            return ExecutionResult(False, "no_job", "A backup runs only from the page's Start.", ())
+            return ExecutionResult(False, "no_job", "A job runs only from the page's Start.", ())
         device = self.source.find(plan.request.device_id)
         executor = EsptoolExecutor(
             SimulatedEsptool(outcome, self.read_s),
             ("esptool",),
             device.port if device else "SIM?",
             self.folder.parent,
-            lambda _sha: None,
+            self._image_for,
             self.clock,
         )
+        if plan.request.kind == "flash_app":
+            return self._run_install(executor, plan, job)
         order: Iterator[str] = iter(("flash_id", "read_1", "read_2"))
 
         def on_step(_name: str) -> None:
@@ -326,11 +468,41 @@ class BackupFlow:
                         job.stages[stage] = "failed"
         return result
 
+    def _run_install(self, executor: EsptoolExecutor, plan: Plan, job: Job) -> ExecutionResult:
+        with self._lock:
+            job.stages["recheck"] = "running"
+        order: Iterator[str] = iter(("flash_id", "write", "verify"))
+
+        def on_step(_name: str) -> None:
+            with self._lock:
+                for stage, value in job.stages.items():
+                    if value == "running":
+                        job.stages[stage] = "done"
+                stage = next(order, "")
+                if stage:
+                    job.stages[stage] = "running"
+
+        executor.on_step = on_step
+        result = executor.run(plan)
+        with self._lock:
+            for stage, value in job.stages.items():
+                if value == "running":
+                    job.stages[stage] = "done" if result.code == "flashed" else "failed"
+        if result.code == "flashed":
+            result = ExecutionResult(
+                result.executed,
+                result.code,
+                result.message.replace("The reader restarted.", "")
+                + "Simulated: nothing was written to any reader.",
+                result.would_run,
+            )
+        return result
+
     def job(self, job_id: str) -> Job:
         with self._lock:
             job = self._jobs.get(job_id)
             if job is None:
-                raise Refused("unknown_job", "No such backup job.")
+                raise Refused("unknown_job", "No such job.")
             return job
 
     def job_json(self, job_id: str) -> dict[str, Any]:

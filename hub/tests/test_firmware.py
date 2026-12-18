@@ -6,7 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from pocket_hub import firmware
 from pocket_hub.firmware import BadRelease, parse_manifest, read_image_header, verify_folder
@@ -283,3 +283,66 @@ class CliTests(unittest.TestCase):
         code, text = self.run_cli("import-release", str(folder), "--data-dir", str(self.root / "data"))
         self.assertEqual(code, 0, text)
         self.assertTrue((self.root / "data" / "firmware" / "rc6" / "firmware.bin").is_file())
+
+
+class ProvenanceTests(unittest.TestCase):
+    """The optional ``provenance`` object (Loop 021): how to rebuild the same bytes."""
+
+    PROV: ClassVar[dict[str, object]] = {
+        "freeink_sdk_commit": "3" * 40,
+        "source_date_epoch": 1765000000,
+        "platformio_core": "6.2.0",
+        "built_by": "release.sh",
+    }
+
+    def parse(self, **override: Any) -> firmware.Manifest:
+        image = fake_image()
+        return firmware.parse_manifest(json.dumps(manifest_for(image, **override)).encode())
+
+    def test_absent_is_fine_and_stays_absent(self) -> None:
+        m = self.parse()
+        self.assertEqual(m.provenance, ())
+        self.assertNotIn("provenance", m.to_json())
+
+    def test_present_is_read_and_written_back(self) -> None:
+        m = self.parse(provenance=self.PROV)
+        self.assertEqual(dict(m.provenance), self.PROV)
+        self.assertEqual(firmware.parse_manifest(json.dumps(m.to_json()).encode()), m)
+
+    def test_every_field_is_checked(self) -> None:
+        bad = (
+            {**self.PROV, "freeink_sdk_commit": "nope"},
+            {**self.PROV, "source_date_epoch": "yesterday"},
+            {**self.PROV, "platformio_core": "latest"},
+            {**self.PROV, "built_by": "someone"},
+            {**self.PROV, "extra": "x"},
+            {k: v for k, v in self.PROV.items() if k != "built_by"},
+            "release.sh",
+        )
+        for value in bad:
+            with self.subTest(value=value), self.assertRaises(BadRelease) as ctx:
+                self.parse(provenance=value)
+            self.assertEqual(ctx.exception.code, "bad_manifest")
+
+    def test_release_sh_build_info_fills_it(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "firmware.bin").write_bytes(fake_image())
+            info = {
+                "pocket_brain_commit": "1" * 40,
+                "pocket_brain_dirty": False,
+                "crosspoint_commit": "2" * 40,
+                "freeink_sdk_commit": "3" * 40,
+                "source_date_epoch": 1765000000,
+                "platformio_core": "6.2.0",
+            }
+            (folder / "build-info.json").write_text(json.dumps(info))
+            m = firmware.build_manifest(folder, "rc6", "0.7.0", ("rc5",), built_by="release-draft")
+            self.assertEqual(dict(m.provenance), {**self.PROV, "built_by": "release-draft"})
+            firmware.write_manifest(folder, m)
+            names = sorted(p.name for p in folder.iterdir())
+            sums = "".join(f"{sha((folder / n).read_bytes())}  {n}\n" for n in names)
+            (folder / "SHA256SUMS").write_text(sums)
+            shown = verify_folder(folder).to_json()
+            self.assertEqual(shown["provenance"]["built_by"], "release-draft")
+            self.assertEqual(shown["pocket_brain_commit"], "1" * 40)

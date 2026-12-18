@@ -539,6 +539,32 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
 - **Consequences:**
   - Going real from the page later means swapping two parts: the device source (a listed real port) and the runner (`SubprocessRunner`). A safety test now forbids the page's code from naming the real runner, so that swap must be a visible, reviewed change.
 
+## D-068 · RC6 is not offered until it is a firmware; the page's installs are simulated and always name a kept backup — proposed (2026-12-18); built in Loop 021
+- **Context:** the owner's authorisation of 2026-12-18: « prépare RC6 dans Pocket Hub … (1) auditer les artefacts/builds RC6 réels disponibles, vérifier si RC6 est seulement un portail simulateur ou un firmware ESP32 flashable; ne jamais présenter un simulateur comme firmware installable; (2) préparer pipeline reproductible de build et manifest compatible X4 Pro … (3) intégrer dans l'UI Hub existante la sélection RC6, validation des artefacts et précontrôles, assistant de mise à jour en simulation, avec sauvegarde préalable obligatoire dans le plan ». The audit (`docs/rc6-readiness.md`) found that RC6 is today the web portal: a host-tested core and a page served by the simulator, in no firmware build. No GitHub Release exists.
+- **Choice (proposed):**
+  - **RC6 is not offered.** The Hub keeps offering only releases it verified itself (manifest, SHA-256, image header, eight X4 Pro checks). The Firmware page shows a card « RC6, the web portal · Not a firmware yet », with the reason.
+  - **Made-up releases have made-up names.** In tests and pictures they are called `made-up-rc` (version `0.0.1-test`), never `rc6`.
+  - **The manifest gains an optional `provenance` block,** written by `release.sh` from `build-info.json`: the FreeInk SDK commit, `SOURCE_DATE_EPOCH`, the PlatformIO version, and `built_by` (`release.sh` or `release-draft`). Strict when present; older manifests still read.
+  - **The partition layout is read from the owner's own backup,** not from the manifest (the reader keeps its own table, D-016).
+  - **The page's update assistant becomes a full simulated install.** `backup_flow.py` gains `prepare_update`: twelve prechecks, among them:
+    - a backup this Hub took, kept read-only, less than 24 h old;
+    - passing `check_backup` with the new image's size.
+
+    Then a `flash_app` plan naming that backup, its phrase, and a job of four stages (check again, flash id, write, verify). It runs through `EsptoolExecutor` with `SimulatedEsptool`, whose `write-flash` writes nothing anywhere.
+  - **One job at a time** across backups and installs.
+  - **The typed backup digest and « Use a made-up backup » are removed** from the assistant: a plan can no longer name a backup the Hub did not keep.
+- **Alternatives:**
+  - Building an « RC6 » from the current tree: it would be RC5's bytes under another name.
+  - Listing RC6 as « coming » in the release list: it would sit next to installable releases and could be mistaken for one.
+  - Keeping the typed digest: it lets a plan name a backup nobody checked.
+- **Consequences:**
+  - The way to a real install is now only:
+    - the portal integrated into the firmware (portal stream);
+    - a release folder;
+    - the owner's merge and publication (D-066);
+    - then, on the owner's go for each phase, the swap of the device source and the runner (D-067's consequence) and the real phases of D-063.
+  - The rehearsal planner below the assistant is unchanged and still accepts typed digests, for dry runs only.
+
 ## D-066 · A `release-draft` workflow makes draft pre-releases; the owner publishes by hand — decided by the owner (2026-12-17); built in Loop 019, never run
 - **Choice:** `.github/workflows/release-draft.yml`.
   - **How it starts.** By hand only (`workflow_dispatch`), from `main` only.

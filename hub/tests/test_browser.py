@@ -28,8 +28,10 @@ from pocket_hub.operations import PLAN_TTL_S, OperationsService
 from pocket_hub.server import HOST, HubHandler, HubServer
 from pocket_hub.usb import UsbLister
 
-from .fakes_firmware import FakeTransport, fake_image, release_files
+from .fakes_firmware import FakeTransport, fake_image, release_files, write_release
 from .test_usb import FAKE_INSTANCE, FAKE_MAC_SERIAL, X4PRO_PLUGGED
+
+MADE_UP = "made-up-rc"  # a fake release's tag in pictures: never « rc6 », which is not a firmware yet
 
 # A release made for another board: its manifest says so, so the list shows it as « not for the X4 Pro ».
 C3_HARDWARE = {
@@ -582,9 +584,30 @@ class BrowserTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.server.backups = BackupFlow(
-            self.server.source, Path(folder.name), self.ops.journal, read_s=read_s
+            self.server.source,
+            Path(folder.name),
+            self.ops.journal,
+            read_s=read_s,
+            catalogue=self.server.catalogue,
         )
         return Path(folder.name)
+
+    def with_made_up_release(self) -> None:
+        """A made-up release on this computer, named so that no one takes it for RC6 (Loop 021)."""
+        self.with_catalogue({})
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        files = release_files(tag=MADE_UP, version="0.0.1-test")
+        assert self.server.catalogue is not None
+        self.server.catalogue.import_folder(write_release(Path(folder.name) / MADE_UP, files))
+
+    def install(self, page: Any, outcome: str) -> None:
+        page.select_option("#upd-outcome", outcome)
+        page.click("#upd-check")
+        page.wait_for_selector("#upd-confirm:not([hidden])")
+        page.fill("#upd-typed", self.text(page, "#upd-phrase"))
+        page.click("#upd-start")
+        page.wait_for_selector("#upd-result:not([hidden])", timeout=20000)
 
     def take_backup(self, page: Any, outcome: str) -> None:
         page.select_option("#take-outcome", outcome)
@@ -643,7 +666,7 @@ class BrowserTests(unittest.TestCase):
     def test_releases_are_listed_on_demand_downloaded_and_rehearsed(self) -> None:
         net = self.with_catalogue(
             {
-                "rc6": release_files(tag="rc6"),
+                MADE_UP: release_files(tag=MADE_UP),
                 "rc0": release_files(fake_image(chip_id=5), tag="rc0", hardware=C3_HARDWARE),
             }
         )
@@ -665,23 +688,13 @@ class BrowserTests(unittest.TestCase):
         self.assertFalse([u for u in net.asked if u.endswith("firmware.bin")], "listing reads manifests only")
 
         page.click(f'{rows}:nth-child(1) [data-act="download"]')
-        self.said(page, "rc6 downloaded and verified.")
+        self.said(page, f"{MADE_UP} downloaded and verified.")
         self.assertEqual(self.text(page, '#rel-local > li [data-slot="state"]'), "Verified")
         self.assertEqual(
             self.text(page, f'{rows}:nth-child(1) [data-slot="state"]'), "Already on this computer"
         )
 
-        self.assertFalse(page.is_disabled("#upd-check"))
-        page.click("#upd-check")
-        self.said(page, "One check did not pass. Nothing can be planned yet.")
-        self.assertEqual(page.locator("#upd-checks > li[data-fail]").count(), 1)
-        self.assertTrue(page.locator("#upd-rehearse").is_hidden())
-        page.click("#upd-example")
-        page.click("#upd-check")
-        self.said(page, "Every check passed: rc5 to rc6 can be rehearsed.")
-        self.assertEqual(page.locator("#upd-checks > li").count(), 8)
-        page.click("#upd-rehearse")
-        self.said(page, "The rehearsal below is filled in. Make the plan there.")
+        page.click('#planner-firmware [data-act="example"]')
         image = page.input_value("#fw-image_sha256")
         self.assertRegex(image, r"^[0-9a-f]{64}$")
         page.click('#planner-firmware [data-act="plan"]')
@@ -706,6 +719,62 @@ class BrowserTests(unittest.TestCase):
         french = self.open("firmware?lang=fr")
         self.assertEqual(self.text(french, "#h-fw-rel"), "Versions publiées")
         self.assertEqual(self.text(french, '#rel-local > li [data-slot="state"]'), "Vérifiée")
+
+    def test_an_install_needs_a_kept_backup_then_runs_in_simulation(self) -> None:
+        self.with_made_up_release()
+        data = self.with_backups(read_s=0.05)
+        assert self.server.catalogue is not None
+        release_dir = self.server.catalogue.folder / MADE_UP
+        before = {p.name: p.read_bytes() for p in release_dir.iterdir()}
+        page = self.open("firmware")
+        self.assertIn("RC6", self.text(page, "#rel-rc6"))
+        self.assertIn("nothing to install", self.text(page, "#rel-rc6"))
+        self.assertTrue(page.is_disabled("#upd-backup"), "no backup kept yet")
+        self.assertFalse(page.locator("#upd-take").is_hidden())
+        page.click("#upd-check")
+        self.said(page, "3 checks did not pass. Nothing can be planned yet.")
+        page.wait_for_selector("#upd-checks > li[data-fail]")
+        failed = page.locator("#upd-checks > li[data-fail]")
+        self.assertEqual(failed.count(), 3)
+        self.assertTrue(page.locator("#upd-confirm").is_hidden())
+
+        page.click("#upd-take")
+        page.wait_for_selector("#s-backups:not([hidden])")
+        self.take_backup(page, "works")
+        self.go(page, "firmware")
+        page.wait_for_selector("#upd-backup:not([disabled])")
+        self.assertTrue(page.locator("#upd-take").is_hidden())
+        page.click("#upd-check")
+        self.said(page, f"Every check passed: rc5 to {MADE_UP}. Read the plan, then type its phrase.")
+        page.wait_for_selector("#upd-confirm:not([hidden])")
+        self.assertEqual(page.locator("#upd-checks > li").count(), 12)
+        steps = self.text(page, "#upd-steps")
+        self.assertIn("check the backup", steps)
+        self.assertIn("at 0x10000 only", steps)
+        self.assertTrue(page.is_disabled("#upd-start"))
+        page.fill("#upd-typed", "flash")
+        self.assertTrue(page.is_disabled("#upd-start"), "a wrong phrase does not wake the button")
+        page.fill("#upd-typed", self.text(page, "#upd-phrase"))
+        page.click("#upd-start")
+        self.said(page, "The simulated install started. Its progress is shown below.")
+        page.wait_for_selector("#upd-result:not([hidden])", timeout=20000)
+        self.said(
+            page, "Simulated install finished: written and verified. Nothing was written to any reader."
+        )
+        self.assertEqual(page.locator('#upd-stages > li[data-state="done"]').count(), 4)
+        self.assertEqual({p.name: p.read_bytes() for p in release_dir.iterdir()}, before)
+        self.assertFalse((data / "backups").exists())
+        events = [e["event"] for e in self.ops.journal.entries()]
+        self.assertEqual(events[-3:], ["planned", "confirmed", "executed"])
+
+        page.click("#upd-again")
+        self.install(page, "verify_fails")
+        self.said(
+            page,
+            "What was written does not match the image. With a real reader: restore the backup named "
+            "in the plan.",
+        )
+        self.assertEqual(page.locator('#upd-stages > li[data-state="failed"]').count(), 1)
 
     def test_the_real_usb_list_is_read_only_asked_for_and_kept_apart(self) -> None:
         self.server.usb = UsbLister(X4PRO_PLUGGED)
@@ -1012,18 +1081,18 @@ class BrowserTests(unittest.TestCase):
 
         self.with_catalogue(
             {
-                "rc6": release_files(tag="rc6"),
+                MADE_UP: release_files(tag=MADE_UP),
                 "rc0": release_files(fake_image(chip_id=5), tag="rc0", hardware=C3_HARDWARE),
             }
         )
+        self.with_backups(read_s=0.05)
         fw = self.open("firmware")
         fw.click("#rel-look")
         fw.wait_for_selector("#rel-list > li")
         fw.click('#rel-list > li:nth-child(1) [data-act="download"]')
         fw.wait_for_selector("#rel-local > li")
-        fw.click("#upd-example")
         fw.click("#upd-check")
-        fw.wait_for_selector("#upd-rehearse:not([hidden])")
+        fw.wait_for_selector("#upd-checks > li")
         shot(fw, "firmware-releases-1280")
         fw_fr = self.open("firmware", width=390, height=844, scheme="dark", locale="fr-CA")
         fw_fr.click("#upd-check")
@@ -1063,6 +1132,22 @@ class BrowserTests(unittest.TestCase):
         take_fr.locator("#take-job").scroll_into_view_if_needed()
         take_fr.wait_for_function("() => document.fonts.status === 'loaded'")
         take_fr.screenshot(path=str(out / "backups-take-failed-390-dark-fr.png"), full_page=True)
+
+        self.with_made_up_release()
+        self.with_backups(read_s=0.05)
+        upd = self.open("backups")
+        self.take_backup(upd, "works")
+        self.go(upd, "firmware")
+        upd.wait_for_selector("#upd-backup:not([disabled])")
+        self.install(upd, "works")
+        upd.locator("#update").scroll_into_view_if_needed()
+        shot(upd, "firmware-install-1280")
+        upd_fr = self.open("firmware", width=390, height=844, scheme="dark", locale="fr-CA")
+        upd_fr.wait_for_selector("#upd-backup:not([disabled])")
+        self.install(upd_fr, "unplugged")
+        upd_fr.locator("#upd-job").scroll_into_view_if_needed()
+        upd_fr.wait_for_function("() => document.fonts.status === 'loaded'")
+        upd_fr.screenshot(path=str(out / "firmware-install-failed-390-dark-fr.png"), full_page=True)
 
         gate = self.browser.new_context(**ENGLISH_LIGHT_DESKTOP).new_page()
         self.addCleanup(gate.context.close)

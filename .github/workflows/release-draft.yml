@@ -66,6 +66,7 @@ jobs:
       - name: Release folder (build, size gate, source bundle, manifest, SHA256SUMS, Pocket Hub check)
         env:
           PB_RELEASE_UPGRADE_FROM: ${{ inputs.upgrade_from }}
+          PB_RELEASE_BUILT_BY: release-draft
         run: bash firmware/release.sh "$TAG" build/crosspoint
       - name: Reproducible (second build in another directory, same bytes)
         run: |
