@@ -25,6 +25,9 @@ from typing import Any, ClassVar
 from pocket_hub.devices import SimulatedSource
 from pocket_hub.operations import PLAN_TTL_S, OperationsService
 from pocket_hub.server import HOST, HubHandler, HubServer
+from pocket_hub.usb import UsbLister
+
+from .test_usb import FAKE_INSTANCE, FAKE_MAC_SERIAL, X4PRO_PLUGGED
 
 HUB_DIR = Path(__file__).resolve().parents[1]
 SECTIONS = {
@@ -313,7 +316,7 @@ class BrowserTests(unittest.TestCase):
                 )
                 self.assertEqual(self.text(page, "#strip-mode").upper(), "SIMULATION")
                 self.assertEqual(self.text(page, "#strip-main"), SAFETY_SENTENCE)
-                self.assertIn("never looks at USB", self.text(page, ".strip-real"))
+                self.assertIn("Not listed yet", self.text(page, ".strip-real"))
         # An address that names no section falls back on Home, and the address is put right.
         page.goto(f"{self.base}/#/nowhere")
         page.wait_for_selector("#s-home:not([hidden])")
@@ -355,6 +358,12 @@ class BrowserTests(unittest.TestCase):
                 page.keyboard.press("Tab")
                 info = page.evaluate(FOCUS_RING_JS)
                 if info["what"] in reached or info["what"].startswith("BODY"):
+                    break
+                # Past the section's last control (or from a section with none, like Assistant) the
+                # Tab key goes round to the top of the page: that is the end of this section's walk.
+                if name != "home" and not page.evaluate(
+                    "() => Boolean(document.activeElement.closest('main'))"
+                ):
                     break
                 reached.append(info["what"])
                 self.assertTrue(info["ring"], f"{name}: no visible focus on {info['what']}")
@@ -499,7 +508,13 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(page.locator("#devices > li").count(), 1)
         self.assertEqual(self.text(page, "#devices .tag").upper(), "SIMULATED")
         self.assertEqual(self.text(page, '#devices [data-slot="port"]'), "SIM1")
-        self.assertTrue(page.is_disabled("#s-device button[data-later]"), "no way to look for a real reader")
+        # Off where the Hub offers no list (any system but Windows), with the reason beside it.
+        offered = self.server.usb.state == "read-only"
+        self.assertEqual(page.is_disabled("#usb-look"), not offered)
+        if not offered:
+            self.assertEqual(
+                self.text(page, "#usb-note"), "The read-only list works on Windows only in this version."
+            )
 
         page.check('#scenario-list input[value="two"]')
         page.wait_for_function("() => document.querySelectorAll('#devices > li').length === 2")
@@ -513,7 +528,7 @@ class BrowserTests(unittest.TestCase):
         page.wait_for_selector("#devices-empty:not([hidden])")
         empty = self.text(page, "#devices-empty")
         self.assertIn("No simulated reader.", empty)
-        self.assertIn("A real reader plugged in right now would not appear here either.", empty)
+        self.assertIn("A real reader is never put on the bench", empty)
         self.assertEqual(page.locator("#devices > li").count(), 0)
         self.go(page, "home")
         self.assertEqual(self.text(page, "#home-lead"), "The bench is empty: no simulated reader.")
@@ -538,6 +553,59 @@ class BrowserTests(unittest.TestCase):
                 for claim in CLAIMS:
                     self.assertNotIn(claim, words, f"{scenario} / {name}")
                 self.assertEqual(page.locator("#strip").get_attribute("data-mode"), "simulation")
+
+    def test_the_real_usb_list_is_read_only_asked_for_and_kept_apart(self) -> None:
+        self.server.usb = UsbLister(X4PRO_PLUGGED)
+        page = self.open("device")
+        self.assertFalse(page.is_disabled("#usb-look"))
+        self.assertEqual(
+            self.text(page, "#usb-note"), "Reads Windows's list only. Nothing is sent to the reader."
+        )
+        self.assertTrue(page.locator("#usb-listed").is_hidden())
+        self.assertFalse(
+            any("/api/usb" in url for url in self.requests), "nothing is listed before the click"
+        )
+        self.assertEqual(
+            self.text(page, "#strip-real-value"), "Not listed yet. A read-only list is in Device."
+        )
+
+        page.click("#usb-look")
+        page.wait_for_selector("#usb-listed:not([hidden])")
+        self.said(page, "COM5: possibly your X4 Pro (read-only).")
+        self.assertEqual(sum("/api/usb" in url for url in self.requests), 1)
+        self.assertRegex(self.text(page, "#usb-listed"), r"^Windows lists 1 serial port \(.+\)\.$")
+        port = "#usb-ports > li"
+        self.assertEqual(page.locator(port).count(), 1)
+        self.assertEqual(self.text(page, f'{port} [data-slot="port"]'), "COM5")
+        self.assertEqual(self.text(page, f'{port} [data-slot="tag"]').upper(), "REAL · READ-ONLY")
+        self.assertEqual(self.text(page, f'{port} [data-slot="ident"]'), "Possibly your X4 Pro")
+        self.assertEqual(self.text(page, f'{port} [data-slot="ids"]'), "303A:1001")
+        self.assertEqual(self.text(page, f'{port} [data-slot="firmware"]'), "Not read: the port stays closed")
+        self.assertEqual(page.locator("#usb .tag.sim, #usb [data-sim]").count(), 0, "no checkerboard on real")
+        # The strip keeps saying simulation for the bench, and names the real port apart.
+        self.assertEqual(self.text(page, "#strip-mode").upper(), "SIMULATION")
+        self.assertEqual(self.text(page, "#strip-real-value"), "COM5: possibly your X4 Pro (read-only).")
+        # The bench is unchanged, and the planners offer only the simulated reader.
+        self.assertEqual(self.text(page, '#devices [data-slot="port"]'), "SIM1")
+        self.go(page, "backups")
+        options = page.locator("#bk-device option").evaluate_all("(os) => os.map((o) => o.value)")
+        self.assertEqual(options, ["sim-x4pro-1"])
+        body = str(page.inner_text("body"))
+        for secret in (FAKE_MAC_SERIAL, FAKE_INSTANCE):
+            self.assertNotIn(secret, body)
+        for name in SECTIONS:
+            self.go(page, name)
+            words = str(page.inner_text("body")).lower()
+            for claim in CLAIMS:
+                self.assertNotIn(claim, words, f"usb / {name}")
+
+        french = self.open("device?lang=fr")
+        french.click("#usb-look")
+        french.wait_for_selector("#usb-listed:not([hidden])")
+        self.assertEqual(self.text(french, '#usb-ports [data-slot="ident"]'), "Peut-être ta X4 Pro")
+        self.assertEqual(
+            self.text(french, "#strip-real-value"), "COM5 : peut-être ta X4 Pro (lecture seule)."
+        )
 
     def test_a_source_the_page_does_not_know_is_never_called_a_simulation(self) -> None:
         for change in ({"device_source": "usb"}, {"hardware_actions": "enabled"}):
@@ -788,6 +856,18 @@ class BrowserTests(unittest.TestCase):
         shot(desk, "settings-1280")
         self.go(desk, "home")
         shot(desk, "home-after-rehearsal-1280")
+
+        self.server.usb = UsbLister(X4PRO_PLUGGED)
+        listed = self.open("device")
+        listed.click("#usb-look")
+        listed.wait_for_selector("#usb-listed:not([hidden])")
+        shot(listed, "device-usb-1280")
+        listed_fr = self.open("device", width=390, height=844, scheme="dark", locale="fr-CA")
+        listed_fr.click("#usb-look")
+        listed_fr.wait_for_selector("#usb-listed:not([hidden])")
+        listed_fr.locator("#usb").scroll_into_view_if_needed()
+        listed_fr.wait_for_function("() => document.fonts.status === 'loaded'")
+        listed_fr.screenshot(path=str(out / "device-usb-390-dark-fr.png"), full_page=True)
 
         dark = self.open(scheme="dark", locale="fr-CA")
         shot(dark, "home-1280-dark-fr", full=False)

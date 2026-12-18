@@ -33,6 +33,7 @@ from urllib.parse import parse_qs, urlsplit
 from . import __version__
 from .devices import SimulatedSource
 from .operations import OperationRequest, OperationsService, Refused, rules
+from .usb import UsbLister
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8780
@@ -65,10 +66,14 @@ class HubServer(ThreadingHTTPServer):
     # SO_REUSEADDR on Windows lets another socket take the same port: never set it there.
     allow_reuse_address = sys.platform != "win32"
 
-    def __init__(self, port: int, source: SimulatedSource, ops: OperationsService) -> None:
+    def __init__(
+        self, port: int, source: SimulatedSource, ops: OperationsService, usb: UsbLister | None = None
+    ) -> None:
         self.token = secrets.token_urlsafe(32)
         self.source = source
         self.ops = ops
+        # Real ports, read-only, kept apart from the simulated bench: plans never see them.
+        self.usb = usb if usb is not None else UsbLister.for_this_computer()
         super().__init__((HOST, port), HubHandler)
 
     def server_bind(self) -> None:
@@ -214,6 +219,9 @@ class HubHandler(BaseHTTPRequestHandler):
             self._json(200, {"scenario": self.server.source.scenario, "devices": devices})
         elif url.path == "/api/scenarios":
             self._json(200, {"scenarios": SimulatedSource.scenarios()})
+        elif url.path == "/api/usb":
+            # Read on demand only: each request reads the registry once, and opens no port.
+            self._json(200, self.server.usb.listing())
         elif url.path == "/api/rules":
             self._json(200, rules())
         elif url.path == "/api/journal":
@@ -282,4 +290,5 @@ class HubHandler(BaseHTTPRequestHandler):
             "device_source": "simulated",
             "scenario": self.server.source.scenario,
             "device_count": len(self.server.source.devices()),
+            "usb_listing": self.server.usb.state,
         }

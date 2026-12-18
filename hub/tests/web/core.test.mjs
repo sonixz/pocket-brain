@@ -298,3 +298,42 @@ test("contrast follows the WCAG formula", () => {
   assert.equal(core.contrast("#777777", "#777777"), 1);
   assert.ok(core.contrast("#202020", "#efeeea") > 13);
 });
+
+// --- the read-only USB list --------------------------------------------------------------------
+
+const PORT = { id: "usb-com5", port: "COM5", vid: "303A", pid: "1001", identification: "possible_x4pro", simulated: "no" };
+
+test("the USB button works only when the server offers a read-only list", () => {
+  assert.deepEqual(core.usbButton("ok", "read-only"), { enabled: true, note: "usb.note.ready" });
+  assert.deepEqual(core.usbButton("ok", "unsupported"), { enabled: false, note: "usb.note.unsupported" });
+  assert.deepEqual(core.usbButton("ok", "off"), { enabled: false, note: "usb.note.off" });
+  assert.deepEqual(core.usbButton("offline", "read-only"), { enabled: false, note: "usb.note.offline" });
+  for (const odd of [undefined, "read-write", "", "READ-ONLY"]) {
+    assert.equal(core.usbButton("ok", odd).enabled, false, String(odd));
+  }
+});
+
+test("a listed port is at most « possibly an X4 Pro », and odd values are shown as unknown", () => {
+  assert.deepEqual(core.usbPortView(PORT), {
+    port: "COM5", ids: "303A:1001", ident: "usb.ident.possible_x4pro", explain: "usb.explain.possible_x4pro", maybeReader: true,
+  });
+  const odd = core.usbPortView({ port: "COM9", vid: "", pid: "", identification: "x4pro" });
+  assert.equal(odd.ident, "usb.ident.unknown");
+  assert.equal(odd.ids, null);
+  assert.equal(odd.maybeReader, false);
+  assert.equal(core.usbPortView({ ...PORT, vid: "303a<b>" }).ids, null);
+  for (const ident of core.IDENTIFICATIONS) assert.ok(!/^x4pro$|confirmed|real/.test(ident), ident);
+});
+
+test("the strip's real-device line follows the last listing", () => {
+  assert.deepEqual(core.usbSummary(null), { key: "strip.real.ro" });
+  assert.deepEqual(core.usbSummary({ ports: [], listed_at: null }), { key: "strip.real.ro" });
+  assert.deepEqual(core.usbSummary({ ports: [], listed_at: 1 }), { key: "usb.summary.none" });
+  assert.deepEqual(core.usbSummary({ ports: [], listed_at: 1, error: "registry_unreadable" }), { key: "usb.summary.error" });
+  assert.deepEqual(core.usbSummary({ ports: [PORT], listed_at: 1 }), { key: "usb.summary.maybe", params: { port: "COM5" } });
+  assert.deepEqual(core.usbSummary({ ports: [PORT, { ...PORT, port: "COM6" }], listed_at: 1 }), {
+    key: "usb.summary.maybe.many", params: { n: 2 },
+  });
+  const adapter = { port: "COM3", vid: "1A86", pid: "7523", identification: "serial_adapter" };
+  assert.deepEqual(core.usbSummary({ ports: [adapter], listed_at: 1 }), { key: "usb.summary.other.one", params: { n: 1 } });
+});

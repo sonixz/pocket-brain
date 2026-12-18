@@ -173,7 +173,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual(self.by_id("strip-main").all_text(), SAFETY_SENTENCE)
         words = strip.all_text()
         self.assertIn("Real device", words)
-        self.assertIn("None. This version never looks at USB.", words)
+        self.assertIn("Not listed yet. A read-only list is in Device.", words)
         order = [node.attrs.get("id") for node in self.live if node.attrs.get("id") in {"strip", "main"}]
         self.assertEqual(order, ["strip", "main"])
 
@@ -295,7 +295,12 @@ class PageTests(unittest.TestCase):
 
     def test_what_is_not_built_is_disabled_and_says_so(self) -> None:
         later = [node for node in self.nodes if node.has("data-later")]
-        self.assertGreaterEqual(len(later), 4)
+        self.assertGreaterEqual(len(later), 3)
+        # The read-only USB list is built: its button is not "later". The page switches it off
+        # itself, with the reason in #usb-note, when the Hub offers no list.
+        look = self.by_id("usb-look")
+        self.assertFalse(look.has("data-later"))
+        self.assertEqual(look.attrs["aria-describedby"], "usb-note")
         for node in later:
             self.assertIn(node.tag, CONTROLS)
             self.assertTrue(node.has("disabled"), node.all_text())

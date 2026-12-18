@@ -28,6 +28,9 @@ import {
   planLifetime,
   secondsLeft,
   sourceMode,
+  usbButton,
+  usbPortView,
+  usbSummary,
 } from "./core.mjs";
 import { FR_STATIC, MESSAGES } from "./strings.mjs";
 
@@ -52,6 +55,8 @@ const state = {
   rules: null,
   journalAll: false,
   focusPlanner: null,
+  usb: null, // the last read-only USB listing; asked for only when the button is pressed
+  usbBusy: false,
 };
 const planners = {};
 const drawn = {};
@@ -290,6 +295,8 @@ function renderChrome() {
     strip.querySelector(".strip-real-value").textContent = t("strip.real.unknown");
   } else {
     for (const node of strip.querySelectorAll("[data-i18n]")) node.textContent = staticText(node);
+    const summary = usbSummary(state.usb);
+    $("strip-real-value").textContent = t(summary.key, summary.params);
   }
 
   document.body.dataset.conn = state.conn;
@@ -448,8 +455,60 @@ function renderScenarios() {
   }
 }
 
+// --- the read-only USB list: apart from the bench, never a target of a plan ---------------------
+
+function renderUsb() {
+  const button = usbButton(state.conn, state.status ? state.status.usb_listing : undefined);
+  $("usb-look").disabled = !button.enabled || state.usbBusy;
+  $("usb-note").textContent = t(state.usbBusy ? "usb.note.busy" : button.note);
+  const listing = state.usb;
+  const listed = $("usb-listed");
+  listed.hidden = !listing || listing.listed_at == null;
+  if (listed.hidden) {
+    $("usb-ports").replaceChildren();
+    return;
+  }
+  const n = listing.ports.length;
+  const time = clock(new Date(listing.listed_at * 1000));
+  const which = listing.error ? "error" : n === 0 ? "none" : n === 1 ? "one" : "many";
+  listed.textContent = t(`usb.listed.${which}`, { n, time });
+  $("usb-ports").replaceChildren(
+    ...listing.ports.map((port) => {
+      const view = usbPortView(port);
+      const frag = $("tpl-usb-port").content.cloneNode(true);
+      const slot = (name) => frag.querySelector(`[data-slot="${name}"]`);
+      slot("port").textContent = view.port;
+      slot("tag").textContent = t("tag.usb");
+      slot("ident").textContent = t(view.ident);
+      slot("explain").textContent = t(view.explain);
+      slot("ids").textContent = view.ids || t("usb.ids.none");
+      slot("firmware").textContent = t("usb.not_read");
+      frag.querySelector(".usb-port").toggleAttribute("data-maybe", view.maybeReader);
+      localize(frag);
+      return frag;
+    }),
+  );
+}
+
+async function listUsb() {
+  if (state.usbBusy) return;
+  state.usbBusy = true;
+  renderUsb();
+  try {
+    state.usb = await api("/api/usb");
+    const summary = usbSummary(state.usb);
+    announce(t(summary.key, summary.params));
+  } catch (err) {
+    if (!(err instanceof HubError)) throw err;
+    announce(t("usb.failed"));
+  }
+  state.usbBusy = false;
+  render();
+}
+
 function renderDevice() {
   renderScenarios();
+  renderUsb();
   const m = mode();
   const n = state.devices.length;
   const count = $("bench-count");
@@ -560,6 +619,7 @@ function renderSettings() {
     ["fact.hardware", status.hardware_actions === "disabled" ? t("value.disabled") : String(status.hardware_actions)],
     ["fact.scenario", scenario ? scenarioName(scenario) : status.scenario],
     ["fact.devices", number(state.devices.length)],
+    ["fact.usb", t(`value.usb.${["read-only", "unsupported", "off"].includes(status.usb_listing) ? status.usb_listing : "unsupported"}`)],
   ];
   if (state.rules) {
     rows.push(
@@ -982,6 +1042,7 @@ function start() {
     announce(t(`conn.${state.conn}`));
   });
   $("alert-retry").addEventListener("click", () => refresh());
+  $("usb-look").addEventListener("click", () => listUsb());
   $("journal-more").addEventListener("click", () => {
     state.journalAll = !state.journalAll;
     renderJournal();

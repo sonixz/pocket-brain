@@ -1,7 +1,8 @@
 // Pocket Hub: the page's reasoning, with no page in it. Everything here is a plain function of
 // what the Hub's server returned, so it is tested without a browser (hub/tests/web/).
-// Rule of this file: it never decides that a device is real. Only the server can say so, and in
-// this version the server only ever says "simulated".
+// Rule of this file: it never decides that a device is real. Only the server can say so: the bench
+// is always "simulated", and the read-only USB list (its own endpoint, /api/usb) is the server's
+// account of the ports Windows lists. Even there, nothing here says more than "possibly an X4 Pro".
 
 export const SECTIONS = ["home", "device", "firmware", "backups", "assistant", "settings"];
 export const LANGUAGES = ["en", "fr"];
@@ -90,6 +91,50 @@ export function isSimulated(device) {
 /** The tag a device carries: never empty, never "real". */
 export function deviceTag(mode, device) {
   return mode === "simulation" && isSimulated(device) ? "tag.simulated" : "tag.unverified";
+}
+
+// --- the read-only USB list ----------------------------------------------------------------------
+
+/** What the server may call a listed port. Anything else is shown as "unknown". */
+export const IDENTIFICATIONS = [
+  "possible_x4pro", "espressif_other", "serial_adapter", "other_usb", "bluetooth", "builtin", "unknown",
+];
+
+/** Whether the "Look for a reader" button works, and the line under it. `usbState` is the server's. */
+export function usbButton(conn, usbState) {
+  if (conn === "offline" || conn === "unauthorized") return { enabled: false, note: "usb.note.offline" };
+  if (usbState === "read-only") return { enabled: true, note: "usb.note.ready" };
+  if (usbState === "off") return { enabled: false, note: "usb.note.off" };
+  if (usbState === "unsupported") return { enabled: false, note: "usb.note.unsupported" };
+  return { enabled: false, note: "usb.note.wait" };
+}
+
+/** One listed port as the page draws it. Ids are shown only when the server gave both. */
+export function usbPortView(port) {
+  const ident = IDENTIFICATIONS.includes(port.identification) ? port.identification : "unknown";
+  const ids = /^[0-9A-F]{4}$/.test(port.vid || "") && /^[0-9A-F]{4}$/.test(port.pid || "");
+  return {
+    port: String(port.port || ""),
+    ids: ids ? `${port.vid}:${port.pid}` : null,
+    ident: `usb.ident.${ident}`,
+    explain: `usb.explain.${ident}`,
+    maybeReader: ident === "possible_x4pro",
+  };
+}
+
+/**
+ * The words of a listing: "never" before the first one, then how many ports and what they may be.
+ * Returns the key of the strip's "Real device" line and its parameters.
+ */
+export function usbSummary(listing) {
+  if (!listing || listing.listed_at == null) return { key: "strip.real.ro" };
+  const ports = listing.ports || [];
+  if (listing.error) return { key: "usb.summary.error" };
+  if (ports.length === 0) return { key: "usb.summary.none" };
+  const maybe = ports.filter((port) => usbPortView(port).maybeReader);
+  if (maybe.length === 1) return { key: "usb.summary.maybe", params: { port: maybe[0].port } };
+  if (maybe.length > 1) return { key: "usb.summary.maybe.many", params: { n: maybe.length } };
+  return { key: ports.length === 1 ? "usb.summary.other.one" : "usb.summary.other.many", params: { n: ports.length } };
 }
 
 // --- Home ----------------------------------------------------------------------------------------

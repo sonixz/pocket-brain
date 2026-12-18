@@ -146,6 +146,8 @@ h3 { font-size: 19px; line-height: 1.25; }
 .tag .ico { width: 14px; height: 14px; stroke-width: 2.6; }
 .tag.solid { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
 .tag.later { border-style: dashed; }
+/* Real, read-only: solid ink, an open dot. Never the checkerboard of the simulation. */
+.tag.real::before { content: ""; flex: none; width: 9px; height: 9px; margin-left: -2px; border: 2px solid currentColor; border-radius: 50%; }
 .tag.sim::before { content: ""; flex: none; width: 13px; height: 13px; margin-left: -3px; border: 2px solid var(--ink); border-radius: 3px; background: var(--dither); }
 
 /* --- cards and panels ------------------------------------------------------------------------- */
@@ -250,6 +252,14 @@ legend { padding: 0; font-weight: 700; }
 .device-main h3 { margin-top: 8px; font-size: 21px; }
 .device-status { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-weight: 700; }
 .device-explain { font-size: 14px; color: var(--soft); }
+.usb-listed { margin-top: 14px; font-weight: 700; }
+.usb-ports { display: grid; gap: 12px; margin-top: 10px; padding: 0; list-style: none; }
+.usb-port { padding: 10px 12px; border: 2px solid var(--ink); border-radius: 6px; }
+.usb-port[data-maybe] { border-width: 3px; }
+.usb-port-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.usb-port-name { font-size: 18px; }
+.usb-port-ident { margin-top: 4px; font-weight: 600; }
+.usb-port .facts { margin-top: 8px; }
 .facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px 16px; margin-top: 14px; }
 .facts.wide { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 .facts > div { min-width: 0; padding-top: 5px; border-top: 2px solid var(--ink); }
