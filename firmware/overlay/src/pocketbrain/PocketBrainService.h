@@ -100,7 +100,16 @@ class PocketBrainService {
   // token. Traffic that proves nothing does not feed it.
   void activity();
   bool idleStopDue();
-  std::uint64_t idleLeftMs();
+  std::uint64_t idleLeftMs();  // 0 when there is no automatic stop: ask idleStopMinutes()
+
+  // How long the quiet time is (D-054): the owner's setting, in minutes, one of
+  // pb::portal::kIdleStopChoices; 0 = no automatic stop, which is what RC5 does. It is
+  // kept in NVS, read by loadSecrets() and changed only here, from the reader's screen:
+  // neither door can change it. A stored value that is not a choice gives 15 minutes.
+  std::uint16_t idleStopMinutes();
+  // Applies at once, tells agents (MCP `instructions`) and saves. False when it could
+  // not be saved: the choice then holds until this screen closes.
+  bool setIdleStopMinutes(std::uint16_t minutes);
 
   const ServiceStatus& status() const { return status_; }
   const std::string& ip() const { return ip_; }

@@ -120,7 +120,8 @@ class PortalService {
   void set_remover(NoteRemover* remover) { remover_ = remover; }
   // Optional: the server's idle stop. A sign-in and every request of the session
   // count as activity; a look at the session status and a refused request do not.
-  void set_idle_stop(IdleStop* idle) { idle_ = idle; }
+  // The service can only feed it: how long the quiet time is, is not a request's to say.
+  void set_idle_stop(ActivitySink* idle) { idle_ = idle; }
   // Optional: the device's local time, shown to a signed-in client so the page
   // can warn when the reader's clock or time zone is off.
   void set_local_clock(LocalClock clock) { local_clock_ = std::move(clock); }
@@ -155,7 +156,7 @@ class PortalService {
   pb::mcp::AuthRateLimiter* limiter_ = nullptr;
   NoteIndexer* indexer_ = nullptr;
   NoteRemover* remover_ = nullptr;
-  IdleStop* idle_ = nullptr;
+  ActivitySink* idle_ = nullptr;
   LocalClock local_clock_;
 };
 

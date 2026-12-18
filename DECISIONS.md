@@ -587,6 +587,7 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
 - **Why:** one change at a time between two release candidates. Everything RC5 does is left as it is, so a fault found on the reader points at the portal.
 - **Alternatives:** folding the RC5 anomalies of BACKLOG item 16 into RC6 (not done: they are not described well enough to fix, and they would mix two changes); a version `0.6.1` (refused: the portal is a new door, not a correction).
 - **Costs:** RC6 can only replace RC5. A reader on an older release must go through RC5 first, or the owner must widen `upgrade_from` knowingly.
+- *Added on 2026-12-18 (Loop 022a):* the image was rebuilt with D-054's setting. It keeps version `0.7.0` and tag `rc6`: the Loop 022 image (`928d8908…70ac07`) was never published or installed, and the new build takes its place. Two builds therefore carried that tag; the image's SHA-256 and the commit in its manifest tell them apart. Recorded as **assumed**.
 - **Who decides:** the owner. Recorded as **assumed** in his absence: his message asks for the artifact, not for these exact values.
 
 ## D-052 · The page goes into the firmware as a committed gzip file; the build compresses nothing — proposed (2026-12-18), built in Loop 022
@@ -613,19 +614,54 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
   - Leaving the screen ends the portal, as D-042 says: the code stops working and a browser that is signed in is signed out. « Disconnect » does the same and stays on the screen, ready for a new code. The 15 quiet minutes and the session's 8 hours end it too.
   - *Corrected on 2026-12-18, before the release was built:* the first build of this loop kept a signed-in browser signed in when the owner went back to the Ready screen. D-042, which the owner confirmed, says a session ends « when the owner leaves the portal on the reader »; the screen now does that.
   - The screen is drawn again only when what it says changes, at most once a minute while a browser is signed in.
+  - *Added on 2026-12-18 (Loop 022a):* the Ready screen's menu gains « Automatic stop » and the Ready screen a line for it; with no automatic stop chosen, the Web portal screen says so instead of counting minutes (D-054).
 - **Why:** the owner already knows this screen and its menu; one server means one place to see who is connected and to cut it.
 - **Alternatives:** a separate menu row in CrossPoint (a fourth patch to its files, and a second server life cycle); showing the code on the Ready screen at all times (a code visible when nobody asked for it).
 - **Costs:** the QR code carries the IP address, because many phones do not resolve `pocketbrain.local`; the certificate is made for that name, so the browser's warning also says the name does not match. The texts and the layout were checked by compiling only: how they fit the panel is **unknown**.
 - **Who decides:** the owner.
 
-## D-054 · After 15 quiet minutes the Pocket Brain screen closes by itself, as when the owner leaves it — proposed (2026-12-18), built in Loop 022; the 15 minutes are D-042
+## D-054 · The server's idle stop is a setting on the reader: 15 quiet minutes unless the owner chooses otherwise, up to no stop at all, which is what RC5 does — the direction is the owner's (2026-12-18); the details are proposed; built in Loop 022a, **never run on a reader**
 
-- **Context:** D-042 decided one idle timer for the whole server. RC5 has none: the server and Wi-Fi run, and the reader stays awake, for as long as the screen is open.
-- **Choice:** the timer is fed by a key press or a tap on the screen, by a sign-in and each request of the signed-in browser, and by each agent call with a valid token. When 15 minutes pass without any of these, the screen finishes: the server stops, the browser's session ends, Wi-Fi goes off, the reader restarts quietly to its home screen and may sleep. Requests that prove nothing do not feed the timer.
-- **Why:** it is what the owner does by hand today, and it keeps one path for stopping the server instead of two.
-- **Alternatives:** stopping only the portal and keeping the agent server (two timers, and the reader still awake); stopping the server but staying on the screen (a screen that looks ready and is not).
-- **Costs:** **this changes RC5's behaviour for agents**: an agent that calls less often than every 15 minutes finds the server gone, and the owner must open Pocket Brain again. The time is one constant (`kSessionIdleMs`).
-- **Who decides:** the owner. The 15 minutes are his (« 15 minutes d'inactivité, c'est parfait »); that the limit also ends a quiet agent session follows from D-042's wording and is recorded as **assumed**.
+- **Context:**
+  - D-042, which the owner confirmed, decided one idle timer for the whole server and gave it 15 minutes. RC5 has none: the server and Wi-Fi run, and the reader stays awake, for as long as the Pocket Brain screen is open.
+  - Loop 022 built the timer as one constant. That changed RC5's behaviour for agents, and it was recorded as **assumed**.
+  - The owner's message of 2026-12-18, received as relayed text: « Pour D-054, recommandation : rendre le délai d'inactivité configurable avec valeur par défaut sécuritaire 15 min, documenter clairement impact sur clients MCP; ne change pas silencieusement les règles RC5 ni les décisions non approuvées. »
+- **What is the owner's:** the quiet time is a setting; it is 15 minutes unless he chooses otherwise; what it means for MCP clients is written down plainly.
+- **What is proposed (Loop 022a), and waits for him:**
+  - **The choices:** 15 minutes, 30 minutes, 1 hour, 2 hours, or none. « None » is RC5's rule: the server runs until the owner leaves the screen. Nothing shorter than 15 minutes is offered.
+  - **Where it is kept:** on the reader, in NVS, key `idle_min` of the namespace `pocketbrain`, next to the identity and the tokens. It is read when the screen opens. Nothing stored (a reader that comes from RC5), or a stored value that is not one of the choices: 15 minutes.
+  - **Who can change it:** the person holding the reader, from the Ready screen's menu, « Automatic stop ». The list says under its title what the choice means for agents. **Neither door can change it:** the portal's service is handed only the right to say « somebody is at work » (`ActivitySink`), and MCP has no tool for it.
+  - **When it applies:** at once. Choosing is itself activity, so the quiet time starts again.
+  - **Where it shows:** a line on the Ready screen (« Automatic stop: 15 min », or « none »); on the Web portal screen the minutes left, or « none ».
+  - **What an agent is told:** one sentence completes the `instructions` the server sends at `initialize` and at `server/discover`. It gives the time of the moment and says what to do when the server no longer answers.
+  - **What does not change:**
+    - what feeds the timer: a key press or a tap, a sign-in, each request of the signed-in browser, each agent call with a valid token; requests that prove nothing do not;
+    - what happens when the time is up: the screen finishes, the server stops, the browser's session ends, Wi-Fi goes off, the reader restarts quietly to its home screen and may sleep;
+    - the browser's session, which ends after its own 15 quiet minutes whatever the setting says (D-042).
+- **For an agent, before and after:**
+
+  | | RC5 (on the owner's reader) | Loop 022 (image `928d8908…`, replaced) | Loop 022a |
+  |---|---|---|---|
+  | The server stops by itself | never | after 15 quiet minutes, always | after the owner's setting: 15 minutes by default, 30, 60 or 120 minutes, or never |
+  | An agent that calls less often than that | still finds the server, while the screen is open | finds no server | finds no server, unless the owner chose a longer time or none |
+  | What the agent is told | nothing | nothing | the rule of the moment, in `instructions` |
+  | To reach the reader again | the owner opens Pocket Brain | the same | the same; the token still works, nobody pairs again |
+  | Who can change the rule | nobody | nobody (a constant) | the owner, on the reader's screen only |
+
+- **Why:** the default keeps what D-042 says and what is safest for a reader left on a table: the server and Wi-Fi do not stay on. An owner whose agents work in long stretches chooses a longer time knowingly, on the reader, and can get RC5's rule back exactly. Telling the agent in `instructions` reaches the one reader that never opens this repository.
+- **Alternatives:**
+  - A constant chosen when the firmware is built (Loop 022): the owner would rebuild to change it.
+  - A file on the card: the card is read and written on any computer; a rule about how long the server stays open belongs with the reader's secrets.
+  - A setting in the portal's page or an MCP tool: a signed-in browser or an agent could then keep the reader awake for itself.
+  - Stopping only the portal and keeping the agent server (two timers, and the reader still awake); a time for each agent (more to show and to explain than one line).
+- **Costs:**
+  - **By default RC6 still changes RC5's behaviour for agents**: after 15 quiet minutes the server is gone until the owner opens Pocket Brain again. It is now said on the screen, in the documents and to the agent, and the owner can undo it.
+  - The first NVS key RC6 adds. Going back to RC5 leaves it in NVS, unread.
+  - One more menu row, a list and a line on a screen nobody has seen on the panel.
+  - On a board with keys the menu does not exist, so the setting cannot be reached and keeps its value; no such board is built today.
+  - With « none » the reader stays awake with Wi-Fi on for as long as the screen is open, as in RC5.
+- **Evidence (a computer only):** `test/host/test_portal.cpp` (`test_idle_stop_setting`: the choices, the default for fourteen values that are not offered, never due after a year, a change applied at once, the sentence; `test_service_session`: with « none » the browser's session still ends after 15 minutes; every contract fixture replayed leaves the quiet time as it was), `test/host/test_mcp.cpp` (`test_server_instructions`), `test/e2e/pbsim_e2e.sh` step 3b (a real `initialize` call before and after the owner changes the setting on the simulator). **Not shown:** the firmware's own wiring (NVS, menu, screen), which is compiled and read only.
+- **Who decides:** the owner. **Received:** the direction quoted above. **Not received:** his word on the choices offered, on where the setting is kept and on the sentence; until then they are **proposed**.
 
 ## D-055 · RC6 keeps the image's app description as the SDK wrote it; the version is in the manifest and in the reader's own answers — proposed (2026-12-18), Loop 022
 

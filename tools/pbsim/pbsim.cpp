@@ -8,7 +8,7 @@
 //
 // Usage: pbsim [--host 127.0.0.1] [--port 8765] [--card DIR] [--state FILE]
 //              [--advertise HOST] [--portal-page FILE] [--max-header-bytes N]
-//              [--idle-stop-s N]
+//              [--idle-stop-s N] [--idle-stop-minutes N]
 // The web portal (lib/pb_portal) answers under /portal: type `portal` to show a
 // sign-in code, `portal-off` to disconnect. --portal-page gives the page to
 // serve: an HTML file, or @firmware for the gzip bytes and the policy hashes the
@@ -16,6 +16,10 @@
 // what the reader will send; --max-header-bytes refuses larger request headers with 431, as the
 // reader's web server does at its own limit; --idle-stop-s stops the simulator
 // after that long without activity, as the reader will stop its server.
+// --idle-stop-minutes is the reader's own setting (D-054) and goes through the
+// same rule: 15, 30, 60, 120, or 0 for no automatic stop; any other number gives
+// 15. Type `idle <minutes>` to change it as the reader's menu does, `idle` to see
+// it. Without either option the simulator never stops on its own.
 // Defaults bind to 127.0.0.1 only. HTTPS only: the simulator makes its own
 // P-256 key and self-signed certificate (identity.pem next to the state file,
 // mode 0600) and prints the pin agents use. Tokens and the private key are
@@ -226,6 +230,8 @@ struct Options {
   fs::path portal_page;  // "" = the portal answers, without a page; "@firmware" = the embedded one
   std::size_t max_header_bytes = 0;  // 0 = no limit below the simulator's own 16 KB
   std::uint64_t idle_stop_s = 0;     // 0 = never stop on its own
+  bool idle_minutes_given = false;   // --idle-stop-minutes: the reader's setting, made safe
+  std::uint32_t idle_minutes = 0;
 };
 
 bool parse_options(int argc, char** argv, Options& options) {
@@ -251,7 +257,8 @@ bool parse_options(int argc, char** argv, Options& options) {
       options.advertise = value;
     } else if (arg == "--portal-page") {
       options.portal_page = value;
-    } else if (arg == "--max-header-bytes" || arg == "--idle-stop-s") {
+    } else if (arg == "--max-header-bytes" || arg == "--idle-stop-s" ||
+               arg == "--idle-stop-minutes") {
       char* end = nullptr;
       const unsigned long number = std::strtoul(value.c_str(), &end, 10);
       if (end == value.c_str() || *end != '\0') {
@@ -259,6 +266,10 @@ bool parse_options(int argc, char** argv, Options& options) {
       }
       if (arg == "--idle-stop-s") {
         options.idle_stop_s = number;
+      } else if (arg == "--idle-stop-minutes") {
+        options.idle_minutes_given = true;
+        options.idle_minutes =
+            number > 0xFFFFFFFFUL ? 0xFFFFFFFFU : static_cast<std::uint32_t>(number);
       } else {
         options.max_header_bytes = number;
       }
@@ -360,12 +371,43 @@ std::optional<pb::memory::LocalStamp> local_now() {
                                 local.tm_hour, local.tm_min};
 }
 
+// "15 min", "1 h", or "none": what the reader's Ready screen shows.
+std::string idle_stop_shown(const pb::portal::IdleStop& idle) {
+  if (!idle.enabled()) {
+    return "none";
+  }
+  const std::uint64_t seconds = idle.timeout_ms() / 1000;
+  return seconds % 60 == 0 ? pb::portal::idle_stop_label(static_cast<std::uint16_t>(seconds / 60))
+                           : std::to_string(seconds) + " s";
+}
+
+// What an agent is told at initialize, for the quiet time of the moment.
+void tell_agents(McpServer& server, const pb::portal::IdleStop& idle) {
+  const std::uint64_t minutes = (idle.timeout_ms() + 59'999) / 60'000;  // --idle-stop-s rounds up
+  server.set_instructions(ServerInfo{}.instructions + " " +
+                          pb::portal::idle_stop_instructions(static_cast<std::uint16_t>(minutes)));
+}
+
 void device_command(const std::string& line, TokenStore& tokens, PairingManager& pairing,
-                    pb::portal::PortalAuth& portal_auth, const Options& options, bool& running) {
+                    pb::portal::PortalAuth& portal_auth, pb::portal::IdleStop& idle,
+                    McpServer& server, const Options& options, bool& running) {
   std::istringstream in(line);
   std::string command;
   in >> command;
-  if (command == "portal") {
+  if (command == "idle") {
+    // The reader's menu "Automatic stop": the same rule, applied at once.
+    std::string typed;
+    if (in >> typed) {
+      char* end = nullptr;
+      const unsigned long number = std::strtoul(typed.c_str(), &end, 10);
+      const bool is_number = end != typed.c_str() && *end == '\0' && number <= 0xFFFFFFFFUL;
+      const std::uint16_t minutes = pb::portal::idle_stop_minutes_or_default(
+          is_number ? static_cast<std::uint32_t>(number) : 0xFFFFFFFFU);
+      idle.set_timeout_ms(pb::portal::idle_stop_ms(minutes));
+      tell_agents(server, idle);
+    }
+    std::printf("[device] Automatic stop: %s.\n", idle_stop_shown(idle).c_str());
+  } else if (command == "portal") {
     const pb::portal::LoginWindow window = portal_auth.open_login();
     const std::string shown = window.code.substr(0, 4) + "-" + window.code.substr(4);
     std::printf(
@@ -448,7 +490,7 @@ void device_command(const std::string& line, TokenStore& tokens, PairingManager&
   } else if (!command.empty()) {
     std::puts(
         "[device] Commands: pair, pending, approve [read|write...], deny, tokens, "
-        "revoke <id>, portal, portal-off, portal-status, quit");
+        "revoke <id>, portal, portal-off, portal-status, idle [minutes], quit");
   }
   std::fflush(stdout);
 }
@@ -461,7 +503,7 @@ int main(int argc, char** argv) {
     std::fprintf(stderr,
                  "usage: pbsim [--host 127.0.0.1] [--port 8765] [--card DIR] [--state FILE] "
                  "[--advertise HOST] [--portal-page FILE] [--max-header-bytes N] "
-                 "[--idle-stop-s N]\n");
+                 "[--idle-stop-s N] [--idle-stop-minutes N]\n");
     return 2;
   }
   std::signal(SIGPIPE, SIG_IGN);
@@ -521,8 +563,15 @@ int main(int argc, char** argv) {
   FolderRemover portal_remover(options.card);
   portal.set_remover(&portal_remover);
   portal.set_local_clock(local_now);
-  pb::portal::IdleStop idle(clock, options.idle_stop_s * 1000);
+  // --idle-stop-minutes is the reader's setting and goes through the reader's rule;
+  // --idle-stop-s is a raw time, for tests that cannot wait 15 minutes.
+  pb::portal::IdleStop idle(
+      clock,
+      options.idle_minutes_given
+          ? pb::portal::idle_stop_ms(pb::portal::idle_stop_minutes_or_default(options.idle_minutes))
+          : options.idle_stop_s * 1000);
   portal.set_idle_stop(&idle);
+  tell_agents(server, idle);
   if (options.portal_page == "@firmware") {
     portal.set_page(pb::portal::page_from_embedded(pb::portal::kEmbeddedPage));
   } else if (!options.portal_page.empty()) {
@@ -574,14 +623,15 @@ int main(int argc, char** argv) {
   std::printf("pbsim: web portal at https://%s:%u/portal (%s), type `portal` for a sign-in code.\n",
               options.advertise.c_str(), options.port,
               options.portal_page.empty() ? "no page given" : "page loaded");
+  std::printf("pbsim: automatic stop: %s.\n", idle_stop_shown(idle).c_str());
   std::puts("pbsim: type `help` for device commands.");
 
   bool running = true;
   bool stdin_open = true;
   while (running) {
-    if (options.idle_stop_s != 0 && idle.due()) {
+    if (idle.due()) {
       std::printf("[device] Nothing asked for %llu s: the server and Wi-Fi stop.\n",
-                  static_cast<unsigned long long>(options.idle_stop_s));
+                  static_cast<unsigned long long>(idle.timeout_ms() / 1000));
       break;
     }
     pollfd fds[2] = {{listener, POLLIN, 0}, {STDIN_FILENO, POLLIN, 0}};
@@ -596,7 +646,7 @@ int main(int argc, char** argv) {
       std::string line;
       if (std::getline(std::cin, line)) {
         idle.activity();  // a key press on the device
-        device_command(line, tokens, pairing, portal_auth, options, running);
+        device_command(line, tokens, pairing, portal_auth, idle, server, options, running);
       } else {
         stdin_open = false;  // keep serving without a terminal
       }

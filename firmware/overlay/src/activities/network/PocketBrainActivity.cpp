@@ -6,6 +6,7 @@
 #include <Logging.h>
 #include <WiFi.h>
 #include <esp_heap_caps.h>
+#include <pb/portal/auth.hpp>
 #include <pb/tls/identity.hpp>
 
 #include <cstdio>
@@ -324,12 +325,14 @@ void PocketBrainActivity::startPairing() {
 }
 
 void PocketBrainActivity::showMenuPopup() {
-  const char* options[] = {tr(STR_PB_PAIR_AGENT), tr(STR_PB_AGENTS), tr(STR_PB_PORTAL)};
-  popup.show(tr(STR_POCKET_BRAIN), options, 3, 0, [this](int index) {
+  const char* options[] = {tr(STR_PB_PAIR_AGENT), tr(STR_PB_AGENTS), tr(STR_PB_PORTAL), tr(STR_PB_IDLE_STOP)};
+  popup.show(tr(STR_POCKET_BRAIN), options, 4, 0, [this](int index) {
     if (index == 0) {
       startPairing();
     } else if (index == 2) {
       openPortal();
+    } else if (index == 3) {
+      showIdleStopPopup();
     } else {
       agentIndex = 0;
       revokeArmed = false;
@@ -337,6 +340,41 @@ void PocketBrainActivity::showMenuPopup() {
       requestUpdate();
     }
   });
+  requestUpdate();
+}
+
+std::string PocketBrainActivity::idleStopText() const {
+  const std::uint16_t minutes = service->idleStopMinutes();
+  return minutes == pb::portal::kIdleStopNever ? std::string(tr(STR_PB_IDLE_NONE))
+                                               : pb::portal::idle_stop_label(minutes);
+}
+
+void PocketBrainActivity::showIdleStopPopup() {
+  // The owner's setting (D-054): the library's choices in its order, the one in force
+  // highlighted, and under the title what the choice means for agents.
+  const std::uint16_t current = service->idleStopMinutes();
+  std::vector<std::string> labels;
+  int currentIndex = 0;
+  for (std::size_t i = 0; i < pb::portal::kIdleStopChoices.size(); ++i) {
+    const std::uint16_t minutes = pb::portal::kIdleStopChoices[i];
+    labels.push_back(minutes == pb::portal::kIdleStopNever ? std::string(tr(STR_PB_IDLE_NONE))
+                                                           : pb::portal::idle_stop_label(minutes));
+    if (minutes == current) {
+      currentIndex = static_cast<int>(i);
+    }
+  }
+  std::vector<const char*> options;
+  options.reserve(labels.size());
+  for (const std::string& label : labels) {
+    options.push_back(label.c_str());  // the popup keeps its own copies
+  }
+  popup.show(tr(STR_PB_IDLE_STOP), tr(STR_PB_IDLE_STOP_NOTE), options.data(), static_cast<int>(options.size()),
+             currentIndex, [this](int index) {
+               if (index >= 0 && static_cast<std::size_t>(index) < pb::portal::kIdleStopChoices.size()) {
+                 service->setIdleStopMinutes(pb::portal::kIdleStopChoices[static_cast<std::size_t>(index)]);
+               }
+               requestUpdate();
+             });
   requestUpdate();
 }
 
@@ -427,6 +465,10 @@ void PocketBrainActivity::renderReady(int top) {
   std::snprintf(text, sizeof text, "%s: %u", tr(STR_PB_AGENTS), static_cast<unsigned>(service->tokens().size()));
   renderer.drawText(UI_12_FONT_ID, x, y, text);
   y += line;
+  // When the server stops by itself (D-054): the owner sees the rule that applies to agents.
+  std::snprintf(text, sizeof text, "%s: %s", tr(STR_PB_IDLE_STOP), idleStopText().c_str());
+  renderer.drawText(UI_12_FONT_ID, x, y, text);
+  y += line;
   // The largest internal block matters most: a TLS handshake needs about 45 KB of it.
   std::snprintf(text, sizeof text, "%s: %u KB (max %u) + PSRAM %u KB", tr(STR_PB_MEMORY),
                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
@@ -507,7 +549,12 @@ void PocketBrainActivity::renderPortal(int top) {
   y += line;
   renderer.drawText(UI_12_FONT_ID, x, y, url.c_str());
   y += line;
-  std::snprintf(text, sizeof text, "%s: %u min", tr(STR_PB_PORTAL_IDLE), portalMinutesShown);
+  if (service->idleStopMinutes() == pb::portal::kIdleStopNever) {
+    // No automatic stop chosen: there is no time left to count down.
+    std::snprintf(text, sizeof text, "%s: %s", tr(STR_PB_IDLE_STOP), tr(STR_PB_IDLE_NONE));
+  } else {
+    std::snprintf(text, sizeof text, "%s: %u min", tr(STR_PB_PORTAL_IDLE), portalMinutesShown);
+  }
   renderer.drawText(UI_12_FONT_ID, x, y, text);
   y += line + metrics.verticalSpacing;
   renderCertificate(y, certLineCount, certLines);
@@ -573,7 +620,7 @@ void PocketBrainActivity::render(RenderLock&&) {
       break;
     case PocketBrainState::READY:
       renderReady(top);
-      renderTouchHint(StrId::STR_PB_TAP_MENU);
+      renderTouchHint(StrId::STR_PB_TAP_HABIT_MENU);  // "Tap the screen for the menu"
       confirm = tr(STR_PB_PAIR);
       previous = tr(STR_PB_PORTAL);
       next = tr(STR_PB_AGENTS);

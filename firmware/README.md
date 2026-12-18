@@ -32,12 +32,12 @@ File Transfer → **Pocket Brain**:
 
 1. **Preparing.** The first time, the device makes its own TLS key and certificate and keeps them in NVS (namespace `pocketbrain`). It then indexes the Markdown notes in the PARA folders at the card root (`Inbox`, `Projects`, `Areas`, `Resources`, `Archives`).
 2. **Wi-Fi.** CrossPoint's own Wi-Fi screen.
-3. **Ready.** The agent server runs at `https://pocketbrain.local:8765/mcp` (mDNS `_pocketbrain._tcp`). The screen shows the address, the IP, the start of the certificate pin, the notes indexed, the paired agents and free memory.
+3. **Ready.** The agent server runs at `https://pocketbrain.local:8765/mcp` (mDNS `_pocketbrain._tcp`). The screen shows the address, the IP, the start of the certificate pin, the notes indexed, the paired agents, the automatic stop (RC6) and free memory.
    - **Confirm**: pair an agent.
    - **Right**: the agent list.
    - **Left**: the web portal (RC6).
    - **Back**: exit (the server stops and Wi-Fi turns off).
-   - On a touch board a tap opens a menu with the same three choices.
+   - On a touch board a tap opens a menu with the same three choices, and **Automatic stop** (RC6, D-054).
 4. **Pairing.** A code and a QR code. The QR text holds the host, port, code, pin and IP; on the computer, `tools/pb-pair.sh '<QR text>'` does the rest. When the agent asks, the screen shows its name and permission.
    - **Confirm**: approve.
    - **Back**: deny.
@@ -49,7 +49,14 @@ File Transfer → **Pocket Brain**:
    - **Back**: the Ready screen. Leaving the portal's screen ends it: the code stops working and a browser that is signed in is signed out (D-042).
    - On a touch board a tap opens a menu: New code, Disconnect, Back.
 
-**The server stops by itself** (RC6, D-054): after 15 minutes without a key press, a signed-in browser request or an agent call with a valid token, the screen closes as if the owner had left it. RC5 had no such limit.
+**The server stops by itself** (RC6, D-054): after a quiet time without a key press, a signed-in browser request or an agent call with a valid token, the screen closes as if the owner had left it. RC5 had no such limit.
+
+- **The quiet time is the owner's setting**: 15 minutes unless he chooses 30 minutes, 1 hour, 2 hours or none in the Ready menu, « Automatic stop ». « None » is RC5's rule: the server runs until he leaves the screen.
+- It is kept in NVS (namespace `pocketbrain`, key `idle_min`), read when the screen opens, and applied at once when changed. Nothing stored, or a value that is not offered: 15 minutes. RC5 does not read that key.
+- Only the screen changes it. Neither `/mcp` nor `/portal` has a request for it.
+- A browser's session ends after its own 15 quiet minutes whatever the setting says (D-042).
+- **For an agent:** a server that no longer answers has stopped. The owner opens Pocket Brain again and the agent's token works as before; nobody pairs again. The server says so itself in the `instructions` of `initialize`, with the time of the moment. More in [docs/rc6-firmware.md](../docs/rc6-firmware.md) §6.1.
+- On a board with keys there is no menu, so the setting cannot be reached there; no such board is built today.
 
 **The page is inside the image** (D-052): `build.sh` embeds `lib/pb_portal/web/portal.html.gz`, after checking that it unpacks to `portal.html` byte for byte, together with the two hashes the page's policy names. After changing the page run `make portal-gzip` and commit both files; the build refuses a page whose gzip file is stale.
 
