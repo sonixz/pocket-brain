@@ -490,3 +490,39 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - native Windows esptool or WSL plus usbipd (D-027);
   - allowing `subprocess` in one module (a change to D-035);
   - whether to make the *release-draft* workflow.
+
+## D-064 · esptool runs on native Windows for the Hub's real phases — decided by the owner (2026-12-17)
+- **Context:** D-063 left open where esptool runs. Loop 007a (D-027) used WSL with usbipd. The Hub already lists the reader's COM port on Windows (D-039).
+- **Decided by the owner:** native Windows.
+- **Consequences:**
+  - Install once with `py -m pip install esptool==5.3.0` (the version `docs/flash-procedure.md` established).
+  - The Hub starts it as `python -m esptool`, a separate GPLv2 program, not shipped with the Hub.
+  - usbipd is not needed. WSL stays possible by hand, but the Hub does not support it.
+  - **Not yet tested on the owner's Windows**, not even `version`.
+
+## D-065 · `subprocess` is allowed in one module, to run esptool's five commands — decided by the owner (2026-12-17); built in Loop 019
+- **Decided by the owner:** « Oui, un seul module », to build the real executor, tested first against a fake esptool, without touching the reader.
+- **Choice (proposed, built):**
+  - **The module.** `hub/pocket_hub/esptool_exec.py` imports `subprocess` and calls only `subprocess.run` with an argument list and `shell=False`. It uses `flash-id`, `read-flash`, `write-flash`, `verify-flash` and `version`, and nothing typed by a person goes into an argument.
+  - **What the tests forbid:** `subprocess` anywhere else, `shell=True`, `Popen`, and any string naming erase, eFuse, burn, write-mem, load-ram, `--force` or no-stub.
+  - **The phases.** One phase per plan and phrase, from the terminal only:
+    - `python -m pocket_hub hardware identify|backup|flash <tag> --port COMn`;
+    - the port must be listed as « possibly your X4 Pro »;
+    - `identify` is a new operation kind (read-only).
+  - **The page stays a simulation.**
+- **Alternatives:**
+  - The page drives the real phases: more to get right (a real device on the bench, D-036 and D-039), so it is left for later.
+  - Calling esptool as a Python library: it would load its code into the Hub's process, against D-035, and makes a licence question.
+- **Consequences:**
+  - D-035's « dry-run-only executor » becomes « dry run in the page; esptool in the terminal command, behind a typed phrase ».
+  - Restore stays manual.
+
+## D-066 · A `release-draft` workflow makes draft pre-releases; the owner publishes by hand — decided by the owner (2026-12-17); built in Loop 019, never run
+- **Choice:** `.github/workflows/release-draft.yml`.
+  - **How it starts.** By hand only (`workflow_dispatch`), from `main` only.
+  - **What it checks first.** The inputs' form (tag `rcN`, `upgrade_from`), and that no release or tag with that name exists.
+  - **What it builds.** It runs `release.sh` (manifest and Hub check included), then checks a reproducible second build.
+  - **What it creates.** `gh release create --draft --prerelease` with the six files and their digests in the notes. Its only write permission is `contents: write`, on that job.
+- **Consequences:**
+  - It can be started only once it is on `main`, so nothing runs before the stack is merged.
+  - Publishing stays the owner's click. The Hub sees a release only once it is published (D-061).

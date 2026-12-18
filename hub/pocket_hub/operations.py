@@ -2,9 +2,10 @@
 
 The rules, in order:
 
-1. Only three operations exist: ``backup`` (read the whole flash),
-   ``restore`` (write a whole-flash image back) and ``flash_app`` (write an app
-   image at 0x10000). Erase and eFuse operations cannot be expressed.
+1. Only four operations exist: ``identify`` (ask the chip for its flash id),
+   ``backup`` (read the whole flash), ``restore`` (write a whole-flash image
+   back) and ``flash_app`` (write an app image at 0x10000). Erase and eFuse
+   operations cannot be expressed.
 2. A plan is built from a request and the device it names. Same inputs, same
    plan: its id is the SHA-256 of its canonical JSON and the confirmation
    phrase is derived from that id. The clock never enters the id.
@@ -29,12 +30,13 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from .devices import Device, SimulatedSource
+from .devices import Device
 
 PLAN_FORMAT = "pocket-hub.plan/1"
-KINDS = ("backup", "restore", "flash_app")
+KINDS = ("identify", "backup", "restore", "flash_app")
+READ_KINDS = frozenset({"identify", "backup"})
 WRITE_KINDS = frozenset({"restore", "flash_app"})
-VERBS = {"backup": "backup", "restore": "restore", "flash_app": "flash"}
+VERBS = {"identify": "identify", "backup": "backup", "restore": "restore", "flash_app": "flash"}
 
 FLASH_SIZE = 16 * 1024 * 1024  # X4 Pro: 16 MB (docs/hardware-audit.md)
 APP_OFFSET = 0x10000  # app0 (partitions/x4pro-16MB.csv)
@@ -46,6 +48,12 @@ _HEX64 = re.compile(r"[0-9a-f]{64}")
 _GENESIS = "0" * 64
 
 Clock = Callable[[], float]
+
+
+class DeviceSource(Protocol):
+    """Where plans find their device: the simulated bench, or one real port (cli.py hardware)."""
+
+    def find(self, device_id: str) -> Device | None: ...
 
 
 class Refused(Exception):  # noqa: N818 (a refusal, not an error)
@@ -157,12 +165,19 @@ def _check_backup(req: OperationRequest, now: float) -> None:
 
 def _steps(req: OperationRequest, device: Device) -> tuple[str, ...]:
     target = f"{device.label} on {device.port}"
+    if req.kind == "identify":
+        return (
+            f"reset {target} into download mode",
+            f"ask its flash id: expect {device.flash_size}, manufacturer 0x0b, device 0x4018",
+            "restart it into its own firmware; nothing is read or written",
+        )
     if req.kind == "backup":
         return (
             f"check that {target} is an {device.chip} with {device.flash_size} of flash",
             f"read {FLASH_SIZE} bytes from 0x0 into a new file",
             "read a second time and compare the two SHA-256",
             "keep the file outside the repository, with its SHA-256",
+            "restart it into its own firmware",
         )
     common = (
         f"check that {target} is an {device.chip} with {device.flash_size} of flash",
@@ -189,16 +204,16 @@ def build_plan(req: OperationRequest, device: Device | None, now: float) -> Plan
     if req.kind not in KINDS:
         raise Refused(
             "unknown_operation",
-            "Only backup, restore and flash_app exist. Erase and eFuse operations "
+            "Only identify, backup, restore and flash_app exist. Erase and eFuse operations "
             "are not available in Pocket Hub.",
         )
     if device is None:
         raise Refused("no_device", f"No device with id {req.device_id!r} is connected.")
     if device.mode == "busy":
         raise Refused("port_busy", "Another program holds this device's port: close it first.")
-    if req.kind == "backup":
+    if req.kind in READ_KINDS:
         if req.image_sha256 or req.image_size or req.backup_sha256 or req.backup_taken_at:
-            raise Refused("bad_request", "A backup takes no image and no earlier backup.")
+            raise Refused("bad_request", "A read takes no image and no earlier backup.")
     else:
         if not _HEX64.fullmatch(req.image_sha256):
             raise Refused("bad_image", "The image SHA-256 must be 64 lowercase hex digits.")
@@ -301,7 +316,7 @@ class _Pending:
 class OperationsService:
     """Plans, confirmations and the journal, behind one lock."""
 
-    source: SimulatedSource
+    source: DeviceSource
     executor: Executor = field(default_factory=DryRunExecutor)
     clock: Clock = time.time
     journal: Journal = field(default_factory=Journal)

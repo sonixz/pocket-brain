@@ -247,7 +247,7 @@ class ServerTests(unittest.TestCase):
                 "app_slot_size": operations.APP_SLOT_SIZE,
             },
         )
-        self.assertEqual(rules["kinds"], ["backup", "restore", "flash_app"])
+        self.assertEqual(rules["kinds"], ["identify", "backup", "restore", "flash_app"])
         for word in ("erase", "efuse", "unlock"):
             self.assertNotIn(word, json.dumps(rules).lower())
         status, _, _ = self.request("POST", "/api/rules", {})

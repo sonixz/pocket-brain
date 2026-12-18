@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Brain · Loop 019 — Pocket Hub's real phases, from the terminal, one phrase each</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+figure{margin:18px 0}figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+.pair{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0}.pair figure{margin:0;flex:1 1 300px;min-width:0}.pair figure.narrow{flex:0 1 230px}
+img.wide{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+img.phone{width:230px;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+.signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}.signs div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.signs strong{display:block}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:13px;line-height:1.45}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 019 — Pocket Hub's real phases, from the terminal, one phrase each</h1>
+<p class="lead">2026-12-17 · The procedure the owner approved now has its executor. One terminal command per phase: identify, backup, flash. Each prints its plan and waits for its phrase. The page is unchanged. <strong>Tested against a fake esptool only. Nothing has run on the reader. esptool is not installed on the owner's Windows. No release has been drafted or published.</strong></p>
+
+<h2>Why</h2>
+<p>After « oui » to the procedure (D-063), the owner chose three things:</p>
+<ul>
+<li><strong>Where esptool runs:</strong> <span lang="fr">« Windows natif »</span>.</li>
+<li><strong>The executor:</strong> <span lang="fr">« Oui, un seul module »</span>. The option they picked read: <span lang="fr">« Je construis l'EsptoolExecutor et ses tests contre un faux esptool. Aucune commande n'est lancée sur la liseuse sans ton autorisation pour la phase exacte. »</span></li>
+<li><strong>Releases:</strong> <span lang="fr">« Oui, brouillon seulement »</span>, meaning <span lang="fr">« Rien n'est publié sans ton clic. »</span></li>
+</ul>
+
+<h2>One command per phase</h2>
+<div class="signs">
+<div><strong>identify</strong><code>flash-id</code>. Expects 16MB, manufacturer 0b, device 4018, then the reader restarts. What else esptool prints, including the MAC address, is dropped.</div>
+<div><strong>backup</strong>Reads all 16 MB twice and compares the two digests. It keeps one file and a record. It checks the partition table and its MD5, that otadata boots 0x10000, that the app is ESP32-S3, and the size.</div>
+<div><strong>flash &lt;tag&gt;</strong>Writes a release verified on this computer at 0x10000 with <code>keep</code> flags, then runs <code>verify-flash</code>. It needs a backup this Hub took less than 24 h ago that still passes, with room for the image. The image's digest is recomputed first.</div>
+</div>
+<p>Before any plan, two checks open nothing:</p>
+<ul>
+<li>the port must be in Windows's read-only list as « possibly your X4 Pro »;</li>
+<li><code>esptool version</code> must answer.</li>
+</ul>
+<p>The phrase is the same rule as the page's (<code>operations.py</code>). A wrong phrase stops before esptool is called. Every event goes to <code>journal.jsonl</code> in the Hub's data folder. Restore is not in the Hub: it stays the manual §4b.</p>
+
+<h2>What the terminal shows (fake esptool)</h2>
+<p><strong>This is a rehearsal:</strong> it uses the tests' fake esptool and made-up USB list. The text is what the real command prints.</p>
+<pre>$ python -m pocket_hub hardware identify --port COM5
+Plan adcf53876f6c... for the real X4 Pro:
+  1. reset the real X4 Pro on COM5 into download mode
+  2. ask its flash id: expect 16MB, manufacturer 0x0b, device 0x4018
+  3. restart it into its own firmware; nothing is read or written
+This touches the real reader. Type the phrase exactly to go on, anything else stops:
+  identify usb-com5 adcf
+&gt; identify usb-com5 adcf
+Done (identified): flash-id: 16MB, manufacturer 0x0b, device 0x4018. The reader restarted.
+Steps that ran: flash-id.
+
+$ python -m pocket_hub hardware backup --port COM5
+Plan 2d3a4b97b915... for the real X4 Pro:
+  1. check that the real X4 Pro on COM5 is an ESP32-S3 with 16MB of flash
+  2. read 16777216 bytes from 0x0 into a new file
+  3. read a second time and compare the two SHA-256
+  4. keep the file outside the repository, with its SHA-256
+  5. restart it into its own firmware
+This touches the real reader. Type the phrase exactly to go on, anything else stops:
+  backup usb-com5 2d3a
+&gt; backup usb-com5 2d3a
+Done (backed_up): Backup x4pro-20270115-080000-a.bin, read twice, SHA-256 9569a99b7beaf3e7d27eb2623b77145fb5cddd0fe81b9af6088e85482da0a010. All checks passed.
+Steps that ran: flash-id, read-flash, read-flash.
+
+$ python -m pocket_hub hardware identify --port COM5   (typing &#x27;yes&#x27;)
+Plan adcf53876f6c... for the real X4 Pro:
+  1. reset the real X4 Pro on COM5 into download mode
+  2. ask its flash id: expect 16MB, manufacturer 0x0b, device 0x4018
+  3. restart it into its own firmware; nothing is read or written
+This touches the real reader. Type the phrase exactly to go on, anything else stops:
+  identify usb-com5 adcf
+pocket-hub: refused (wrong_phrase): The phrase does not match: type it exactly as shown.</pre>
+
+<h2>Guard rails in the tests</h2>
+<ul>
+<li><code>subprocess</code> appears only in <code>esptool_exec.py</code>, which calls only <code>subprocess.run</code> with <code>shell=False</code>.</li>
+<li>No string in that module names erase, eFuse, burn, write-mem, load-ram, <code>--force</code> or no-stub. <code>Popen</code> and <code>shell=True</code> are refused anywhere in the module.</li>
+<li>Each phase's argument list is checked exactly. Every stop is tested: another flash id, two reads that differ, a reader booting app1, a changed image, a backup the Hub did not take, a write without « Hash of data verified ».</li>
+</ul>
+
+<h2>Drafts, not releases</h2>
+<p><code>.github/workflows/release-draft.yml</code> starts by hand, from <code>main</code> only. It:</p>
+<ol>
+<li>refuses a tag that exists;</li>
+<li>builds with <code>release.sh</code> (manifest checked by the Hub);</li>
+<li>checks that a second build gives the same bytes;</li>
+<li>creates a <strong>draft pre-release</strong> with six files.</li>
+</ol>
+<p>A draft is invisible to the Hub until the owner presses Publish. <strong>It has never run.</strong> It can only start once on <code>main</code>.</p>
+
+<h2>Real use</h2>
+<ul>
+<li>On native Windows, <code>python -m pocket_hub hardware identify --port COM9</code>: refused, « not listed as "possibly your X4 Pro" … Nothing was opened ».
+  <ul><li>The first try showed garbled « » in the French console, so the command now prints ASCII quotes.</li></ul></li>
+<li><code>python -m pocket_hub hardware --help</code> on Windows: shown as above.</li>
+<li><strong>Afterwards, on the owner's go:</strong> esptool 5.3.0 installed on Windows. A first <code>identify --port COM7</code> was refused because the reader was not plugged in (« not listed … Nothing was opened »). Plugged in, it passed: 16MB, 0x0b, 0x4018. The text esptool really prints matched what the executor reads.</li>
+<li><strong>Not run:</strong>
+  <ul>
+  <li>the command on COM7 with the reader: it would start esptool;</li>
+  <li><code>py -m pip install esptool==5.3.0</code>;</li>
+  <li>any phase.</li>
+  </ul>
+  Each needs the owner's go.</li>
+</ul>
+
+<h2>Checks</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>WSL: hub tests with Chromium</td><td>182 passed (2 skipped); Node 35 passed</td></tr>
+<tr><td>Native Windows, Python 3.13</td><td>182 passed</td></tr>
+<tr><td>ruff, format, mypy, <code>make scan</code>, diagram lint</td><td>Clean (344 files)</td></tr>
+<tr><td>CI on draft pull request #15</td><td>Six of six green</td></tr>
+<tr><td>On the reader, phase 1 (identify), on the owner's go</td><td><strong>Passed</strong> on native Windows: esptool 5.3.0, COM7, flash-id 16MB / 0x0b / 0x4018, the reader restarted; journal planned, confirmed, executed, no MAC kept. Backup and flash not run.</td></tr>
+</table>
+
+<h2>What is left</h2>
+<ul>
+<li>Install esptool 5.3.0 on Windows. Then, each on the owner's go:
+  <ol><li><code>hardware identify --port COM7</code> (the first real test of the output wording);</li><li><code>backup</code>;</li><li>RC6, built and drafted;</li><li><code>flash rc6</code>.</li></ol></li>
+<li>The page showing the real phases, later. Restore in the Hub is not planned.</li>
+<li>Carried over: the server's « found » words in the French page; the Linux USB list.</li>
+<li>D-064 to D-066 record the owner's choices. The terminal-only form is a proposal. The loop is not accepted until the owner says so. Nothing is merged.</li>
+</ul>
+</main>
+</body>
+</html>

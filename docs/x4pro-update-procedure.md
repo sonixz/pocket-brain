@@ -18,7 +18,7 @@ Loop 018, 2026-12-17. **The owner approved this procedure on 2026-12-17 (D-063).
 ## Phase 1 · Identify the reader (authorisation 1: open the port, reset into download mode)
 
 ```text
-esptool --chip esp32s3 --port <COM or /dev/ttyACM0> --before default-reset --after no-reset-stub flash-id
+esptool --chip esp32s3 --port <COM or /dev/ttyACM0> --before default-reset --after hard-reset flash-id
 ```
 
 - **Expect:** 16MB, manufacturer 0x0b, device 0x4018.
@@ -28,11 +28,12 @@ esptool --chip esp32s3 --port <COM or /dev/ttyACM0> --before default-reset --aft
 
 1. Read the whole flash twice, into two new files in the Hub's data folder (`backups/`, outside every repository):
    ```text
+   esptool ... --before default-reset --after no-reset-stub flash-id
    esptool ... --before no-reset --after no-reset-stub read-flash 0x0 0x1000000 <A>
-   esptool ... --before no-reset --after no-reset-stub read-flash 0x0 0x1000000 <B>
+   esptool ... --before no-reset --after hard-reset   read-flash 0x0 0x1000000 <B>
    ```
 2. SHA-256(A) must equal SHA-256(B). Otherwise stop, keep both, and nothing is written.
-3. Check A offline with `tools/flashimg/flashimg.py inspect`:
+3. Check A offline (the Hub does it itself with `hub/pocket_hub/dump.py`, the same reading as `tools/flashimg/flashimg.py inspect`):
    - partition table MD5 valid;
    - otadata selects **app0**;
    - app0 holds a valid image.
@@ -70,15 +71,66 @@ esptool ... --before no-reset --after hard-reset   verify-flash --flash-mode kee
 | The reader does not start | The full backup A at 0x0, as in `docs/flash-procedure.md` §4b, with `verify-flash` over the whole image. |
 | The reader does not answer on USB | Download mode by hand (BOOT button), then the same. |
 
-## How the Hub would run it (to build in a later loop, after approval)
+## How the Hub runs it (built in Loop 019, tested against a fake esptool, never run on the reader)
 
-- **A `EsptoolExecutor`**, next to `DryRunExecutor`:
-  - fixed argument lists, no shell;
-  - only the five commands above, with values taken from the plan;
-  - the port is the one the owner chose.
-  - It needs a change to D-035 and to the safety tests, so that `subprocess` is allowed in exactly one module. That is a decision for the owner.
-- **One phase at a time:** each phase is its own plan with its own phrase. Between phases the Hub shows what it read (flash id, both digests, `check-app`) and stops on any difference.
-- **Where esptool runs:**
-  - Established today: WSL plus usbipd (D-027).
-  - Open question: esptool on native Windows, where the Hub already lists the port. It needs the owner's choice, and a licence check (esptool is GPLv2; it is run as a separate program, not shipped inside the Hub).
+The owner's choices of 2026-12-17: esptool on **native Windows** (D-064); `subprocess` allowed in **one module**, `esptool_exec.py` (D-065).
+
+**Once, on Windows:**
+
+```text
+py -m pip install esptool==5.3.0
+```
+
+esptool is GPLv2. The Hub starts it as a separate program and does not ship it.
+
+**One command per phase**, from `hub\`. Each phase is its own plan: the command prints every step, then asks for the plan's phrase. Anything else typed stops the phase before the reader is touched.
+
+| Phase | Command | What runs | The reader afterwards |
+|---|---|---|---|
+| 1 | `python -m pocket_hub hardware identify --port COM7` | `flash-id` | restarts into its firmware |
+| 2 | `python -m pocket_hub hardware backup --port COM7` | `flash-id`, then `read-flash 0x0 16MB` twice into the Hub's `backups\` folder | restarts |
+| 3 | `python -m pocket_hub hardware flash rc6 --port COM7` | `flash-id`, `write-flash 0x10000`, `verify-flash` | restarts into RC6 |
+
+After phase 2, the Hub checks:
+
+- the two SHA-256 are equal;
+- the backup is 16 MB;
+- the partition table and its MD5;
+- the app is at 0x10000;
+- otadata boots 0x10000;
+- the app is ESP32-S3.
+
+It keeps one file and a record next to it.
+
+Before phase 3 it checks again:
+
+- the release is verified on this computer, and the image's SHA-256 is recomputed;
+- the backup was taken by this Hub, is less than 24 h old and still passes every check, including « the new image fits app0 ».
+
+**What the Hub refuses or stops on:**
+
+| Case | What happens |
+|---|---|
+| The port is not listed by Windows as « possibly your X4 Pro » (303A:1001) | Refused, nothing opened. |
+| esptool does not answer `version` | Refused, nothing opened. |
+| The flash id is not 16MB / 0b / 4018 | Stops. |
+| The two reads differ | Stops, both kept. |
+| A write without « Hash of data verified » | Stops before `verify-flash`. |
+| Restore | Not in the Hub: it stays the manual §4b of `docs/flash-procedure.md`. |
+
+**What is never kept:** esptool's output. It is read for the flash id and the two verification lines, then dropped, because it carries the chip's MAC address.
+
+**The journal:** every event (planned, confirmed, refused, executed) is appended to `journal.jsonl` in the Hub's data folder.
+
+**What the tests enforce** (`test_safety.py`):
+
+- the module only calls `subprocess.run`, with `shell=False`;
+- its strings name no `erase`, `efuse`, `burn`, `write-mem`, `load-ram`, `--force` or `no-stub`;
+- no other module imports `subprocess`.
+
+**The page stays a simulation.** Hub 0.5.0 serves the same dry-run page; the real phases exist only in this terminal command.
+
 - **No physical step is ever automated past a refusal**, and the Hub never retries a write on its own.
+- **Phase 1 run on the owner's reader, 2026-12-17, on the owner's go:** native Windows, esptool 5.3.0, `hardware identify --port COM7` (port listed as 303A:1001, « possibly your X4 Pro »). Result: flash-id 16MB, manufacturer 0x0b, device 0x4018, as expected; the reader restarted. Journal: planned, confirmed, executed; no MAC kept. Phases 2 and 3 not run.
+- **Phases 2 and 3 need the owner's go**, each at the moment it runs.
+- **Where the data folder really is:** with the Microsoft Store Python, Windows redirects `%LOCALAPPDATA%\PocketHub` to `%LOCALAPPDATA%\Packages\PythonSoftwareFoundation.Python.3.13_<id>\LocalCache\Local\PocketHub`. Journal and backups go there. Pass `--data-dir` to choose another folder.

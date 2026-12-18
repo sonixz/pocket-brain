@@ -81,12 +81,12 @@ CI runs this for `rc5`, with `PB_RELEASE_UPGRADE_FROM=rc4`, and uploads the fold
 | Checks | all 8 pass |
 | `import-release` | kept the release |
 
-## 4. Publishing one (proposed, needs the owner's approval each time)
+## 4. Publishing one (the workflow is built, D-066; publishing is the owner's click each time)
 
 Pocket Hub lists only **published** releases: a draft is invisible without an account, and the Hub uses none. The proposed path:
 
 1. The owner merges the release commit to `main` and approves a tag `rcN` on it.
-2. The owner starts a `workflow_dispatch` workflow, *release-draft*, which:
+2. The owner starts the `workflow_dispatch` workflow `.github/workflows/release-draft.yml` (built in Loop 019, usable once it is on `main`), which:
    - builds with `release.sh`;
    - checks that the image is the same as the CI artifact of that commit (reproducible build);
    - creates a **draft pre-release** with the six files attached.

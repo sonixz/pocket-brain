@@ -17,7 +17,6 @@ WEB_TEXT = {".html", ".js", ".mjs", ".css", ".svg", ".txt"}
 WEB_FONT = "Ubuntu[wdth,wght].ttf"
 
 FORBIDDEN_MODULES = {
-    "subprocess",
     "serial",
     "esptool",
     "espefuse",
@@ -41,6 +40,21 @@ REGISTRY_NAMES = {
     "KEY_READ",
     "HKEYType",
 }
+# A program is started from one module only (D-065): esptool, with fixed argument lists, no shell.
+PROCESS_MODULE = "esptool_exec.py"
+ESPTOOL_COMMANDS = {"flash-id", "read-flash", "write-flash", "verify-flash", "version"}
+# No string the executor builds may name one of these esptool commands or options.
+NEVER_IN_AN_ARGUMENT = (
+    "erase",
+    "efuse",
+    "burn",
+    "write-mem",
+    "write-flash-status",
+    "load-ram",
+    "--force",
+    "no-stub",
+)
+NEVER_IN_THE_CODE = ("shell=True", "os.system", "Popen", "check_output")
 # The network is reached from one module only, with urllib over HTTPS, and only GitHub's hosts.
 # See pocket_hub/releases.py. No other module may import a network library.
 NETWORK_MODULE = "releases.py"
@@ -95,6 +109,14 @@ class SafetyTests(unittest.TestCase):
                 ):
                     self.fail(f"{path.name}:{getattr(node, "lineno", 0)}: {node.func.id}()")
                 for name in names:
+                    if name == "subprocess":
+                        self.assertEqual(
+                            path.name, PROCESS_MODULE, f"{path.name}: subprocess outside {PROCESS_MODULE}"
+                        )
+                        self.assertIsInstance(
+                            node, ast.Import, "import subprocess, never from subprocess import"
+                        )
+                        continue
                     if name == "winreg":
                         self.assertEqual(
                             path.name, REGISTRY_MODULE, f"{path.name}: winreg outside {REGISTRY_MODULE}"
@@ -143,6 +165,58 @@ class SafetyTests(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             self.assertNotIn("\\\\.\\", text, f"{path.name}: a device path")
             self.assertNotIn("os.open", text, path.name)
+
+    def test_programs_only_esptool_and_only_known_commands(self) -> None:
+        text = (PACKAGE / PROCESS_MODULE).read_text(encoding="utf-8")
+        tree = ast.parse(text)
+        used = {
+            node.attr
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "subprocess"
+        }
+        self.assertEqual(used, {"run", "TimeoutExpired"})
+        for call in ast.walk(tree):
+            if (
+                isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Attribute)
+                and call.func.attr == "run"
+                and isinstance(call.func.value, ast.Name)
+                and call.func.value.id == "subprocess"
+            ):
+                shell = [k for k in call.keywords if k.arg == "shell"]
+                self.assertTrue(
+                    shell and isinstance(shell[0].value, ast.Constant) and shell[0].value.value is False
+                )
+        commands = {
+            node.value
+            for node in ast.walk(tree)
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and node.value.endswith("-flash")
+            )
+            or (isinstance(node, ast.Constant) and node.value in {"flash-id", "version"})
+        }
+        self.assertLessEqual(commands, ESPTOOL_COMMANDS)
+        docstrings = {
+            id(node.body[0].value)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef)
+            and node.body
+            and isinstance(node.body[0], ast.Expr)
+            and isinstance(node.body[0].value, ast.Constant)
+        }
+        strings = [
+            node.value.lower()
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings
+        ]
+        for needle in NEVER_IN_AN_ARGUMENT:
+            self.assertFalse([t for t in strings if needle in t], needle)
+        for needle in NEVER_IN_THE_CODE:
+            self.assertNotIn(needle, text, needle)
 
     def test_network_only_in_the_releases_module(self) -> None:
         for path in python_files():

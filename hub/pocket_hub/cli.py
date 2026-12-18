@@ -9,7 +9,9 @@ from pathlib import Path
 
 from . import __version__
 from .devices import DEFAULT_SCENARIO, SCENARIOS, SimulatedSource
+from .esptool_exec import SubprocessRunner
 from .firmware import BadRelease, build_manifest, is_compatible, verify_folder, write_manifest
+from .hardware import default_esptool, run_phase
 from .operations import OperationsService
 from .releases import Catalogue, HttpsTransport, default_data_dir
 from .server import DEFAULT_PORT, HubServer
@@ -75,7 +77,35 @@ def main(argv: Sequence[str] | None = None) -> int:
     imp.add_argument("folder", type=Path)
     imp.add_argument("--data-dir", type=Path, default=None)
 
+    hw = sub.add_parser(
+        "hardware",
+        help="one phase of the approved procedure on the real reader: identify, backup or flash <tag>",
+        description="Runs ONE phase on the real reader, after you type the plan's phrase. "
+        "identify = flash-id; backup = read the whole flash twice; flash <tag> = write a verified "
+        "release at 0x10000 after a fresh backup. See docs/x4pro-update-procedure.md.",
+    )
+    hw.add_argument("phase", choices=["identify", "backup", "flash"])
+    hw.add_argument("tag", nargs="?", default="", help="for flash: the verified release, for example rc6")
+    hw.add_argument(
+        "--port", required=True, help='the port Windows lists as "possibly your X4 Pro", e.g. COM7'
+    )
+    hw.add_argument("--data-dir", type=Path, default=None)
+
     args = parser.parse_args(argv)
+    if args.command == "hardware":
+        if args.phase == "flash" and not args.tag:
+            parser.error(
+                "flash needs the tag of a verified release, for example: hardware flash rc6 --port COM7"
+            )
+        return run_phase(
+            args.phase,
+            args.tag,
+            args.port,
+            args.data_dir or default_data_dir(),
+            UsbLister.for_this_computer(),
+            SubprocessRunner(),
+            default_esptool(),
+        )
     if args.command == "verify-release":
         return _verify(args.folder)
     if args.command == "release-manifest":
