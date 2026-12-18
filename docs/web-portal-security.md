@@ -70,7 +70,7 @@ Two smaller points, both **Hypothesis** until tried: the certificate names `pock
 | One at a time | a new login ends the earlier session. Two browsers cannot be signed in together | **Established**; **Decided** as the rule (D-042) |
 | Idle end | 15 minutes without a request. Asking for the status does not count, so a page left open cannot keep itself alive | **Established** `test_auth`, fixture 06; the value is **Decided** (D-042) |
 | Absolute end | 8 hours | **Established**; value **Decided** (D-042) |
-| Ends with the screen | leaving the portal on the reader, or "disconnect", ends the session at once | **Established** in the library and the simulator; the screen itself is not built |
+| Ends with the screen | leaving the portal on the reader, or "disconnect", ends the session at once | **Established** in the library and the simulator. The reader's screen calls it on Back and on Disconnect since Loop 022: compiled and read, **never run on a reader** |
 
 ## 5. Requests from other sites
 

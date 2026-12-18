@@ -576,6 +576,78 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
 - **Alternatives:** editing the day note as text only (what Loop 014 allowed; still possible, for what the form does not cover); a writer in the page (a second implementation of the format, to keep in step for ever); routes that write a correction directly (a second way to write, with its own rules).
 - **Costs:** one more request for each correction; sessions cannot be corrected in the form; a day note made in the portal carries `source: device`, the only value the writer has, so it cannot be told from one made on the reader except by its kept versions.
 - **Who decides:** the owner.
+## D-051 · RC6 is firmware 0.7.0: RC5 plus the web portal, tag `rc6`, may replace `rc5` — proposed (2026-12-18), built in Loop 022; **never run on a reader**
+
+- **Context:** the owner asked on 2026-12-18 for « un artefact firmware RC6 installable et reproductible, avec manifeste de compatibilité, offsets, SHA-256 ». Until then RC6 was the name of the portal work, not of a firmware (D-068). Pocket Hub's tests already expected tag `rc6`, version `0.7.0`, `upgrade_from: ["rc5"]`.
+- **Choice:**
+  - RC6 is the RC5 firmware with `lib/pb_portal` added: same pinned CrossPoint and FreeInk SDK, same three patches, same partitions, same install (the app image at 0x10000, nothing else).
+  - Its version is `0.7.0` (`lib/pb_mcp/include/pb/mcp/server.hpp`); its tag is `rc6`; its manifest says it may replace `rc5` and nothing else.
+  - Its build date is 2026-12-18 (`PB_SOURCE_DATE_EPOCH=1797552000`), as the lock file asks for each release candidate.
+  - The release folder is made by `firmware/release.sh rc6`, unchanged from the Hub stream except for its default tag.
+- **Why:** one change at a time between two release candidates. Everything RC5 does is left as it is, so a fault found on the reader points at the portal.
+- **Alternatives:** folding the RC5 anomalies of BACKLOG item 16 into RC6 (not done: they are not described well enough to fix, and they would mix two changes); a version `0.6.1` (refused: the portal is a new door, not a correction).
+- **Costs:** RC6 can only replace RC5. A reader on an older release must go through RC5 first, or the owner must widen `upgrade_from` knowingly.
+- **Who decides:** the owner. Recorded as **assumed** in his absence: his message asks for the artifact, not for these exact values.
+
+## D-052 · The page goes into the firmware as a committed gzip file; the build compresses nothing — proposed (2026-12-18), built in Loop 022
+
+- **Context:** D-044 puts the page in the firmware. The firmware must be the same bytes on every computer (D-023), and what a compressor writes depends on the zlib installed (seen in Loop 016: the same archive packed by another zlib had other bytes).
+- **Choice:**
+  - `lib/pb_portal/web/portal.html.gz` is committed next to the page. `make portal-gzip` writes it again after the page changes.
+  - `tools/pbportal/embed_page.py` (Python's standard library only) unpacks the committed file, compares it with the page byte for byte, computes the two hashes the page's policy names, and writes a C++ source file. A page changed without its gzip file stops the firmware build, the host build and the tests.
+  - The firmware build and the host build compile that same file. The simulator can serve it (`--portal-page @firmware`), so the curl script and the browser test run against the bytes the reader will send.
+- **Why:** the reader never needs a compressor, the image does not depend on the computer that builds it, and the policy hashes are those of a file a person can read in the repository.
+- **Alternatives:** compressing at build time (refused: not reproducible across zlib versions); serving the page uncompressed (152 KB instead of 43 KB of flash, and three times longer to send over one TLS connection); a card copy (refused by D-044).
+- **Costs:** a binary file in the repository (43 KB, rewritten at each change of the page); one more step to remember, which the tests enforce.
+- **Who decides:** the owner. Recorded as **assumed**.
+
+## D-053 · On the reader the portal is a state of the Pocket Brain screen: code in large type, QR code of the address, status, disconnect — proposed (2026-12-18), built in Loop 022; **never seen on a reader**
+
+- **Context:** D-042 says a code shown on the reader signs a browser in. The reader has one server (D-040) and its Pocket Brain screen already shows the agents' pairing code.
+- **Choice:**
+  - Pocket Brain's menu gains **Web portal** next to « Pair an agent » and « Agents » (Left key on boards with keys).
+  - The screen shows the one-time code in the largest font the build carries, written `K7QF-2MXA`; the address with the reader's IP; a QR code of that address with the code after `#`, which a browser never sends to a server; and three short lines: scan or open the address, the code works once for two minutes, expect a certificate warning the first time.
+  - Once a browser is signed in the screen says so and shows the minutes left before the idle stop. A tap (or Confirm / Right) offers **New code** and **Disconnect**.
+  - Leaving the screen ends the portal, as D-042 says: the code stops working and a browser that is signed in is signed out. « Disconnect » does the same and stays on the screen, ready for a new code. The 15 quiet minutes and the session's 8 hours end it too.
+  - *Corrected on 2026-12-18, before the release was built:* the first build of this loop kept a signed-in browser signed in when the owner went back to the Ready screen. D-042, which the owner confirmed, says a session ends « when the owner leaves the portal on the reader »; the screen now does that.
+  - The screen is drawn again only when what it says changes, at most once a minute while a browser is signed in.
+- **Why:** the owner already knows this screen and its menu; one server means one place to see who is connected and to cut it.
+- **Alternatives:** a separate menu row in CrossPoint (a fourth patch to its files, and a second server life cycle); showing the code on the Ready screen at all times (a code visible when nobody asked for it).
+- **Costs:** the QR code carries the IP address, because many phones do not resolve `pocketbrain.local`; the certificate is made for that name, so the browser's warning also says the name does not match. The texts and the layout were checked by compiling only: how they fit the panel is **unknown**.
+- **Who decides:** the owner.
+
+## D-054 · After 15 quiet minutes the Pocket Brain screen closes by itself, as when the owner leaves it — proposed (2026-12-18), built in Loop 022; the 15 minutes are D-042
+
+- **Context:** D-042 decided one idle timer for the whole server. RC5 has none: the server and Wi-Fi run, and the reader stays awake, for as long as the screen is open.
+- **Choice:** the timer is fed by a key press or a tap on the screen, by a sign-in and each request of the signed-in browser, and by each agent call with a valid token. When 15 minutes pass without any of these, the screen finishes: the server stops, the browser's session ends, Wi-Fi goes off, the reader restarts quietly to its home screen and may sleep. Requests that prove nothing do not feed the timer.
+- **Why:** it is what the owner does by hand today, and it keeps one path for stopping the server instead of two.
+- **Alternatives:** stopping only the portal and keeping the agent server (two timers, and the reader still awake); stopping the server but staying on the screen (a screen that looks ready and is not).
+- **Costs:** **this changes RC5's behaviour for agents**: an agent that calls less often than every 15 minutes finds the server gone, and the owner must open Pocket Brain again. The time is one constant (`kSessionIdleMs`).
+- **Who decides:** the owner. The 15 minutes are his (« 15 minutes d'inactivité, c'est parfait »); that the limit also ends a quiet agent session follows from D-042's wording and is recorded as **assumed**.
+
+## D-055 · RC6 keeps the image's app description as the SDK wrote it; the version is in the manifest and in the reader's own answers — proposed (2026-12-18), Loop 022
+
+- **Context:** the Hub stream asked for « the portal's own version string in the image's app description » (`docs/rc6-readiness.md` §7). Every release so far carries the description of the prebuilt Arduino libraries: version `ee57070`, project `arduino-lib-builder`.
+- **Choice:** not changed in RC6. The symbol can be replaced (it is weak in `libesp_app_format.a`, seen with `nm`), but the reader's bootloader reads that structure before it starts the application.
+- **Why:** nothing of this loop can be tried on a reader. A wrong field in that structure could stop the reader from starting, for the gain of a text. RC6's image header and the text of its app description are byte for byte those of the control build of RC5, which the owner's reader starts; one field differs, as in every build: the SHA-256 of the build's ELF file.
+- **What tells the version instead:** the manifest (`version: 0.7.0`, and the image's SHA-256); for a signed-in client, `firmware` in the portal's session answer; for a paired agent, `serverInfo.version` in MCP.
+- **Alternatives:** replacing the description now, checked field by field against RC5's (possible later, once RC6 has started on the reader and a way back is at hand).
+- **Costs:** Pocket Hub shows `ee57070` for every release.
+- **Found while checking (2026-12-18):** the description already tells two builds apart. It holds the SHA-256 of the build's ELF file (32 bytes at offset 176 of the image), and that digest is the `firmware.elf` entry of the release's manifest and `SHA256SUMS`. Seen on the RC5 control build and on RC6. So the release on a reader can be told from the first bytes of `app0` in a backup, with nothing changed in the firmware. Pocket Hub does not read that field today.
+- **Who decides:** the owner, with the Hub stream.
+
+## D-056 · A note left under its temporary name by a power cut is put back wherever the card is read; a note being created has its own temporary name — proposed (2026-12-18), built in Loop 022; **never run on a reader**
+
+- **Context:** on the card a replace is three steps: write `<note>.tmp`, remove the old note, rename (D-032). A cut between the last two leaves only the temporary file. Up to RC5 only the Pocket Habit screen looked for it, for the day's note. The portal can replace any note (D-043).
+- **Choice:**
+  - The store puts such a note back when it lists a folder (so at the start of the server and in the portal's list), and for the one path when it reads or creates a note. It never removes anything.
+  - A note being **created** is written under `<note>.part`, not `.tmp`. A cut can leave that file half written, and there is no older note to tell: recovery never takes it for a note.
+- **Why:** without this a note replaced through the portal could vanish from the notebook after a cut, and creating a note of the same name would then erase the only copy of the new text.
+- **Alternatives:** recovery only before a replace, as first planned (not enough: a note that is not listed cannot be opened to be replaced); a journal file on the card (more to write and to get wrong).
+- **Costs:** listing a folder can rename a file. A `.tmp` file left by a cut **under RC5** while a note was being created is taken for a whole note by RC6 and shown, cut short; the chance is small and nothing is lost. Temporary files left behind stay on the card until the same note is written again.
+- **Evidence:** `test/host/test_hal_note_store.cpp` compiles the firmware's own `HalNoteStore.cpp` against a stand-in for the card (`test/host/fake_hal`) and cuts the power after 0, 1, 2… changes to the card during a replace, a create and a remove; it also fills the card. After each cut and a restart the note is whole (the old text or the new one), a half-written new note is never listed, and an acknowledged write is on the card. Eight deliberate faults put into the store, one at a time, were each caught. **Not shown:** what SdFat and a real card do at a cut (a rename or a removal done by half inside the file system).
+- **Who decides:** the owner. Recorded as **assumed**.
+
 ## D-060 · A release of the firmware carries a manifest, `pocket-brain-firmware/1`, made and checked by Pocket Hub — the owner asked for « vérification SHA-256 et compatibilité matérielle » and an evaluation of « comment produire les fichiers firmware release et leur manifeste de compatibilité » (2026-12-17); the format is proposed, built in Loop 018
 - **Context:**
   - `firmware/release.sh` already made a release folder: `firmware.bin`, `.elf`, `build-info.json`, the source bundle and `SHA256SUMS`.

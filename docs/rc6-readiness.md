@@ -4,6 +4,8 @@ Loop 021 (2026-12-18). An audit made from the repository, its branches, its pull
 
 Each claim is marked **Established** (seen in a file, a command or a CI run, cited), **Hypothesis** or **Missing**.
 
+> **Update, Loop 022 (2026-12-18, portal stream).** Steps 1, 2, 3 and 5 of section 4 are done on the branch `am/pocket-brain-rc6-firmware-loop-022`: RC6 is a firmware there (version 0.7.0), its release folder passes `verify-release`, and CI builds it. Sections 1 to 3 below describe the state **before** that branch and stay true wherever it is not merged. Step 4 (measurements on the reader) and steps 6 to 8 are not done: **RC6 was never run on a reader**. The answer to section 7, item by item, is in [rc6-firmware.md](rc6-firmware.md) §8. The rest of this file is the Hub stream's text, unchanged.
+
 ## 1. The answer in one paragraph
 
 **RC6 is not a firmware today, and nothing called RC6 can be installed.** RC6 is the name of the web portal stream (Loops 014 and 016, draft pull requests #10 and #13, the « agent B » stream). It holds:
