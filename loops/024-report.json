@@ -83,6 +83,11 @@
       "command": "real serve on Windows, GET /api/status and /api/mydevice, then stop",
       "result": "passed",
       "notes": "0.9.0, hardware_actions on_request, my_device on, chosen None, COM1 and COM3-COM6 listed, none choosable (reader not plugged). No port opened."
+    },
+    {
+      "command": "GitHub Actions on draft PR #22, run 50404152220, head e0d7aad",
+      "result": "passed",
+      "notes": "6 of 6 jobs: format, lint, test and public-safety scan; gitleaks; Pocket Hub on ubuntu-24.04 and windows-2025; firmware build; CrossPoint + Pocket Brain firmware (built, never uploaded)."
     }
   ],
   "blockers": [
@@ -108,5 +113,5 @@
     "outputTokens": null,
     "usd": null
   },
-  "notes": "« Simulated esptool » means SimulatedEsptool and fake runners: no program was started against a port, and nothing was read from or written to a reader. The Windows check script is outside the repository (local temp folder). Screenshots use a made-up port list."
+  "notes": "« Simulated esptool » means SimulatedEsptool and fake runners: no program was started against a port, and nothing was read from or written to a reader. The Windows check script is outside the repository (local temp folder). Screenshots use a made-up port list. Code commit e0d7aad; this report's CI evidence was added in a follow-up docs commit."
 }
