@@ -147,4 +147,38 @@ std::uint64_t IdleStop::remaining_ms() const {
   return elapsed >= timeout_ms_ ? 0 : timeout_ms_ - elapsed;
 }
 
+std::uint16_t idle_stop_minutes_or_default(std::uint32_t stored) {
+  for (const std::uint16_t choice : kIdleStopChoices) {
+    if (stored == choice) {
+      return choice;
+    }
+  }
+  return kIdleStopDefaultMinutes;
+}
+
+std::string idle_stop_label(std::uint16_t minutes) {
+  if (minutes == kIdleStopNever) {
+    return {};
+  }
+  if (minutes % 60 == 0) {
+    return std::to_string(minutes / 60) + " h";
+  }
+  return std::to_string(minutes) + " min";
+}
+
+std::string idle_stop_instructions(std::uint16_t minutes) {
+  // Either way an agent learns what a silent server means and what to do about it.
+  static constexpr const char* kThen =
+      " When it no longer answers, ask the owner to open Pocket Brain on the reader again; your"
+      " token still works then, unless the owner revoked it.";
+  if (minutes == kIdleStopNever) {
+    return std::string(
+               "This server runs until the owner leaves the Pocket Brain screen on the reader.") +
+           kThen;
+  }
+  return "This server stops by itself after " + std::to_string(minutes) +
+         (minutes == 1 ? " minute" : " minutes") +
+         " without an authenticated request; the owner sets that time on the reader." + kThen;
+}
+
 }  // namespace pb::portal

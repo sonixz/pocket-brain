@@ -1,8 +1,8 @@
 diff --git a/lib/I18n/translations/english.yaml b/lib/I18n/translations/english.yaml
-index 099a71f..5b02a89 100644
+index 099a71f..cde8912 100644
 --- a/lib/I18n/translations/english.yaml
 +++ b/lib/I18n/translations/english.yaml
-@@ -693,3 +693,63 @@ STR_TAPS_AND_GESTURES: "Taps and gestures"
+@@ -693,3 +693,65 @@ STR_TAPS_AND_GESTURES: "Taps and gestures"
  STR_PAGE_TURN_LONG_PRESS: "Page turn long press"
  
  STR_POWER_DOUBLE_CLICK: "Double click"
@@ -26,7 +26,6 @@ index 099a71f..5b02a89 100644
 +STR_PB_CONFIRM_REVOKE: "Press again to revoke"
 +STR_PB_NO_AGENTS: "No paired agents yet"
 +STR_PB_PAIR_AGENT: "Pair an agent"
-+STR_PB_TAP_MENU: "Tap the screen: agents or web portal"
 +STR_PB_TAP_REVOKE: "Tap the screen to revoke an agent"
 +STR_PB_CONFIRM_REVOKE_TITLE: "Revoke this agent?"
 +STR_PB_CHECKIN: "New check-in"
@@ -66,11 +65,14 @@ index 099a71f..5b02a89 100644
 +STR_PB_PORTAL_DISCONNECT: "Disconnect"
 +STR_PB_PORTAL_IDLE: "Server stops in"
 +STR_PB_TAP_PORTAL: "Tap the screen for a new code or to disconnect"
++STR_PB_IDLE_STOP: "Automatic stop"
++STR_PB_IDLE_NONE: "none"
++STR_PB_IDLE_STOP_NOTE: "Quiet time before the server and Wi-Fi stop. Agents then wait until you open Pocket Brain again."
 diff --git a/lib/I18n/translations/french.yaml b/lib/I18n/translations/french.yaml
-index a8d5831..59c9115 100644
+index a8d5831..90ba7dc 100644
 --- a/lib/I18n/translations/french.yaml
 +++ b/lib/I18n/translations/french.yaml
-@@ -502,3 +502,63 @@ STR_HOME_BUTTON_TAP: "Appui simple"
+@@ -502,3 +502,65 @@ STR_HOME_BUTTON_TAP: "Appui simple"
  STR_HOME_BUTTON_DOUBLE_TAP: "Double appui"
  STR_HOME_BUTTON_LONG_PRESS: "Appui long"
  STR_TOGGLE_FRONTLIGHT: "Basculer l'éclairage"
@@ -94,7 +96,6 @@ index a8d5831..59c9115 100644
 +STR_PB_CONFIRM_REVOKE: "Appuyer encore pour révoquer"
 +STR_PB_NO_AGENTS: "Aucun agent appairé"
 +STR_PB_PAIR_AGENT: "Appairer un agent"
-+STR_PB_TAP_MENU: "Touchez l'écran : agents ou portail Web"
 +STR_PB_TAP_REVOKE: "Touchez l'écran pour révoquer un agent"
 +STR_PB_CONFIRM_REVOKE_TITLE: "Révoquer cet agent ?"
 +STR_PB_CHECKIN: "Nouveau check-in"
@@ -134,3 +135,6 @@ index a8d5831..59c9115 100644
 +STR_PB_PORTAL_DISCONNECT: "Déconnecter"
 +STR_PB_PORTAL_IDLE: "Arrêt du serveur dans"
 +STR_PB_TAP_PORTAL: "Touchez l'écran : nouveau code ou déconnexion"
++STR_PB_IDLE_STOP: "Arrêt automatique"
++STR_PB_IDLE_NONE: "aucun"
++STR_PB_IDLE_STOP_NOTE: "Temps sans activité avant l'arrêt du serveur et du Wi-Fi. Les agents attendent ensuite que vous rouvriez Pocket Brain."

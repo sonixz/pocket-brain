@@ -337,7 +337,7 @@ flowchart TD
   routes --> habit["pb_memory: Pocket Habit's own history and day-note writer"]
   check --> replacer["NoteReplacer: replace, after a copy to .pocketbrain/history"]
   routes --> remover["NoteRemover: remove, after a copy to .pocketbrain/trash"]
-  routes --> idle["IdleStop: stops the server after 15 quiet minutes"]
+  routes --> idle["IdleStop: stops the server after the quiet time the owner set on the reader, 15 minutes by default"]
 ```
 
 Read it from the top: the page, or a program, talks to a host; the host hands the library a request it has already parsed; the request passes the guard, then the session, then a route; a write is checked before it reaches the card. Solid arrows are built and tested on a computer. The dotted arrow from the firmware is built since Loop 022 and compiled into the RC6 image, but it never ran on a reader; the other dotted arrow is the Pocket Hub's own client, which is that stream's work.

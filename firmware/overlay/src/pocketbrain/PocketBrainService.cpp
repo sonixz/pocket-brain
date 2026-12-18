@@ -34,6 +34,9 @@ constexpr const char* kNvsNamespace = "pocketbrain";
 constexpr const char* kNvsKey = "id_key";
 constexpr const char* kNvsCert = "id_cert";
 constexpr const char* kNvsTokens = "tokens";
+// The quiet time before the server stops, in minutes (D-054). New in RC6: RC5 neither
+// reads nor writes it, so going back to RC5 leaves it in NVS, unused.
+constexpr const char* kNvsIdleMinutes = "idle_min";
 constexpr std::size_t kMaxNvsBytes = 8 * 1024;
 
 // Request headers the two services read (names in lowercase). The last four are the
@@ -175,7 +178,8 @@ struct PocketBrainService::Impl {
   pb::portal::PortalAuth portalAuth{random, clock};
   pb::mcp::AuthRateLimiter portalLimiter{clock};
   pb::portal::EngineIndexer portalIndexer{memory};
-  pb::portal::IdleStop idle{clock};
+  std::uint16_t idleMinutes = pb::portal::kIdleStopDefaultMinutes;
+  pb::portal::IdleStop idle{clock, pb::portal::idle_stop_ms(pb::portal::kIdleStopDefaultMinutes)};
   std::unique_ptr<pb::portal::PortalService> portal;
   pb::tls::Identity identity;
   std::string savedSignature;  // token ids and scopes last written to NVS
@@ -183,7 +187,16 @@ struct PocketBrainService::Impl {
   std::mutex mutex;
 
   static esp_err_t handle(httpd_req_t* req);
+  // The quiet time, and what agents are told about it at initialize. Call with the mutex held
+  // once the server runs.
+  void applyIdleStop(std::uint16_t minutes);
 };
+
+void PocketBrainService::Impl::applyIdleStop(std::uint16_t minutes) {
+  idleMinutes = minutes;
+  idle.set_timeout_ms(pb::portal::idle_stop_ms(minutes));
+  server.set_instructions(pb::mcp::ServerInfo{}.instructions + " " + pb::portal::idle_stop_instructions(minutes));
+}
 
 esp_err_t PocketBrainService::Impl::handle(httpd_req_t* req) {
   auto* self = static_cast<Impl*>(req->user_ctx);
@@ -263,6 +276,7 @@ PocketBrainService::PocketBrainService() : impl_(new Impl) {
   pb::mcp::register_notebook_tools(impl_->server, impl_->memory);
   pb::memory::register_memory_tools(impl_->server, impl_->memory);
   pb::memory::register_habit_tools(impl_->server, impl_->memory, localNow);
+  impl_->applyIdleStop(pb::portal::kIdleStopDefaultMinutes);  // until loadSecrets() reads the setting
 }
 
 PocketBrainService::~PocketBrainService() { stopServer(); }
@@ -272,6 +286,15 @@ bool PocketBrainService::loadSecrets() {
   if (!prefs.begin(kNvsNamespace, false)) {
     status_.error = "NVS unavailable";
     return false;
+  }
+  {
+    // The quiet time before the server stops (D-054). Nothing stored (a reader coming
+    // from RC5), or a value that is not one of the choices: 15 minutes.
+    const std::uint32_t stored = prefs.isKey(kNvsIdleMinutes)
+                                     ? prefs.getUShort(kNvsIdleMinutes, pb::portal::kIdleStopDefaultMinutes)
+                                     : pb::portal::kIdleStopDefaultMinutes;
+    std::lock_guard<std::mutex> guard(impl_->mutex);
+    impl_->applyIdleStop(pb::portal::idle_stop_minutes_or_default(stored));
   }
   std::string key;
   std::string cert;
@@ -451,6 +474,30 @@ bool PocketBrainService::idleStopDue() {
 std::uint64_t PocketBrainService::idleLeftMs() {
   std::lock_guard<std::mutex> guard(impl_->mutex);
   return impl_->idle.remaining_ms();
+}
+
+std::uint16_t PocketBrainService::idleStopMinutes() {
+  std::lock_guard<std::mutex> guard(impl_->mutex);
+  return impl_->idleMinutes;
+}
+
+bool PocketBrainService::setIdleStopMinutes(std::uint16_t minutes) {
+  const std::uint16_t safe = pb::portal::idle_stop_minutes_or_default(minutes);
+  {
+    std::lock_guard<std::mutex> guard(impl_->mutex);
+    impl_->applyIdleStop(safe);
+    impl_->idle.activity();  // the owner is at the reader: the quiet time starts again
+  }
+  bool saved = false;
+  Preferences prefs;
+  if (prefs.begin(kNvsNamespace, false)) {
+    saved = prefs.putUShort(kNvsIdleMinutes, safe) == sizeof(std::uint16_t);
+    prefs.end();
+  }
+  if (!saved) {
+    LOG_ERR("PB", "The automatic stop could not be saved; the choice holds until this screen closes");
+  }
+  return saved;
 }
 
 pb::mcp::PairingStart PocketBrainService::startPairing() {

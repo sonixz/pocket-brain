@@ -83,6 +83,36 @@ curl -s "${MCP_HEADERS[@]}" -H "Authorization: Bearer $READ_TOKEN" -H 'MCP-Proto
   -d '{"jsonrpc":"2.0","id":2,"method":"ping"}' "$BASE/mcp" | tee "$WORK/r"; echo
 grep -q '"result":{}' "$WORK/r" || fail "ping failed"
 
+step "3b. initialize says when the server stops by itself; the owner's setting changes the sentence at once (D-054)"
+initialize() {
+  curl -s "${MCP_HEADERS[@]}" -H "Authorization: Bearer $READ_TOKEN" -H 'MCP-Protocol-Version: 2025-11-25' \
+    -d '{"jsonrpc":"2.0","id":20,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"e2e","version":"1"}}}' "$BASE/mcp" > "$WORK/r"
+}
+owner_sets() { # $1 what the owner types on the device, $2 what its screen must then show
+  local before
+  before=$(grep -c '^\[device\] Automatic stop: ' "$WORK/pbsim.log" || true)
+  echo "idle $1" >&3
+  for _ in $(seq 50); do [ "$(grep -c '^\[device\] Automatic stop: ' "$WORK/pbsim.log" || true)" -gt "$before" ] && break; sleep 0.1; done
+  [ "$(grep '^\[device\] Automatic stop: ' "$WORK/pbsim.log" | tail -1)" = "[device] Automatic stop: $2." ] || fail "after 'idle $1' the device does not show '$2'"
+}
+grep -q '^pbsim: automatic stop: none\.$' "$WORK/pbsim.log" || fail "the simulator does not start without an automatic stop"
+initialize
+grep -q 'This server runs until the owner leaves the Pocket Brain screen' "$WORK/r" || fail "no automatic stop, and initialize does not say so"
+grep -q 'ask the owner to open Pocket Brain on the reader again' "$WORK/r" || fail "initialize does not say what to do when the server is silent"
+owner_sets 15 "15 min"
+initialize
+grep -q 'stops by itself after 15 minutes without an authenticated request' "$WORK/r" || fail "15 minutes chosen, and initialize does not say so"
+owner_sets 120 "2 h"
+initialize
+grep -q 'stops by itself after 120 minutes without an authenticated request' "$WORK/r" || fail "2 hours chosen, and initialize does not say so"
+owner_sets 7 "15 min"   # not one of the choices: the safe default
+initialize
+grep -q 'stops by itself after 15 minutes without an authenticated request' "$WORK/r" || fail "a time that is not offered did not give 15 minutes"
+owner_sets 0 "none"     # the rest of this script must not be cut short
+initialize
+grep -q 'This server runs until the owner leaves the Pocket Brain screen' "$WORK/r" || fail "back to no automatic stop, and initialize does not say so"
+sed -n 's/.*"instructions":"\([^"]*\)".*/instructions: \1/p' "$WORK/r"
+
 step "4. 2026-07-28 tools/list with the read token lists only read tools"
 curl -s "${MCP_HEADERS[@]}" -H "Authorization: Bearer $READ_TOKEN" -H 'MCP-Protocol-Version: 2026-07-28' -H 'Mcp-Method: tools/list' \
   -d "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\",\"params\":{$META}}" "$BASE/mcp" | tee "$WORK/r"; echo

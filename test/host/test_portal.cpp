@@ -14,6 +14,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 #include "memory_note_store.hpp"
@@ -330,6 +331,75 @@ void test_auth() {
   CHECK(idle.due() && idle.remaining_ms() == 0);
   clock.now += 5'000'000;
   CHECK(idle.due());
+}
+
+// The portal's service is handed the right to feed the idle stop, and nothing else:
+// no request can change how long the quiet time is (D-054).
+static_assert(std::is_same_v<decltype(&PortalService::set_idle_stop),
+                             void (PortalService::*)(ActivitySink*)>);
+static_assert(!std::is_convertible_v<ActivitySink*, IdleStop*>);
+
+// The server's quiet time as a setting kept on the reader (D-054).
+void test_idle_stop_setting() {
+  FakeClock clock;
+  constexpr std::string_view::size_type npos = std::string_view::npos;
+
+  // The choices: the default first, "never" among them, nothing shorter than the default.
+  CHECK(kIdleStopDefaultMinutes == 15);
+  CHECK(kIdleStopChoices.front() == kIdleStopDefaultMinutes);
+  CHECK(idle_stop_ms(kIdleStopDefaultMinutes) == kSessionIdleMs);
+  bool has_never = false;
+  for (const std::uint16_t choice : kIdleStopChoices) {
+    has_never = has_never || choice == kIdleStopNever;
+    CHECK(choice == kIdleStopNever || choice >= kIdleStopDefaultMinutes);
+    CHECK(idle_stop_minutes_or_default(choice) == choice);  // what the owner chose is kept
+  }
+  CHECK(has_never);
+  // Anything else found in storage gives the default: 65566 is 30 once cut to 16 bits.
+  for (const std::uint32_t unknown :
+       {1U, 5U, 14U, 16U, 29U, 45U, 119U, 121U, 240U, 1440U, 65535U, 65536U, 65566U, 4294967295U}) {
+    CHECK(idle_stop_minutes_or_default(unknown) == kIdleStopDefaultMinutes);
+  }
+
+  CHECK(idle_stop_label(15) == "15 min" && idle_stop_label(30) == "30 min");
+  CHECK(idle_stop_label(60) == "1 h" && idle_stop_label(120) == "2 h");
+  CHECK(idle_stop_label(kIdleStopNever).empty());
+
+  // No automatic stop: never due, whatever the clock says.
+  IdleStop never(clock, idle_stop_ms(kIdleStopNever));
+  CHECK(!never.enabled() && !never.due());
+  clock.now += 365ULL * 24 * 60 * 60 * 1000;
+  CHECK(!never.due() && never.remaining_ms() == 0);
+
+  // A change applies at once, and the quiet time already spent still counts.
+  IdleStop idle(clock, idle_stop_ms(15));
+  CHECK(idle.enabled() && idle.timeout_ms() == 900'000);
+  clock.now += idle_stop_ms(15) - 1;
+  CHECK(!idle.due());
+  idle.set_timeout_ms(idle_stop_ms(30));
+  CHECK(idle.timeout_ms() == 1'800'000 && idle.remaining_ms() == 900'001);
+  clock.now += 900'000;
+  CHECK(!idle.due());
+  clock.now += 1;
+  CHECK(idle.due());
+  idle.set_timeout_ms(idle_stop_ms(kIdleStopNever));
+  CHECK(!idle.enabled() && !idle.due());
+  idle.set_timeout_ms(idle_stop_ms(15));  // a time again: the silence was long, so it is due
+  CHECK(idle.due());
+  idle.activity();
+  CHECK(!idle.due() && idle.remaining_ms() == 900'000);
+
+  // What an agent is told at initialize.
+  const std::string told = idle_stop_instructions(15);
+  CHECK(told.find("stops by itself after 15 minutes without an authenticated request") != npos);
+  CHECK(told.find("the owner sets that time on the reader") != npos);
+  CHECK(told.find("ask the owner to open Pocket Brain on the reader again") != npos);
+  CHECK(idle_stop_instructions(120).find("after 120 minutes without") != npos);
+  CHECK(idle_stop_instructions(1).find("after 1 minute without") != npos);
+  const std::string open_ended = idle_stop_instructions(kIdleStopNever);
+  CHECK(open_ended.find("minute") == npos);
+  CHECK(open_ended.find("runs until the owner leaves the Pocket Brain screen") != npos);
+  CHECK(open_ended.find("ask the owner to open Pocket Brain on the reader again") != npos);
 }
 
 void test_guard() {
@@ -730,6 +800,18 @@ void test_service_session() {
   CHECK(idle.remaining_ms() == kSessionIdleMs);
   rig.portal.set_idle_stop(nullptr);
   CHECK(rig.portal.handle(rig.browser("/portal/api/v1/session/logout", "{}")).status == 200);
+
+  // With no automatic stop chosen (D-054) the server is never due, and the browser's
+  // own 15 quiet minutes still end its session (D-042).
+  IdleStop never(rig.clock, idle_stop_ms(kIdleStopNever));
+  rig.portal.set_idle_stop(&never);
+  CHECK(rig.sign_in());
+  CHECK(rig.portal.handle(rig.browser("/portal/api/v1/notes/list", "{}")).status == 200);
+  rig.clock.now += kSessionIdleMs;
+  CHECK(!never.due());
+  CHECK(rig.portal.handle(rig.browser("/portal/api/v1/notes/list", "{}")).status == 401);
+  CHECK(never.timeout_ms() == 0);
+  rig.portal.set_idle_stop(nullptr);
 
   // The Desktop Hub: the token in the body, once; Authorization afterwards; no cookie, no CSRF.
   CHECK(rig.sign_in("bearer"));
@@ -1194,6 +1276,9 @@ int replay_fixture(const std::filesystem::path& file) {
   }
   Rig rig;
   rig.portal.set_local_clock([] { return pb::memory::LocalStamp{2026, 12, 17, 9, 5}; });
+  // Whatever the exchanges ask, the quiet time stays what the owner chose (checked at the end).
+  IdleStop idle(rig.clock, idle_stop_ms(30));
+  rig.portal.set_idle_stop(&idle);
   for (JsonPairConst note : doc["card"].as<JsonObjectConst>()) {
     rig.card.files[note.key().c_str()] = note.value().as<std::string>();
   }
@@ -1264,6 +1349,12 @@ int replay_fixture(const std::filesystem::path& file) {
                    step["note"].as<std::string>().c_str(), why.c_str());
     }
   }
+  if (idle.timeout_ms() != idle_stop_ms(30)) {
+    std::fprintf(stderr, "FAIL %s: an exchange changed the server's quiet time\n",
+                 file.string().c_str());
+    ++g_failures;
+  }
+  ++g_checks;
   return steps;
 }
 
@@ -2010,6 +2101,7 @@ void test_index_follows_the_portal() {
 
 int main(int argc, char** argv) {
   test_auth();
+  test_idle_stop_setting();
   test_guard();
   test_note_check();
   test_service_guard_and_routing();

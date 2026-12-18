@@ -75,6 +75,10 @@ class McpServer {
 
   void add_tool(ToolDefinition tool) { tools_.push_back(std::move(tool)); }
   [[nodiscard]] const std::vector<ToolDefinition>& tools() const noexcept { return tools_; }
+  // The text sent as `instructions`. The device completes the default with what it
+  // knows only when it runs, such as when its server stops by itself.
+  void set_instructions(std::string text) { info_.instructions = std::move(text); }
+  [[nodiscard]] const ServerInfo& info() const noexcept { return info_; }
 
   RpcResponse handle(const RpcRequest& request) const;
 

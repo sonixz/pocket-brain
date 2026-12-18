@@ -41,7 +41,7 @@ The diagram shows one server with two separate doors. An agent's token opens onl
 1. On the reader the owner opens **Pocket Brain > Web portal**. The reader joins Wi-Fi, starts the server and shows an address, a QR code, an 8-character code valid for 2 minutes, and the fingerprint of its certificate.
 2. On the phone or the computer the owner opens the address (or scans the QR code). The browser warns once that the reader's certificate is self-signed; see [security §2](web-portal-security.md#2-trusting-the-reader-the-certificate-question), this is the one real cost of the design.
 3. The owner types the code. The page is now signed in: it lists notes, opens one, saves an edit, shows and corrects the Pocket Habit history, imports a file after showing what it would do, exports the notebook, and brings back a version that was replaced or removed.
-4. The session ends when the owner leaves the Web portal screen or chooses Disconnect, and after 15 minutes without a request. The server and Wi-Fi stop when he leaves Pocket Brain, and by themselves after 15 quiet minutes (in the firmware since Loop 022: the Web portal is one screen of Pocket Brain, next to the agents' screens, and all of them share the server).
+4. The session ends when the owner leaves the Web portal screen or chooses Disconnect, and after 15 minutes without a request. The server and Wi-Fi stop when he leaves Pocket Brain, and by themselves after a quiet time that is the owner's setting on the reader: 15 minutes unless he chose a longer time or none (D-054, Loop 022a). The Web portal is one screen of Pocket Brain, next to the agents' screens, and all of them share the server (in the firmware since Loop 022).
 
 ```mermaid
 ---
@@ -59,7 +59,7 @@ sequenceDiagram
   R-->>B: cookie the page cannot read, and a CSRF token
   B->>R: POST notes/list with cookie and CSRF token
   R-->>B: the notes
-  Note over R,B: 15 minutes without a request ends the session and stops the server
+  Note over R,B: 15 minutes without a request ends the session. The server stops after the owner's quiet time, 15 minutes by default
 ```
 
 The code proves that the person at the browser is the person holding the reader. The cookie then carries the session; the CSRF token proves each request comes from the portal's own page. Both are explained in the security document.
@@ -71,7 +71,7 @@ Everything marked built runs on a computer: in the host tests, in the simulator,
 | Piece | State | Where |
 |---|---|---|
 | Login code, one session at a time, idle and absolute expiry | **Established**: built, host-tested (Loop 014) | `lib/pb_portal` `auth.hpp` |
-| Idle stop of the server (15 min) | **Established** as a tested component; wired into the firmware in Loop 022 (D-054), **never run on a reader** | `IdleStop` in `auth.hpp`, `PocketBrainActivity` |
+| Idle stop of the server (the owner's setting: 15 min by default, 30 min, 1 h, 2 h or none) | **Established** as a tested component; wired into the firmware in Loop 022 and made a setting in Loop 022a (D-054), **never run on a reader** | `IdleStop` and `kIdleStopChoices` in `auth.hpp`, `PocketBrainService`, `PocketBrainActivity` |
 | Request guard: Host, Origin, Sec-Fetch-Site; security headers; page policy with hashes | **Established**: built, host-tested, checked in headless Chromium | `guard.hpp` |
 | Note check before any write (path, size, UTF-8, front matter, Pocket Habit kinds) | **Established**: built, host-tested | `note_check.hpp` |
 | Routes: session, notes list/read/write, import check | **Established**: built, host-tested, driven by curl over pinned HTTPS against the simulator | `service.hpp`, `test/e2e/portal_e2e.sh` |
@@ -135,7 +135,8 @@ What follows for the portal:
 ### 4.4 Power and the screen
 
 - Up to RC5 the server runs as long as the Pocket Brain screen is open and keeps the reader awake; it has **no idle stop**. **Established** from RC5's `PocketBrainActivity.cpp`. RC6 adds the stop below.
-- **Decided** (D-042), **wired into the firmware in Loop 022** (D-054, not run on a reader): one idle timer for the whole server, 15 minutes, fed by a successful sign-in, by each request of a signed-in session, by each MCP call with a valid token and by a key press on the screen; when it runs out the Pocket Brain screen closes as when the owner leaves it: the server and Wi-Fi stop and the reader may sleep. Unauthenticated traffic does not feed it, so a scanner on the network cannot keep the reader awake. `IdleStop` and its use by `PortalService` are built and tested; the simulator shows the behaviour (`--idle-stop-s`).
+- **Decided** (D-042), **wired into the firmware in Loop 022** (D-054, not run on a reader): one idle timer for the whole server, fed by a successful sign-in, by each request of a signed-in session, by each MCP call with a valid token and by a key press on the screen; when it runs out the Pocket Brain screen closes as when the owner leaves it: the server and Wi-Fi stop and the reader may sleep. Unauthenticated traffic does not feed it, so a scanner on the network cannot keep the reader awake. `IdleStop` and its use by `PortalService` are built and tested; the simulator shows the behaviour (`--idle-stop-s`).
+- **Since Loop 022a the length of that quiet time is the owner's setting** (D-054: his direction of 2026-12-18; the details are proposed): 15 minutes by default, or 30 minutes, 1 hour, 2 hours, or none, which is RC5's rule. It is kept in the reader's NVS and changed only from the Ready screen's menu; no request through either door can change it. The browser's session keeps its own 15 minutes (D-042). An agent is told the rule of the moment in MCP's `instructions`. On the simulator: `--idle-stop-minutes N` at start, `idle <minutes>` while it runs, `idle` to see it.
 - Pocket Habit and the server are never open together (they are different entries of the same menu). **Established**. So the portal cannot fight the Pocket Habit screen over the day note while both run; it can still replace a day note the screen will read later, which is the intended way to correct an entry.
 
 ## 5. Where the page lives
@@ -174,7 +175,7 @@ Built in Loop 022 as firmware 0.7.0 (RC6). **Compiled and checked on a computer;
 | The search index follows a note the portal wrote | **Built and host-tested**: `MemoryEngine::note_written` and `note_removed`, one note at a time; after each write, restore and delete the search answers what a full rebuild answers | `lib/pb_memory`, `engine_indexer.hpp`, `test_memory`, `test_portal` |
 | `.tmp` recovery; the history and trash folders; a remover for the card | **Built** (D-056): recovery in list, read and create; folders made on first use; `HalNoteRemover`. `-DPB_PORTAL_TRASH=0` builds a portal without the trash | `HalNoteStore.cpp` |
 | The page, gzip, with its policy hashes | **Built and tested** (D-052): the committed gzip file is checked against the page, then embedded with the two hashes; the image contains those bytes once; the simulator serves them and the browser test passes against them | `tools/pbportal/embed_page.py`, `make portal-page-firmware` |
-| The idle stop (D-042) | **Built** (D-054) | `PocketBrainService.cpp`, `PocketBrainActivity.cpp` |
+| The idle stop (D-042), its length a setting on the reader (D-054) | **Built** (Loops 022 and 022a) | `PocketBrainService.cpp`, `PocketBrainActivity.cpp` |
 | Measurements on the reader | **Not done**: each needs the owner's go. RAM with the portal open and during a 64 KB write, time per request, three browsers, header sizes of real browsers, the screen's layout, a power cut during a replace | [rc6-firmware.md](rc6-firmware.md) §10 |
 
 What the integration did **not** do: keep connections open or switch TLS session tickets on (each request still pays a handshake; to be measured first), change any SDK option or partition, or change the image's app description (D-055).

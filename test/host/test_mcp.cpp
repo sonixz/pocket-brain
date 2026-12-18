@@ -300,6 +300,28 @@ void test_server_legacy() {
   CHECK(bad_version.http_status == 400);
 }
 
+// The device completes the instructions with what it knows only when it runs (D-054):
+// both ways of starting a session carry the text of the moment.
+void test_server_instructions() {
+  ServerFixture f;
+  const std::string init_body =
+      R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"1"}}})";
+  const std::string standing = ServerInfo{}.instructions;
+  CHECK(!standing.empty() && f.server.info().instructions == standing);
+  CHECK(parse(f.call(init_body, f.reader).body)["result"]["instructions"] == standing);
+  CHECK(parse(f.call(modern("server/discover"), f.reader, "2026-07-28", "server/discover")
+                  .body)["result"]["instructions"] == standing);
+
+  const std::string completed = standing + " This server stops by itself after 15 minutes.";
+  f.server.set_instructions(completed);
+  CHECK(parse(f.call(init_body, f.reader).body)["result"]["instructions"] == completed);
+  CHECK(parse(f.call(modern("server/discover"), f.reader, "2026-07-28", "server/discover")
+                  .body)["result"]["instructions"] == completed);
+  // Nothing else of the answer moved.
+  CHECK(parse(f.call(init_body, f.reader).body)["result"]["serverInfo"]["version"] ==
+        ServerInfo{}.version);
+}
+
 void test_server_modern() {
   ServerFixture f;
   const auto discover =
@@ -618,6 +640,7 @@ int main() {
   test_tokens();
   test_pairing();
   test_server_legacy();
+  test_server_instructions();
   test_server_modern();
   test_http();
   test_tunnel();

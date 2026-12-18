@@ -188,12 +188,13 @@ The portal has one level: signed in is the owner. **Proposed** and not built: a 
 | Bodies | at most 132,096 bytes, checked before parsing; notes at most 65,536 bytes | **Established** |
 | One connection | the server's own limit; a slow client is cut by its timeouts | **Established** in the firmware today; the portal adds nothing |
 | Idle stop | only a sign-in or a request of a valid session keeps the server up. Anonymous traffic does not | **Established** `test_service_session` (`IdleStop`), simulator e2e step 15; wired into the firmware in Loop 022 (D-054: an agent's valid call and a key press count too), **never run on a reader** |
+| Length of that quiet time | the owner's setting: 15 minutes by default, 30 minutes, 1 hour, 2 hours or none. Kept in the reader's NVS, changed on its screen only. A request cannot change it: the portal's service holds only the right to feed the timer (`ActivitySink`), and MCP has no tool for it. A stored value that is not offered gives 15 minutes | **Established** on a computer: `test_idle_stop_setting`, two `static_assert` in `test_portal.cpp`, every contract fixture replayed with the timer attached; the firmware's reading and writing of NVS is compiled only (Loop 022a, D-054), **never run on a reader** |
 
 ## 10. Risks that remain
 
 1. **First visit in a browser** can be intercepted by a device in the middle (§2). Mitigated by the Hub path and by comparing fingerprints, not removed.
 2. **The single connection** can be held by any device on the network, which blocks the owner for as long as the server's timeouts allow. The agent door has the same weakness today.
-3. **A signed-in browser left unattended** gives access until 15 quiet minutes pass. The page should offer "sign out" in plain view.
+3. **A signed-in browser left unattended** gives access until 15 quiet minutes pass, whatever the server's own quiet time is set to (D-054): the session's 15 minutes are not a setting. The page should offer "sign out" in plain view.
 4. **The code is visible** on the reader's screen while it lives.
 5. **What a write can damage**: a wrong edit or a careless import replaces a note, and a removal takes one out of the notebook. Each time the previous version is kept and the page can bring it back; but the kept versions only grow, and nothing shows the owner how much room they take.
 6. **A given archive** is opened by the owner's browser. The page's own ZIP reader is small and tested against 22 example files, cut and flipped bytes included; it was not fuzzed at length. The worst it can do is refuse a good file or stop the tab: it cannot write a note the reader's own check refuses.

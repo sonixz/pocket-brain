@@ -19,7 +19,8 @@ enum class PocketBrainState { PREPARING, WIFI, STARTING, READY, PAIRING, AGENTS,
  * The agent server for coding agents, as one screen:
  * - PREPARING: loads the device identity and tokens from NVS, indexes the card;
  * - WIFI: joins Wi-Fi with CrossPoint's own Wi-Fi screen;
- * - READY: shows the HTTPS address, the certificate pin, notes and agents;
+ * - READY: shows the HTTPS address, the certificate pin, notes, agents and
+ *   the automatic stop;
  *   Confirm = pair an agent, Right = agents, Left = web portal, Back = exit;
  * - PAIRING: shows the code and a QR code (host, port, code, pin, IP); when an
  *   agent asks, shows its name and permission: Confirm = approve, Back = deny;
@@ -31,12 +32,16 @@ enum class PocketBrainState { PREPARING, WIFI, STARTING, READY, PAIRING, AGENTS,
  *   left before the idle stop. Confirm = new code, Right = disconnect, Back =
  *   READY: leaving this screen closes the code and signs the browser out (D-042).
  *
- * The server stops by itself after 15 minutes in which nobody proved who they
- * are and no key was pressed (D-042): the screen then closes exactly as when
- * the owner leaves it, so Wi-Fi goes off and the reader may sleep again.
+ * The server stops by itself after a quiet time in which nobody proved who
+ * they are and no key was pressed (D-042): the screen then closes exactly as
+ * when the owner leaves it, so Wi-Fi goes off and the reader may sleep again.
+ * That time is the owner's setting (D-054): 15 minutes unless he chose 30
+ * minutes, 1 hour, 2 hours or no automatic stop (what RC5 does). It is chosen
+ * in the READY menu, "Automatic stop", shown on READY, and kept in NVS. A
+ * browser's session ends after its own 15 quiet minutes whatever it says.
  *
  * Touch boards (the X4 Pro has no Confirm or Back key): a tap on READY opens a
- * menu (pair an agent, agents, web portal); a tap on PORTAL opens a menu (new
+ * menu (pair an agent, agents, web portal, automatic stop); a tap on PORTAL opens a menu (new
  * code, disconnect); a pending request opens an Approve/Deny popup
  * by itself; a tap on AGENTS opens the list of agents to revoke, then asks
  * again before revoking. Every choice goes through CrossPoint's OptionPopup,
@@ -73,6 +78,9 @@ class PocketBrainActivity final : public Activity {
   // True when the screen closed because the server had been quiet for too long.
   bool checkIdleStop(bool keyPressed);
   void showMenuPopup();
+  void showIdleStopPopup();
+  // "15 min", "1 h", or the word for no automatic stop.
+  std::string idleStopText() const;
   void showApprovalPopup();
   void showRevokePopup();
   void confirmRevoke(int index);

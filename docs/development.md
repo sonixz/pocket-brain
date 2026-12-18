@@ -81,7 +81,7 @@ pbsim speaks HTTPS only, with its own self-signed certificate. It prints the cer
 tools/pb-pair.sh 'pocketbrain://pair?host=localhost&port=8765&code=<CODE>&pin=<PIN>'
 ```
 
-Type `approve` in pbsim. `pb-pair` then saves the token in `~/.config/pocket-brain/localhost.token` (mode 600) and the certificate next to it. It prints the command that adds Pocket Brain to Claude Code. Add `--write` to ask for write permission. `tokens` in pbsim lists paired agents and `revoke <id>` removes one.
+Type `approve` in pbsim. `pb-pair` then saves the token in `~/.config/pocket-brain/localhost.token` (mode 600) and the certificate next to it. It prints the command that adds Pocket Brain to Claude Code. Add `--write` to ask for write permission. `tokens` in pbsim lists paired agents and `revoke <id>` removes one. `idle` shows the automatic stop and `idle 30` changes it, as the Ready menu of the reader does (15, 30, 60, 120, or 0 for none; anything else gives 15); an agent then reads the new rule in the `instructions` of `initialize`. By default the simulator never stops on its own; `--idle-stop-minutes 15` starts it as a reader with nothing chosen.
 
 pbsim reads the notes in `build/pbsim/card` (put a few `.md` files in `Projects/` or `Areas/` before `make sim`). Ask what you know about something:
 

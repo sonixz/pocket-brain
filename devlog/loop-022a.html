@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 022a — The idle stop becomes a setting; agents are told · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.45;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+figure{margin:18px 0}figure img{max-width:100%;width:560px;height:auto;border-radius:8px;border:1px solid var(--line);display:block}figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+h3{font-size:17px;margin:26px 0 6px}td.r{white-space:nowrap}pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain · follows <a href="loop-022.html">Loop 022</a></p>
+<h1>Loop 022a — The idle stop becomes a setting; agents are told</h1>
+<p class="lead">2026-12-18 · In Loop 022 the reader's server stopped after 15 quiet minutes, always, for agents too. It is now a setting kept on the reader: 15 minutes unless the owner chooses a longer time or none, which is what RC5 does. The server says the rule of the moment to each agent. The RC6 image was built again. <strong>Nothing was flashed. No part of this firmware has run on a reader.</strong></p>
+
+<h2>Why</h2>
+<blockquote>« Le propriétaire confirme qu'il envoie les recommandations D-051 à D-056 à ta session et autorise la poursuite des travaux logiciels dans le périmètre RC6 déjà approuvé. Vérifie les approbations réellement reçues avant de les consigner; ne présume pas leur validation si elles ne sont pas arrivées. Pour D-054, recommandation : rendre le délai d'inactivité configurable avec valeur par défaut sécuritaire 15 min, documenter clairement impact sur clients MCP; ne change pas silencieusement les règles RC5 ni les décisions non approuvées. […] AUCUN flash, sauvegarde physique, fusion, publication de release ou changement privilégié sans autorisation distincte. »<br>— received on 2026-12-18 as relayed text</blockquote>
+<p>Loop 022's report had asked one question before all others: may the server stop under a quiet agent? RC5 never stops it. The answer came as a direction: make it a setting, keep 15 minutes as the safe default, and say plainly what it means for an agent.</p>
+
+<h2>What was received, and what was not</h2>
+<p>The message asks to check before writing anything down. Checked on 2026-12-18 in three places: the Second Brain (every proposal of this stream still waits), draft pull request #18 (no comment, no review) and <code>DECISIONS.md</code>.</p>
+<table>
+  <tr><th>Decision</th><th>Received from the owner</th><th>Recorded as</th></tr>
+  <tr><td>D-051, RC6 is 0.7.0, RC5 plus the portal</td><td>nothing</td><td>assumed, unchanged</td></tr>
+  <tr><td>D-052, the page as a committed gzip file</td><td>nothing</td><td>assumed, unchanged</td></tr>
+  <tr><td>D-053, the Web portal screen</td><td>nothing</td><td>proposed, unchanged</td></tr>
+  <tr><td>D-054, the idle stop</td><td><strong>a direction</strong>: configurable, 15 minutes by default, the effect on MCP clients documented</td><td>the direction is his; the choices offered, where the setting is kept and the sentence for agents are proposed</td></tr>
+  <tr><td>D-055, the app description left alone</td><td>nothing</td><td>proposed, unchanged</td></tr>
+  <tr><td>D-056, recovery after a power cut</td><td>nothing</td><td>assumed, unchanged</td></tr>
+</table>
+<p>No decision is marked confirmed in this loop.</p>
+
+<h2>For an agent, before and after</h2>
+<table>
+  <tr><th></th><th>RC5, on the owner's reader</th><th>Loop 022 (replaced)</th><th>This loop</th></tr>
+  <tr><td>The server stops by itself</td><td>never</td><td>after 15 quiet minutes, always</td><td>after the owner's setting: 15 minutes by default, 30, 60 or 120 minutes, or never</td></tr>
+  <tr><td>An agent that calls less often than that</td><td>still finds the server while the screen is open</td><td>finds no server</td><td>finds no server, unless the owner chose a longer time or none</td></tr>
+  <tr><td>What the agent is told</td><td>nothing</td><td>nothing</td><td>the rule of the moment, in the <code>instructions</code> of <code>initialize</code></td></tr>
+  <tr><td>To reach the reader again</td><td>the owner opens Pocket Brain</td><td>the same</td><td>the same; the token still works, nobody pairs again</td></tr>
+  <tr><td>Who can change the rule</td><td>nobody</td><td>nobody: a constant</td><td>the owner, on the reader's screen only</td></tr>
+</table>
+<p><strong>By default RC6 still changes RC5's behaviour for agents.</strong> The difference is that it is now said on the screen, in the documents and to the agent itself, and that the owner can undo it in three taps.</p>
+
+<h2>What was built</h2>
+<ul>
+  <li><strong>The quiet time is a value that can change, and can be off.</strong> The library offers five choices: 15, 30, 60 and 120 minutes, and none. Anything else found in storage gives 15 minutes.</li>
+  <li><strong>The setting lives on the reader.</strong> One key in its own storage, next to the identity and the agents' tokens. It is read when the screen opens and written only when the owner changes it. RC5 does not read it.</li>
+  <li><strong>Only the screen changes it.</strong> The Ready menu gains « Automatic stop »; the list says under its title what the choice means for agents; the Ready screen shows the choice. The portal's code is handed only the right to say « somebody is at work », by its type, so no request can change the time; MCP has no tool for it.</li>
+  <li><strong>The agent is told.</strong> One sentence completes the server's <code>instructions</code>: when it stops by itself, and what to do when it no longer answers.</li>
+  <li><strong>The browser's session is untouched</strong>: its own 15 quiet minutes hold whatever the setting says, as the owner confirmed in Loop 014.</li>
+  <li><strong>The simulator does the same</strong>: <code>--idle-stop-minutes</code> at start, <code>idle &lt;minutes&gt;</code> while it runs, through the same rule as the reader.</li>
+  <li><strong>The image was built again</strong>: 5,846,832 bytes, +3,840 against Loop 022's, 706,768 under the gate. Same version 0.7.0, same tag <code>rc6</code>, same install: one write at <code>0x10000</code>.</li>
+</ul>
+
+<h2>What an agent reads</h2>
+<p>After the standing text about notes and permissions, with nothing chosen on the reader:</p>
+<blockquote>This server stops by itself after 15 minutes without an authenticated request; the owner sets that time on the reader. When it no longer answers, ask the owner to open Pocket Brain on the reader again; your token still works then, unless the owner revoked it.</blockquote>
+<p>With no automatic stop chosen:</p>
+<blockquote>This server runs until the owner leaves the Pocket Brain screen on the reader. When it no longer answers, ask the owner to open Pocket Brain on the reader again; your token still works then, unless the owner revoked it.</blockquote>
+
+<h2>Tried as the owner would</h2>
+<p>Nothing can be tried on the reader. The simulator was started with the command the development guide gives, an agent was paired with <code>tools/pb-pair.sh</code> as the README says, and <code>initialize</code> was called after each change of the setting. Codes and the pin are replaced by placeholders; the token is never shown.</p>
+<pre class="wrap">$ make sim SIM_ARGS=&quot;--idle-stop-minutes 15&quot;
+pbsim: automatic stop: 15 min.
+pbsim&gt; idle
+[device] Automatic stop: 15 min.
+pbsim&gt; pair
+$ tools/pb-pair.sh &#x27;&lt;the QR text&gt;&#x27; --name &quot;trial agent&quot; --out &lt;a scratch folder&gt;
+pbsim&gt; approve
+[device] Approved &quot;trial agent&quot; with read permission.
+pb-pair: exit 0
+$ curl … -d &#x27;{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;initialize&quot;,…}&#x27; https://localhost:8765/mcp   # instructions, after the standing text:
+  This server stops by itself after 15 minutes without an authenticated request; the owner sets that time on the reader. When it no longer answers, ask the owner to open Pocket Brain on the reader again; your token still works then, unless the owner revoked it.
+pbsim&gt; idle 60
+[device] Automatic stop: 1 h.
+$ curl … -d &#x27;{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;initialize&quot;,…}&#x27; https://localhost:8765/mcp   # instructions, after the standing text:
+  This server stops by itself after 60 minutes without an authenticated request; the owner sets that time on the reader. When it no longer answers, ask the owner to open Pocket Brain on the reader again; your token still works then, unless the owner revoked it.
+pbsim&gt; idle 0
+[device] Automatic stop: none.
+$ curl … -d &#x27;{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;initialize&quot;,…}&#x27; https://localhost:8765/mcp   # instructions, after the standing text:
+  This server runs until the owner leaves the Pocket Brain screen on the reader. When it no longer answers, ask the owner to open Pocket Brain on the reader again; your token still works then, unless the owner revoked it.
+pbsim&gt; idle 45
+[device] Automatic stop: 15 min.
+$ curl … -d &#x27;{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;initialize&quot;,…}&#x27; https://localhost:8765/mcp   # instructions, after the standing text:
+  This server stops by itself after 15 minutes without an authenticated request; the owner sets that time on the reader. When it no longer answers, ask the owner to open Pocket Brain on the reader again; your token still works then, unless the owner revoked it.
+pbsim&gt; revoke tk_&lt;id&gt;
+[device] Revoked tk_&lt;id&gt;.
+(token occurrences in the simulator&#x27;s log: 0)</pre>
+<p>The last change asks for 45 minutes, which is not offered: the simulator falls back to 15, as the reader would for an unknown stored value.</p>
+
+<h2>What the work found</h2>
+<ul>
+  <li><strong>The Ready menu was the right place, and it is one tap deeper than a key.</strong> The X4 Pro has no Confirm or Back key: every choice already goes through a menu opened by a tap. The setting is a fourth row there, then a list of five.</li>
+  <li><strong>A stored number is not trusted.</strong> The firmware keeps the setting as a 16-bit number; the rule that makes it safe takes a wider one, so that a value such as 65,566 cannot be cut down to 30 and accepted. A test holds that.</li>
+  <li><strong>The hint under the Ready screen named its choices</strong> (« agents or web portal ») and would have been wrong with a fourth. It now uses the text Pocket Habit already has, « Tap the screen for the menu »; one text of Loop 022 is removed.</li>
+  <li><strong>« The agent is told » has a limit.</strong> The sentence is in <code>instructions</code>, which a client reads at <code>initialize</code>. A client that connected before the owner changed the setting keeps the sentence it read. The stop itself follows the new setting at once.</li>
+  <li><strong>One deliberate fault of ten could not be applied at first</strong>: formatting had moved the line it looked for. It was written again and caught. A fault that cannot be applied proves nothing, so the script says so instead of counting it.</li>
+  <li><strong>Three builds, one image</strong>: the trial before the commit, the release from the clean commit and a second fresh folder give <code>c1943c59…b9d5b2</code>. The image does not depend on the commit; the manifest names it.</li>
+</ul>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
+  <tr><td><code>firmware/scripts/check-patches.sh</code></td><td class="r">passed</td><td>Every patched file is on the allowed list (5 files). The texts patch was applied to pristine copies of CrossPoint's two files and made again from them: the same lines.</td></tr>
+  <tr><td>A trial build of the working tree, <code>firmware/build.sh</code></td><td class="r">passed</td><td>Exit 0, no warning, 5,846,832 bytes, SHA-256 <code>c1943c59…b9d5b2</code>: made before the commit, and the same bytes as the release build made after it.</td></tr>
+  <tr><td><code>PB_RELEASE_UPGRADE_FROM=rc5 firmware/release.sh rc6</code> from the clean commit <code>ba100ed</code></td><td class="r">passed</td><td>Exit 0, 5,846,832 bytes under the 6,553,600 gate, SHA-256 <code>c1943c59…b9d5b2</code>; no warning in the log. The script's own <code>verify-release</code> step says « compatible with the X4 Pro ».</td></tr>
+  <tr><td>A second build in another fresh folder, <code>firmware/build.sh</code></td><td class="r">passed</td><td>Exit 0, no warning. <code>firmware.bin</code> and <code>firmware.elf</code> (<code>84125f9f…7245c7</code>) have the release build's digests. With the trial build that is three builds of the same sources in three folders, one image.</td></tr>
+  <tr><td><code>sha256sum -c SHA256SUMS</code> in the release folder</td><td class="r">passed</td><td>Five files of five.</td></tr>
+  <tr><td>Pocket Hub's checker on the folder, <code>verify-release</code> and <code>import-release</code></td><td class="r">passed</td><td><code>verify-release</code> exits 0 and says « compatible with the X4 Pro » with this image's digest; <code>import-release</code> into a scratch data folder says « release rc6 verified and kept as a local build ». Run with the Hub's code as it is on this branch (0.8.0, Loop 023), which refuses a manifest with an unknown field.</td></tr>
+  <tr><td>The image read with a script</td><td class="r">passed</td><td>The committed gzip page is in it once, at <code>0x131568</code>, and unpacks to <code>portal.html</code>. The 24-byte header and the description's text equal RC5's control build and the Loop 022 image; the description's ELF digest equals <code>sha256(firmware.elf)</code> and differs from Loop 022's. « Automatic stop », « Arrêt automatique », the key name <code>idle_min</code> and both sentences for agents are in it, and in neither earlier image; the Ready hint of Loop 022 is gone; <code>0.7.0</code> is in it and <code>0.6.0</code> is not.</td></tr>
+  <tr><td>Sections of the ELF files, <code>xtensa-esp32s3-elf-size -A</code></td><td class="r">passed</td><td>Against RC5: code +57,580 bytes, read-only data +50,512. Against Loop 022: code +2,700, read-only data +1,024, static RAM 0, code in RAM 0.</td></tr>
+  <tr><td>Third-party libraries of the builds, <code>ls .pio/libdeps/x4pro</code> compared</td><td class="r">passed</td><td>The same 32 entries in RC5's control build and in this one: no third-party library added or removed.</td></tr>
+  <tr><td><code>make test</code> (g++ 13, C++17, ASan and UBSan)</td><td class="r">passed</td><td>1,817 checks, 0 failures (test_core 55, test_mcp 215, test_memory 257, test_tls 49, test_ui 178, test_portal 911, test_hal_note_store 152); then 8, 19 and 12 tests of the Python tools and 18 Node tests of the page's logic (Node 20.20.2 here). Loop 022 had 1,749 checks: test_portal gained 62, test_mcp 6. New here: <code>test_idle_stop_setting</code>, the session test with no automatic stop, the timer attached to every contract replay, and <code>test_server_instructions</code>.</td></tr>
+  <tr><td>The new tests checked by breaking the code on purpose</td><td class="r">passed</td><td>10 faults of 10 make a test fail or stop the build: the default becomes 30 minutes; a stored value that is not offered (45) is accepted; a stored value is cut to 16 bits before it is compared; « none » counts as time run out; a change of the setting is not applied; a change of the setting forgets the quiet time already counted; the sentence for agents says « runs until » when the time is 15 minutes; the sentence drops what to do when the server no longer answers; the screen's label no longer shows hours; the server ignores the completed instructions. The unchanged copy passes. One fault could not be applied at the first run, because <code>make format</code> had moved the line it looked for; it was written again and run alone.</td></tr>
+  <tr><td><code>make e2e</code></td><td class="r">passed</td><td>« E2E PASS » (14 steps; the new step 3b calls <code>initialize</code> over pinned HTTPS and reads the sentence for 15 minutes, 2 hours, a value that is not offered and none) and « PORTAL E2E PASS » (20 steps, unchanged).</td></tr>
+  <tr><td><code>make lint</code>, <code>make tidy</code>, <code>make format-check</code>, <code>make scan</code></td><td class="r">passed</td><td>All four exit 0: strict compile with no warning, clang-tidy on 33 files with no finding, formatting as clang-format 19 writes it, and the public-safety scan (463 files clean, on the tree with this loop's documents).</td></tr>
+  <tr><td><code>make portal-page-firmware</code> and <code>make portal-page</code></td><td class="r">passed</td><td>Headless Chromium: 90 checks with the page as the firmware carries it, 89 with the page from its source file, 0 failures. The page did not change in this loop. Firefox, Safari and a phone were not tried.</td></tr>
+  <tr><td><code>make site</code></td><td class="r">passed</td><td>Exit 0, 94 files; the new devlog page is in it.</td></tr>
+  <tr><td>Pocket Hub's own tests, <code>make hub-test</code></td><td class="r">passed</td><td><code>make hub-test</code> on this branch's tree: 216 tests pass, 3 skipped; <code>git diff</code> on <code>hub/</code> against the Hub stream's head (<code>8a59d78</code>) is empty.</td></tr>
+  <tr><td>The automatic stop tried on the simulator as the development guide says</td><td class="r">passed</td><td>The simulator, started with the documented command, says « automatic stop: 15 min ». An agent paired with <code>tools/pb-pair.sh</code> reads the 15-minute sentence at <code>initialize</code>; after <code>idle 60</code> it reads 60 minutes; after <code>idle 0</code>, the « runs until » sentence; <code>idle 45</code>, which is not offered, gives 15 minutes. The token is not in the simulator's log. The trial agent was revoked at the end.</td></tr>
+  <tr><td>GitHub Actions on the pull request</td><td class="r">passed</td><td>Run 50378504895 on <code>af6488e</code> (pull request merge commit <code>fcaba13</code>): six jobs green. The firmware job built RC6 twice on GitHub's runner, in two folders: both builds give 5,846,832 bytes and the image this computer gives, <code>c1943c59…b9d5b2</code>, and the release folder's <code>firmware.elf</code> has the digest this computer gives; its <code>verify-release</code> step says « compatible with the X4 Pro ». Host job: 1,817 checks, 18 Node tests with Node 22.23.5, both end-to-end scripts. Three attempts were needed, for reasons outside the code: at the first, the two Pocket Hub jobs and the firmware job failed at checkout (the runner could not reach github.com at 20:08 UTC); at the second, the Windows job hung for 29 minutes while installing Node and was cancelled; at the third it passed. No file changed between the attempts.</td></tr>
+  <tr><td>The firmware's own wiring of the setting</td><td class="r">not_run</td><td>Compiled for the reader with no warning, and read. No test on a computer: <code>PocketBrainService</code> and <code>PocketBrainActivity</code> need the reader's NVS, HTTPS server and panel. The rule they call is the library's, which is tested, and the simulator runs the same calls in the same order.</td></tr>
+  <tr><td>A real MCP client program</td><td class="r">not_run</td><td><code>curl</code> made the <code>initialize</code> calls, as in the end-to-end script. No agent program was connected, so how a given client shows <code>instructions</code> to its model was not seen.</td></tr>
+  <tr><td>Anything on a reader</td><td class="r">not_run</td><td>Forbidden in this mission. RC6 never started on a reader; section 10 of docs/rc6-firmware.md lists what only a reader can show.</td></tr>
+</table>
+
+<h2>For Pocket Hub</h2>
+<ul>
+  <li><strong>The RC6 image changed.</strong> Loop 023 verified the folder of Loop 022, <code>928d8908…70ac07</code>. This loop's image is <code>c1943c59…b9d5b2</code>: same tag <code>rc6</code>, same version <code>0.7.0</code>, same manifest format, another digest (section 7). A Hub that kept the Loop 022 folder must import the new one to offer this build. The Hub's code pins no digest (<code>git grep 928d8908 -- hub</code> finds nothing): it reads the manifest of the folder it is given. Loop 023's documents and report are the Hub stream's and are left as written.</li>
+  <li>No file under <code>hub/</code> was changed. <code>make hub-test</code> on this branch's tree: 216 tests pass, 3 skipped; <code>git diff</code> on <code>hub/</code> against the Hub stream's head (<code>8a59d78</code>) is empty.</li>
+  <li>The portal's API is unchanged, and so is its page: the Hub's future portal client needs nothing new.</li>
+</ul>
+
+<h2>What is left</h2>
+<ul>
+  <li><strong>The owner's word</strong> on D-051 to D-056 and D-046 to D-050: none is confirmed. For D-054: are five choices the right ones, and is « none » wanted?</li>
+  <li><strong>Everything a reader can show</strong>, each step with the owner's go: that RC6 starts, the new menu row, its list and the Ready line on the panel, that a choice holds after a restart, and the rest of section 10 of <a href="../docs/rc6-firmware.md">docs/rc6-firmware.md</a>.</li>
+  <li>The setting cannot be reached on a board with keys, which has no menu; no such board is built today.</li>
+  <li>An MCP client program was not connected: how each client shows <code>instructions</code> to its model was not seen.</li>
+</ul>
+
+<p class="nav">Mission: <code>loops/022a-mission.md</code> · Report: <code>loops/022a-report.json</code></p>
+</main>
+</body>
+</html>
