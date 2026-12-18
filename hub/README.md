@@ -2,7 +2,7 @@
 
 The Desktop Hub of Pocket Brain: a page on your own computer (Windows or Linux) to see the reader and, in later versions, to back it up, restore it and install a firmware on it with your confirmation at every step.
 
-**The page of this version (0.5.0, Loop 019) never touches a device.** Only the terminal command `hardware` can, one phase at a time, after you type its phrase ([the real phases](#the-real-phases-terminal-only)). The readers on its bench are simulated, and the only way to "run" an operation is a dry run that lists the steps it would take. The page says so in every section, in a strip that never leaves the screen.
+**The page of this version (0.6.0, Loop 020) never touches a device.** Only the terminal command `hardware` can, one phase at a time, after you type its phrase ([the real phases](#the-real-phases-terminal-only)). The readers on its bench are simulated. Plans run dry, and [backups taken from the page](#taking-a-backup-from-the-page-simulated) go through the real executor with a simulated esptool. The page says so in every section, in a strip that never leaves the screen.
 
 **New in 0.4.0: firmware releases and an update assistant.** In Firmware, « Look on GitHub » lists the published releases of Pocket Brain and checks each one's manifest; « Download » brings one to this computer only after checking its size, SHA-256, image header and its fit to the X4 Pro. The update assistant then names eight checks (reader, firmware it runs, hardware, release, starting point, backup) and, when all pass, fills the dry-run rehearsal. A plan can now name only an image the Hub verified. See [firmware releases](#firmware-releases-and-the-update-assistant).
 
@@ -127,6 +127,52 @@ python -m pocket_hub import-release <folder> [--data-dir <folder>]
 
 `firmware/release.sh` runs the second and the first for you. No GitHub Release exists yet: publishing one is the owner's act ([docs/firmware-releases.md](../docs/firmware-releases.md) §4). The real install is written for approval in [docs/x4pro-update-procedure.md](../docs/x4pro-update-procedure.md) and is not run by this version.
 
+## Taking a backup from the page (simulated)
+
+In **Backups → Take a backup**:
+
+1. Choose a reader on the bench, and what the simulated reader does.
+2. Press **Check before the backup**. The Hub runs seven checks:
+   - the reader is on the bench;
+   - its port is free;
+   - it is an ESP32-S3 with 16 MB;
+   - esptool answers;
+   - the folder can be written, and only by you;
+   - there is room for two reads;
+   - no other backup is running.
+
+   When all pass, it shows the plan and its phrase.
+3. Type the phrase. **Start the backup** wakes up only when the phrase matches, and the Hub checks it again.
+4. The job runs in the Hub, one at a time. The page follows its four stages: flash id, first read, second read, then the checks.
+5. The result says what happened in a plain sentence, and the new backup appears in **Your backups**.
+
+**What the simulated reader can do:**
+
+| Choice | What happens |
+|---|---|
+| Works | A backup is kept and read-only. |
+| Unplugged during the second read | No file is kept. |
+| Gives two different reads | Both files are kept, read-only, and neither counts. |
+| Has another flash chip | It stops at the first step. |
+| Starts from the other app slot | The copy is kept, but it fails a check and cannot be used for a write. |
+
+**What is real:**
+
+- the plan, the phrase and the journal;
+- the executor (`esptool_exec.py`) and the backup checks (`dump.py`);
+- the files on disk, with their protection.
+
+**What is simulated:** the reader, and esptool (`SimulatedEsptool` starts no program and opens no port).
+
+**Where the files go:** `<data>/simulated/backups`. The terminal prints that folder at launch. It is never `<data>/backups`, where real backups go.
+
+**How the files are protected:**
+
+- the folder is private (0700 where modes exist);
+- names come from the clock, and nothing is overwritten;
+- kept files are read-only (on Windows, the read-only attribute);
+- the page never receives a file's bytes or its path.
+
 ## The real phases (terminal only)
 
 The procedure the owner approved (D-063, [docs/x4pro-update-procedure.md](../docs/x4pro-update-procedure.md)) runs from a Windows terminal, one phase per command. Each command prints the plan and asks for its phrase; anything else stops it before the reader is touched.
@@ -165,6 +211,7 @@ The list of readers is a simulation, chosen in the page (Device) or with `--scen
 | A new random key at every launch; every API call needs it | cookie (HttpOnly, SameSite=Strict) or `Authorization: Bearer` | `test_api_needs_token`, `test_token_is_random_per_launch` |
 | Other sites cannot drive it | `Host` check (421), `Origin` check (403), JSON only (415), strict CSP | `test_wrong_host_is_421`, `test_cross_origin_post_refused` |
 | The page cannot reach hardware; one module may run esptool | no `serial`, `esptool`, `ctypes`… import anywhere; `subprocess` only in `esptool_exec.py`, `run` with `shell=False`, five esptool commands, no erase or eFuse string; the page's executor is the dry run | `test_no_forbidden_import`, `test_programs_only_esptool_and_only_known_commands`, `test_only_dry_run_executor` |
+| The page's backups never reach a real reader; their files are protected | `backup_flow.py` uses `SimulatedEsptool`; the page's code may not name the real runner; read-only files apart from real ones; no path in answers | `test_the_page_never_reaches_a_real_esptool`, `tests/test_backup_flow.py`, the backup browser tests |
 | A real phase runs only after its phrase, stops at the first doubt | `hardware.py`, `esptool_exec.py`, `dump.py` | `tests/test_hardware.py` |
 | The registry is only read, in one place | `winreg` imported in `usb.py` only, with `OpenKey`, `EnumKey`, `EnumValue`, `QueryValueEx`, `KEY_READ`; no `open()`, no device path | `test_registry_is_only_read`, `test_no_forbidden_import` |
 | A real port carries no identifier and is never planned | `usb.list_ports` returns port, USB ids and a careful name; plans read the simulated bench only | `test_no_serial_number_or_instance_name_comes_out`, `test_a_real_port_can_never_be_planned`, `test_the_real_usb_list_is_read_only_asked_for_and_kept_apart` |
@@ -181,7 +228,7 @@ The list of readers is a simulation, chosen in the page (Device) or with `--scen
 
 ## The API, for the page only
 
-Every call needs the launch key. `GET /api/status`, `/api/devices`, `/api/scenarios`, `/api/journal`, `/api/rules`, `/api/usb`; `POST /api/scenario`, `/api/plans`, `/api/plans/{id}/confirm`, `/api/plans/{id}/execute`. `/api/rules` (new in 0.2.0) gives the operations that exist and their limits, so the page shows the Hub's numbers and not its own copy. `/api/usb` (new in 0.3.0) reads the real ports once per call; `/api/status` says whether it is offered (`usb_listing`: `read-only`, `unsupported` or `off`). New in 0.4.0: `GET /api/releases[?refresh=1]` (GitHub's list, checked), `GET /api/firmware` (verified releases here), `POST /api/releases/download` (`{tag}`), `POST /api/update/check` (`{device_id, tag, backup_sha256, backup_taken_at}`); `/api/status` adds `releases`: `github`, `local-only` or `off`.
+Every call needs the launch key. `GET /api/status`, `/api/devices`, `/api/scenarios`, `/api/journal`, `/api/rules`, `/api/usb`; `POST /api/scenario`, `/api/plans`, `/api/plans/{id}/confirm`, `/api/plans/{id}/execute`. `/api/rules` (new in 0.2.0) gives the operations that exist and their limits, so the page shows the Hub's numbers and not its own copy. `/api/usb` (new in 0.3.0) reads the real ports once per call; `/api/status` says whether it is offered (`usb_listing`: `read-only`, `unsupported` or `off`). New in 0.4.0: `GET /api/releases[?refresh=1]` (GitHub's list, checked), `GET /api/firmware` (verified releases here), `POST /api/releases/download` (`{tag}`), `POST /api/update/check` (`{device_id, tag, backup_sha256, backup_taken_at}`); `/api/status` adds `releases`: `github`, `local-only` or `off`. New in 0.6.0: `POST /api/backup/prepare` (`{device_id, outcome}`: checks, and a plan when all pass), `POST /api/backup/start` (`{plan_id, phrase}`, 202 with the job), `GET /api/backup/jobs/{id}`, `GET /api/backups` (records only); `/api/status` adds `backup`: `simulated` or `off`.
 
 ## Layout
 

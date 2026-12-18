@@ -434,3 +434,12 @@ input:disabled, select:disabled, textarea:disabled { border-style: dashed; color
   .hero-art { display: none; }
   .actions .btn { flex: 1 1 100%; }
 }
+
+/* Taking a backup (Loop 020) */
+.take-confirm, .take-job { display: grid; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 2px solid var(--ink); }
+.take-confirm h3, .take-job h3 { margin: 0; font-size: 1.05rem; }
+.take-confirm .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.stages li[data-state="running"] { font-weight: 700; border-style: double; border-width: 4px; }
+.stages li[data-state="waiting"] { opacity: .75; }
+.take-job .result[data-fail] { border-style: dashed; }
+.take-job:focus { outline: 3px solid var(--ink); outline-offset: 4px; }

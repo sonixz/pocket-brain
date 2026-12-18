@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from . import __version__
+from .backup_flow import BackupFlow
 from .devices import DEFAULT_SCENARIO, SCENARIOS, SimulatedSource
 from .esptool_exec import SubprocessRunner
 from .firmware import BadRelease, build_manifest, is_compatible, verify_folder, write_manifest
@@ -162,13 +163,16 @@ def _serve(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     try:
         usb = UsbLister.for_this_computer(enabled=not args.no_usb)
         catalogue = Catalogue(None if args.offline else HttpsTransport(), args.data_dir or default_data_dir())
-        server = HubServer(args.port, source, OperationsService(source=source), usb, catalogue)
+        ops = OperationsService(source=source)
+        backups = BackupFlow(source, args.data_dir or default_data_dir(), ops.journal)
+        server = HubServer(args.port, source, ops, usb, catalogue, backups)
     except OSError as err:
         print(f"pocket-hub: cannot listen on 127.0.0.1:{args.port}: {err.strerror or err}", file=sys.stderr)
         print("pocket-hub: try another port, for example --port 0", file=sys.stderr)
         return 2
     print(f"Pocket Hub {__version__} (simulated devices; hardware actions disabled)")
     print(f"Real USB ports: {USB_WORDS[usb.state]}")
+    print(f"Backups from the page: simulated reader and esptool, files in {backups.folder}")
     print(
         "Firmware releases: "
         + ("this computer only (--offline)" if args.offline else "GitHub Releases, read only, when you ask")

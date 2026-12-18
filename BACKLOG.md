@@ -48,6 +48,7 @@ In order. Items need the owner's go before they start. Device writes need a new 
     - ~~L018 · Firmware releases and the update assistant, non-destructive~~: done in Loop 018 (D-060 to D-063). Left from it:
         - ~~the owner's approval of the real procedure~~: approved on 2026-12-17 (D-063);
         - ~~the executor, native Windows, the release-draft workflow~~: built in Loop 019 (D-064 to D-066), not run. Left: install esptool on Windows and run `hardware identify`, then `backup`, then `flash`, each on the owner's go; the page showing the real phases (later); restore in the Hub (not planned);
+        - ~~a backup workflow from the page~~: built in simulation in Loop 020 (D-067). Left: the real reader from the page (a listed port and the real runner, on the owner's go); later, choosing and installing a GitHub RC from the page;
         - Hub-side backups: a « Backups » list of real dumps with their SHA-256, `flashimg` checks shown in the page;
         - the server's « found » words are English in the French page (the update checks);
         - signatures on releases (D-060 alternatives), if the trust in GitHub's HTTPS is not enough.

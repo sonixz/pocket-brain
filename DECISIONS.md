@@ -517,6 +517,28 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - D-035's « dry-run-only executor » becomes « dry run in the page; esptool in the terminal command, behind a typed phrase ».
   - Restore stays manual.
 
+## D-067 · The page takes backups through the real executor, with a simulated reader and esptool — proposed (2026-12-17); built in Loop 020
+- **Context:** the owner's directive of 2026-12-17: « permettre depuis l'interface Web locale du Hub de lancer un workflow de SAUVEGARDE firmware, avec état, précontrôles, confirmation explicite, journal, gestion des erreurs et fichiers de sortie protégés. Développe d'abord le branchement UI→backend en mode simulation/mocks … sans ouvrir COM ni effectuer de lecture matérielle réelle avant autorisation séparée ».
+- **Choice (proposed):** `hub/pocket_hub/backup_flow.py`.
+  - **Prechecks:** seven, in a fixed order: reader, free port, X4 Pro hardware, esptool, a private writable folder, room for two reads, no other job.
+  - **Plan and phrase:** the same rules as everywhere (`operations.py`).
+  - **The job:** one at a time, in a thread. It has four stages the page follows: flash id, first read, second read, checks.
+  - **The executor:** `EsptoolExecutor`, the same as the terminal command's. Its runner is `SimulatedEsptool`, product code that starts no program and opens no port. It answers like esptool 5.3.0 from a made-up 16 MB flash, and can fail in four named ways so that the page's error handling can be seen.
+  - **Protected files:**
+    - simulated files go to `<data>/simulated/backups`, never `<data>/backups`, where real ones go;
+    - folders are private (0700 where modes exist);
+    - names come from the clock, and nothing is overwritten;
+    - kept files and records are read-only (on Windows, the read-only attribute);
+    - an unfinished read leaves no file;
+    - the page gets records (name, size, SHA-256, checks), never bytes or paths, and no message carries a path.
+  - **The journal is shared** with the page's plans, now behind a lock.
+- **Alternatives:**
+  - A fake in the browser only: it would test nothing of the backend.
+  - A dry run with made-up results: it would not exercise the executor, the checks or the files.
+  - The real reader from the page: it needs the owner's separate go.
+- **Consequences:**
+  - Going real from the page later means swapping two parts: the device source (a listed real port) and the runner (`SubprocessRunner`). A safety test now forbids the page's code from naming the real runner, so that swap must be a visible, reviewed change.
+
 ## D-066 · A `release-draft` workflow makes draft pre-releases; the owner publishes by hand — decided by the owner (2026-12-17); built in Loop 019, never run
 - **Choice:** `.github/workflows/release-draft.yml`.
   - **How it starts.** By hand only (`workflow_dispatch`), from `main` only.

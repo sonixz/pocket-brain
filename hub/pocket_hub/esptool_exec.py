@@ -26,7 +26,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import stat
 import subprocess
 import time
 from collections.abc import Callable, Sequence
@@ -81,6 +83,11 @@ def parse_flash_id(output: str) -> dict[str, str]:
     return found
 
 
+def protect(path: Path) -> None:
+    """Read-only for everyone (on Windows: the read-only attribute). A kept backup is never rewritten."""
+    os.chmod(path, stat.S_IREAD)
+
+
 def file_sha256(path: Path) -> tuple[int, str]:
     digest, size = hashlib.sha256(), 0
     with path.open("rb") as handle:
@@ -109,6 +116,8 @@ class EsptoolExecutor:
         self.image_for = image_for
         self.clock = clock
         self.done: list[str] = []
+        # Told the name of each esptool command just before it starts (the page shows progress).
+        self.on_step: Callable[[str], None] | None = None
 
     # --- the commands, all of them ------------------------------------------------------------
 
@@ -128,6 +137,8 @@ class EsptoolExecutor:
 
     def _step(self, name: str, argv: list[str]) -> RunResult:
         self.done.append(name)
+        if self.on_step is not None:
+            self.on_step(name)
         return self.runner.run(argv, TIMEOUT_S[argv[len(self.esptool) + 8]])
 
     def version(self) -> RunResult:
@@ -150,7 +161,9 @@ class EsptoolExecutor:
                 "restore_not_built", "Restore is not built into the Hub: follow docs/flash-procedure.md §4b."
             )
         except OSError as err:
-            return self._stop("file_error", f"A file could not be read or written: {err.strerror or err}.")
+            return self._stop(
+                "file_error", f"A file could not be read or written ({err.strerror or type(err).__name__})."
+            )
 
     def _result(self, code: str, message: str) -> ExecutionResult:
         return ExecutionResult(
@@ -184,7 +197,7 @@ class EsptoolExecutor:
         stop = self._flash_id("no-reset-stub")
         if stop:
             return stop
-        self.backups.mkdir(parents=True, exist_ok=True)
+        self.backups.mkdir(mode=0o700, parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime(self.clock()))
         first, second = self.backups / f"x4pro-{stamp}-a.bin", self.backups / f"x4pro-{stamp}-b.bin"
         size = f"{FLASH_SIZE:#x}"
@@ -195,12 +208,21 @@ class EsptoolExecutor:
                 "read-flash", self._argv("no-reset", after, "read-flash", "0x0", size, str(path))
             )
             if res.code != 0:
-                return self._stop("esptool_failed", f"read-flash failed (exit {res.code}).")
+                # An unfinished pair is of no use, and a half-written file must not pass for a backup.
+                for unfinished in (first, second):
+                    unfinished.unlink(missing_ok=True)
+                return self._stop(
+                    "read_failed",
+                    f"read-flash failed (exit {res.code}): was the reader unplugged? No file kept.",
+                )
         size_a, sha_a = file_sha256(first)
         size_b, sha_b = file_sha256(second)
         if (size_a, sha_a) != (size_b, sha_b) or size_a != FLASH_SIZE:
+            protect(first)
+            protect(second)
             return self._stop(
-                "reads_differ", f"The two reads differ: both files are kept in {self.backups} for a look."
+                "reads_differ",
+                "The two reads differ: both files are kept, read-only, in the backups folder for a look.",
             )
         second.unlink()
         checked = check_backup(first)
@@ -212,9 +234,10 @@ class EsptoolExecutor:
             "checks": checked["checks"],
             "ok": checked["ok"],
         }
-        (self.backups / f"{first.stem}.json").write_text(
-            json.dumps(record, indent=2) + "\n", encoding="utf-8"
-        )
+        record_path = self.backups / f"{first.stem}.json"
+        record_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        protect(first)
+        protect(record_path)
         if not checked["ok"]:
             failed = ", ".join(c["id"] for c in checked["checks"] if not c["ok"])
             return self._stop(

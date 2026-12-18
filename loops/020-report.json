@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-020",
+  "summary": "Pocket Hub 0.6.0: the local page takes a firmware backup end to end, in simulation, as the owner asked. Backups → Take a backup runs seven prechecks, shows the plan and its phrase, starts a job only after the exact phrase, follows four stages live, and ends with a plain result for each of five simulated outcomes; kept backups are listed. The backend is the real path (operations.py plan rules, EsptoolExecutor, dump.check_backup) with a simulated reader and SimulatedEsptool, which starts no program and opens no port. Files are protected: <data>/simulated/backups only, private folder, never overwritten, read-only, no file after an unfinished read, no path reaches the page. Tested on WSL and native Windows, and used for real on Windows with the README command in Chromium. No COM port opened, nothing read from the reader, nothing merged or published.",
+  "delivered": [
+    "hub/pocket_hub/backup_flow.py: prechecks, plan, one job at a time in a thread with stages, SimulatedEsptool with five outcomes, records listing.",
+    "esptool_exec.py: on_step progress callback; kept files read-only; unfinished reads leave no file (new code read_failed); no path in any message.",
+    "server.py: POST /api/backup/prepare, POST /api/backup/start (202), GET /api/backup/jobs/<id>, GET /api/backups; status.backup; Journal behind a lock.",
+    "Page: Take a backup panel (reader, simulated outcome, checks, plan with countdown, phrase-gated Start, live stages, result, Take another) and Your backups list, English and French; core.mjs view logic with Node tests.",
+    "Tests: tests/test_backup_flow.py (14), two Chromium tests, safety test keeping SubprocessRunner out of the page's code, page tests updated.",
+    "Docs: D-067 (proposed), ARCHITECTURE diagram and text, hub/README section and API, STATUS, BACKLOG, TRACKER, mission, devlog with three screenshots."
+  ],
+  "changedFiles": [
+    "ARCHITECTURE.md",
+    "BACKLOG.md",
+    "DECISIONS.md",
+    "STATUS.md",
+    "devlog/img/loop-020/backups-take-1280.png",
+    "devlog/img/loop-020/backups-take-failed-390-dark-fr.png",
+    "devlog/img/loop-020/windows-backups-take-fr.png",
+    "devlog/index.html",
+    "devlog/loop-020.html",
+    "hub/README.md",
+    "hub/pocket_hub/__init__.py",
+    "hub/pocket_hub/backup_flow.py",
+    "hub/pocket_hub/cli.py",
+    "hub/pocket_hub/esptool_exec.py",
+    "hub/pocket_hub/operations.py",
+    "hub/pocket_hub/server.py",
+    "hub/pocket_hub/web/app.js",
+    "hub/pocket_hub/web/core.mjs",
+    "hub/pocket_hub/web/index.html",
+    "hub/pocket_hub/web/strings.mjs",
+    "hub/pocket_hub/web/style.css",
+    "hub/tests/test_backup_flow.py",
+    "hub/tests/test_browser.py",
+    "hub/tests/test_safety.py",
+    "hub/tests/test_web_page.py",
+    "hub/tests/web/core.test.mjs",
+    "loops/020-mission.md",
+    "loops/020-report.json",
+    "loops/TRACKER.md"
+  ],
+  "decisions": [
+    "D-067 · The page takes backups through the real executor with a simulated reader and esptool; simulated files in <data>/simulated/backups; protected files. Proposed. Alternatives: browser-only fake; dry run with made-up results; the real reader (needs the owner's go)."
+  ],
+  "tests": [
+    {
+      "command": "PYTHONPATH=<playwright venv site-packages> python3 -m unittest discover -s tests -t . (WSL, hub/)",
+      "result": "passed",
+      "notes": "Ran 199 tests, OK (skipped=1: real registry, Windows only), Chromium included."
+    },
+    {
+      "command": "node --test tests/web/*.mjs",
+      "result": "passed",
+      "notes": "39 passed."
+    },
+    {
+      "command": "python -P -m unittest discover -s tests -t . (native Windows, Python 3.13)",
+      "result": "passed",
+      "notes": "Ran 199 tests, OK (skipped=2); read-only files and their cleanup on Windows included."
+    },
+    {
+      "command": "ruff format, ruff check, mypy (hub/); make scan; loop0 lint_diagrams",
+      "result": "passed",
+      "notes": "Clean; scan 354 files."
+    },
+    {
+      "command": "Real use, native Windows: python -m pocket_hub serve --port 0 --offline --data-dir <scratch>, then Chromium (fr-CA) through Take a backup",
+      "result": "passed",
+      "notes": "7 checks passed; backup kept; the 16 MB file and its record read-only on disk; no real backups folder created. Screenshot in the devlog."
+    },
+    {
+      "command": "CI on draft pull request #16",
+      "result": "passed",
+      "notes": "6 of 6 checks green (Hub on Ubuntu and Windows, lint and scan, firmware, CrossPoint, gitleaks)."
+    },
+    {
+      "command": "A real backup from the page or the terminal",
+      "result": "not_run",
+      "notes": "On purpose: the owner's directive requires a separate go before any COM port or real read."
+    }
+  ],
+  "blockers": [
+    "A real backup needs the owner's separate go.",
+    "Stacking: #16 on #15, #14, #12, #11, #9, #8; merging is the owner's, in order."
+  ],
+  "remainingWork": [
+    "The real reader from the page: a listed real port and the real runner, each a visible change behind the owner's go.",
+    "Later: choose and install a GitHub RC from the page.",
+    "Carried over: real backup and write phases (Loop 019); the server's « found » words in the French page; the Linux read-only USB list."
+  ],
+  "recommendedNextSteps": [
+    "The owner tries Backups → Take a backup on their Windows Hub (python -m pocket_hub serve) and says what to change.",
+    "Then decide whether the next loop brings the real reader to the page's backup (one listed port, real runner, same checks) and when to authorise the first real read."
+  ],
+  "reportedAt": "2026-12-17T23:30:00-05:00",
+  "submittedBy": "Claude Code (Opus 5.5), Agent Manager session f742e9aa « Pocket Brain — RC6 architecture + Desktop Hub — AUTO »",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  }
+}
