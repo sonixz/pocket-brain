@@ -1,7 +1,7 @@
 # Web portal on the reader: overview and constraints
 
-> Loops 014 and 016 · Last reviewed: 2026-12-17
-> A specification, a host-tested core and, since Loop 016, the portal's own page, tested on a computer against the simulator. **Nothing here runs on the reader yet**: no firmware file changed in these loops, and no command was sent to the device.
+> Loops 014, 016 and 022 · Last reviewed: 2026-12-18
+> A specification, a host-tested core, the portal's own page tested on a computer against the simulator and, since Loop 022, **a firmware that contains all of it** (RC6, version 0.7.0: [rc6-firmware.md](rc6-firmware.md)). **That firmware was built and checked on a computer only. Nothing here has run on the reader**: no command was sent to the device in any of these loops.
 > Each claim is marked **Established** (measured or read in the code, with its source), **Decided** (a design choice the owner confirmed on 2026-12-17, D-040 to D-045 in [DECISIONS.md](../DECISIONS.md); it may not be built yet), **Proposed** (a design choice waiting for the owner: D-046 to D-050), **Hypothesis** (believed, not checked) or **Unknown**.
 
 Companion documents: [API contract](web-portal-api.md) · [security](web-portal-security.md) · [data contract](web-portal-data.md) · [exchange format](exchange-format.md), the archive the portal and the Pocket Hub both read and write.
@@ -36,12 +36,12 @@ flowchart LR
 
 The diagram shows one server with two separate doors. An agent's token opens only `/mcp`; a portal session opens only `/portal`. The Desktop Hub (Loop 013, another work stream) can use either door: MCP as a paired agent, or the portal API as a program signed in with the same kind of code. Both doors end at the same files.
 
-## 2. How a session goes (decided; the page is built, the reader's screen is not)
+## 2. How a session goes (decided; the page is built; the reader's screen is built since Loop 022 and was never seen on the panel)
 
-1. On the reader the owner opens **Pocket Brain > Web portal**. The reader joins Wi-Fi, starts the server and shows an address, a QR code and an 8-character code, valid for 2 minutes.
+1. On the reader the owner opens **Pocket Brain > Web portal**. The reader joins Wi-Fi, starts the server and shows an address, a QR code, an 8-character code valid for 2 minutes, and the fingerprint of its certificate.
 2. On the phone or the computer the owner opens the address (or scans the QR code). The browser warns once that the reader's certificate is self-signed; see [security §2](web-portal-security.md#2-trusting-the-reader-the-certificate-question), this is the one real cost of the design.
 3. The owner types the code. The page is now signed in: it lists notes, opens one, saves an edit, shows and corrects the Pocket Habit history, imports a file after showing what it would do, exports the notebook, and brings back a version that was replaced or removed.
-4. After 15 minutes without a request, or when the owner leaves the screen on the reader, the session ends and the server and Wi-Fi stop.
+4. The session ends when the owner leaves the Web portal screen or chooses Disconnect, and after 15 minutes without a request. The server and Wi-Fi stop when he leaves Pocket Brain, and by themselves after 15 quiet minutes (in the firmware since Loop 022: the Web portal is one screen of Pocket Brain, next to the agents' screens, and all of them share the server).
 
 ```mermaid
 ---
@@ -66,12 +66,12 @@ The code proves that the person at the browser is the person holding the reader.
 
 ## 3. What is built, and what is not
 
-Everything marked built runs on a computer: in the host tests, in the simulator, and for the page in a headless browser. None of it is in the firmware.
+Everything marked built runs on a computer: in the host tests, in the simulator, and for the page in a headless browser. Since Loop 022 all of it is also compiled into the RC6 firmware image, which never ran on a reader (section 6).
 
 | Piece | State | Where |
 |---|---|---|
 | Login code, one session at a time, idle and absolute expiry | **Established**: built, host-tested (Loop 014) | `lib/pb_portal` `auth.hpp` |
-| Idle stop of the server (15 min) | **Established** as a tested component; **not wired** into the firmware | `IdleStop` in `auth.hpp` |
+| Idle stop of the server (15 min) | **Established** as a tested component; wired into the firmware in Loop 022 (D-054), **never run on a reader** | `IdleStop` in `auth.hpp`, `PocketBrainActivity` |
 | Request guard: Host, Origin, Sec-Fetch-Site; security headers; page policy with hashes | **Established**: built, host-tested, checked in headless Chromium | `guard.hpp` |
 | Note check before any write (path, size, UTF-8, front matter, Pocket Habit kinds) | **Established**: built, host-tested | `note_check.hpp` |
 | Routes: session, notes list/read/write, import check | **Established**: built, host-tested, driven by curl over pinned HTTPS against the simulator | `service.hpp`, `test/e2e/portal_e2e.sh` |
@@ -81,7 +81,7 @@ Everything marked built runs on a computer: in the host tests, in the simulator,
 | **The portal's own page**: notes and editor, conflicts, Pocket Habit history and correction, import, export, kept versions, English and French | **Established** on a computer (Loop 016): its logic by 18 Node tests, the page itself by 89 checks in headless Chromium against the simulator. Other browsers and a real phone: **Unknown** | `lib/pb_portal/web/portal.html`, `test/web/`, `test/e2e/portal_page_test.py` |
 | The exchange format, its reference tool and 22 example files | **Established** (Loop 016): the page and the tool give the same verdicts and write the same bytes | [exchange-format.md](exchange-format.md), `tools/pbexchange/`, `test/fixtures/exchange/` |
 | Import and export in the Pocket Hub | **Not built here**: it belongs to the Hub's work stream, which gets the format, the tool and the examples | [exchange-format.md §9](exchange-format.md#9-for-the-pocket-hub) |
-| Firmware: screen, QR code, routing in `PocketBrainService`, page in flash, removing a note on the card | **Not built**, by the owner's order for these missions | later loop, after the owner's go |
+| Firmware: screen, QR code, routing in `PocketBrainService`, page in flash, removing a note on the card | **Built in Loop 022** on the owner's go of 2026-12-18: compiled into the RC6 image. The card store is tested on a computer against a stand-in card; the screen and the routing are compiled and read. **Never run on a reader** | section 6, [rc6-firmware.md](rc6-firmware.md) |
 | Search, move, storage figures, emptying the trash | **Specified**, not built | [API §9](web-portal-api.md#9-specified-not-built) |
 
 ## 4. Constraints of the reader
@@ -121,21 +121,21 @@ What follows for the portal:
 - **Each request pays a handshake** unless the connection is kept or resumed. `keep_alive_enable` is off today; TLS session tickets are compiled in (`CONFIG_MBEDTLS_SERVER_SSL_SESSION_TICKETS=y`) but not switched on in the server's configuration. **Proposed**: measure both on the reader before choosing; 0.45 s per click is usable but not pleasant.
 - **A browser may spend two handshakes on one request.** Seen on 2026-12-17 in the simulator: with headless Chromium set to ignore the certificate error, each of its 5 requests was preceded by a handshake that the browser itself abandoned with a fatal alert; the 2 curl requests of the same run had none. **Established** as an observation (`make sim`, simulator log); the cause and the behaviour of a browser where a person accepted the warning are **unknown**. On the reader an abandoned handshake costs time and holds the only connection, so this is to be watched in the first trial.
 - **Bodies live in PSRAM.** A write of a 64 KB note is a JSON body of up to 132 KB, parsed into about as much again. The service already makes `malloc` prefer PSRAM during a request (`PreferPsram`). **Hypothesis**: this is comfortable (under 0.5 MB against 7.3 MB free); to be measured.
-- **Request headers.** The server refuses a request whose header lines together exceed `max_req_hdr_len`, 1,024 bytes as built (`CONFIG_HTTPD_MAX_REQ_HDR_LEN`), with status 431. **Established** from the ESP-IDF v5.5 source (`httpd_parse.c`: headers are received into one buffer limited to that size). Headless Chromium 159 sent between 448 and 765 bytes per request to the portal (**Established**: `test/e2e/portal_browser_probe.py`, 2026-12-17). That fits, with about 260 bytes to spare; Firefox, Safari and phone browsers were **not measured**. **Proposed**: set `max_req_hdr_len` to 2,048 when the portal goes into the firmware; it is a field of the server's configuration, the buffer grows only when a request needs it, and no SDK option has to change.
-- **Headers the firmware passes on.** The service reads only an allow-list of request headers. The portal needs four more: `host`, `cookie`, `x-pb-csrf`, `sec-fetch-site`. The server sends at most 8 extra response headers per answer by default (`max_resp_headers`; the content type is set apart); the portal's answers carry at most 5. **Established** from the code; to be re-counted at integration.
+- **Request headers.** The server refuses a request whose header lines together exceed `max_req_hdr_len`, 1,024 bytes as built (`CONFIG_HTTPD_MAX_REQ_HDR_LEN`), with status 431. **Established** from the ESP-IDF v5.5 source (`httpd_parse.c`: headers are received into one buffer limited to that size). Headless Chromium 159 sent between 448 and 765 bytes per request to the portal (**Established**: `test/e2e/portal_browser_probe.py`, 2026-12-17). That fits, with about 260 bytes to spare; Firefox, Safari and phone browsers were **not measured**. **Built in Loop 022**: the firmware sets `max_req_hdr_len` to 2,048; it is a field of the server's configuration, the buffer grows only when a request needs it, and no SDK option changed. Whether 2,048 is enough for every browser is **unknown** until tried.
+- **Headers the firmware passes on.** The service reads only an allow-list of request headers. The portal needs four more: `host`, `cookie`, `x-pb-csrf`, `sec-fetch-site`; the firmware passes them since Loop 022. The server sends at most 8 extra response headers per answer by default (`max_resp_headers`; the content type is set apart); the portal's answers carry at most 5 (the four security headers and one of `Content-Encoding`, `Set-Cookie`, `Retry-After`, `Allow`, `WWW-Authenticate`). **Established** from the code, counted again at integration.
 
 ### 4.3 The card
 
 - Notes are files on a FAT card. Replacing a file is **not atomic** there: the reader writes `<name>.tmp`, removes the old file, renames (`HalNoteStore.cpp`). A power cut between the last two steps leaves only the `.tmp`. **Established** from the code.
 - The portal therefore never replaces a note without first keeping the replaced version under `.pocketbrain/history/` ([data contract §5](web-portal-data.md#5-what-a-replace-keeps)), and reports a failure of that copy as a failure of the whole write. **Established** in `lib/pb_portal`, tested with a store that refuses writes.
-- The portal must run the same `.tmp` recovery the Pocket Habit screen runs for the day note, for the note it is about to replace. **Proposed** for the firmware integration; today `HalNoteReplacer::recover` is called only for the day note.
+- A note left under its temporary name must come back by itself. **Built in Loop 022** (D-056), wider than first planned: the firmware's store puts such a note back when it lists a folder, and for the one path when it reads or creates a note. Recovery only before a replace would not do: a note that is not listed cannot be opened to be replaced. A note being created now has its own temporary suffix (`.part`), so a half-written new note is never taken for a whole one. **Not run on a reader.** The store's own file is tested on a computer since Loop 022 (`test/host/test_hal_note_store.cpp`): it is compiled against a stand-in for the card that cuts the power after each step of a replace, a create and a remove, and that can be full. After every cut the note is whole, the old text or the new one. The stand-in is not SdFat and not a card: what a real card does at a cut stays to be seen.
 - Listing is bounded: 4,000 notes per call to the store, as for MCP. A larger card is reported as `truncated`. **Established**.
 - Card speed for a 64 KB write is **Unknown** (not measured on the reader).
 
 ### 4.4 Power and the screen
 
-- Today the server runs as long as the Pocket Brain screen is open and keeps the reader awake; it has **no idle stop**. **Established** from `PocketBrainActivity.cpp`.
-- **Decided** (D-042; the wiring in the firmware is not built): one idle timer for the whole server, 15 minutes, fed by a successful sign-in, by each request of a signed-in session, by each MCP call with a valid token and by a key press on the screen; when it runs out the server and Wi-Fi stop and the reader may sleep. Unauthenticated traffic does not feed it, so a scanner on the network cannot keep the reader awake. `IdleStop` and its use by `PortalService` are built and tested; the simulator shows the behaviour (`--idle-stop-s`).
+- Up to RC5 the server runs as long as the Pocket Brain screen is open and keeps the reader awake; it has **no idle stop**. **Established** from RC5's `PocketBrainActivity.cpp`. RC6 adds the stop below.
+- **Decided** (D-042), **wired into the firmware in Loop 022** (D-054, not run on a reader): one idle timer for the whole server, 15 minutes, fed by a successful sign-in, by each request of a signed-in session, by each MCP call with a valid token and by a key press on the screen; when it runs out the Pocket Brain screen closes as when the owner leaves it: the server and Wi-Fi stop and the reader may sleep. Unauthenticated traffic does not feed it, so a scanner on the network cannot keep the reader awake. `IdleStop` and its use by `PortalService` are built and tested; the simulator shows the behaviour (`--idle-stop-s`).
 - Pocket Habit and the server are never open together (they are different entries of the same menu). **Established**. So the portal cannot fight the Pocket Habit screen over the day note while both run; it can still replace a day note the screen will read later, which is the intended way to correct an entry.
 
 ## 5. Where the page lives
@@ -162,17 +162,22 @@ The page is one HTML file. Two places can hold it:
 - **It asks the reader one thing at a time**, because the reader serves one connection at a time, and shows what it is waiting for.
 - **Why not a framework**: a build step would put between the repository and the reader a file nobody reads, and tools the firmware build does not have. The cost is a long file (about 2,350 lines); the limit is that the page shows a note as its Markdown source, with no rendered view.
 
-## 6. What the firmware integration will need
+## 6. The firmware integration (Loop 022)
 
-Listed so the next loop can be planned; none of it is done.
+Built in Loop 022 as firmware 0.7.0 (RC6). **Compiled and checked on a computer; never run on a reader.** The audit of the build, its sizes and its release folder are in [rc6-firmware.md](rc6-firmware.md).
 
-1. Copy `lib/pb_portal` into the firmware build (`firmware/build.sh` copies five libraries today).
-2. In `PocketBrainService`: route paths under `/portal` to `PortalService`; pass `host`, `cookie`, `x-pb-csrf`, `sec-fetch-site`; raise `max_req_hdr_len`; fill the list of the reader's own names (`pocketbrain.local:8765` and its current IP address with the port).
-3. A **Web portal** entry and screen: address, QR code with the code after `#`, the code in large type, a "disconnect" button, the time left.
-4. A small addition to `MemoryEngine` so the search index follows a note the portal wrote (`NoteIndexer`), instead of rebuilding the index.
-5. `.tmp` recovery before a replace; creation of `.pocketbrain/history/` and `.pocketbrain/trash/` by the store; a `NoteRemover` for the card (the firmware's store cannot remove a note today, so the page shows no "move to the trash" until it can: `delete` is absent from `features`).
-6. The page, `lib/pb_portal/web/portal.html`, gzip, with its policy hashes computed at build time by `page_from_html`.
-7. Measurements on the reader, each needing the owner's go: RAM during a 64 KB write, time per request with and without session tickets, behaviour of three browsers, header sizes of real browsers.
+| What section 6 asked for | State after Loop 022 | Where |
+|---|---|---|
+| Copy `lib/pb_portal` into the firmware build | **Built** | `firmware/build.sh` |
+| Route `/portal` to `PortalService`; pass `host`, `cookie`, `x-pb-csrf`, `sec-fetch-site`; raise `max_req_hdr_len`; the reader's own names | **Built**: 2,048 bytes of headers; the names are `pocketbrain.local:8765` and the reader's IP address with the port; each door has its own body limit | `PocketBrainService.cpp` |
+| A Web portal entry and screen | **Built** (D-053): code in large type, address, QR code with the code after `#`, the certificate's SHA-256 fingerprint to compare with the browser's (D-041), « not for a public Wi-Fi », sign-in status, minutes left, new code, disconnect; leaving the screen closes the code and signs the browser out (D-042). English and French | `PocketBrainActivity.cpp`, `patches/0003` |
+| The search index follows a note the portal wrote | **Built and host-tested**: `MemoryEngine::note_written` and `note_removed`, one note at a time; after each write, restore and delete the search answers what a full rebuild answers | `lib/pb_memory`, `engine_indexer.hpp`, `test_memory`, `test_portal` |
+| `.tmp` recovery; the history and trash folders; a remover for the card | **Built** (D-056): recovery in list, read and create; folders made on first use; `HalNoteRemover`. `-DPB_PORTAL_TRASH=0` builds a portal without the trash | `HalNoteStore.cpp` |
+| The page, gzip, with its policy hashes | **Built and tested** (D-052): the committed gzip file is checked against the page, then embedded with the two hashes; the image contains those bytes once; the simulator serves them and the browser test passes against them | `tools/pbportal/embed_page.py`, `make portal-page-firmware` |
+| The idle stop (D-042) | **Built** (D-054) | `PocketBrainService.cpp`, `PocketBrainActivity.cpp` |
+| Measurements on the reader | **Not done**: each needs the owner's go. RAM with the portal open and during a 64 KB write, time per request, three browsers, header sizes of real browsers, the screen's layout, a power cut during a replace | [rc6-firmware.md](rc6-firmware.md) §10 |
+
+What the integration did **not** do: keep connections open or switch TLS session tickets on (each request still pays a handshake; to be measured first), change any SDK option or partition, or change the image's app description (D-055).
 
 ## 7. Working next to the Desktop Hub
 
@@ -185,6 +190,14 @@ The Desktop Hub (Loop 013, a work stream that runs in parallel) and this portal 
 - The Hub's files and branch are not touched from here.
 
 ## 8. Evidence
+
+Loop 022, 2026-12-18, on a computer only: the portal inside the firmware image. The checks and their results are in [rc6-firmware.md](rc6-firmware.md) §9. In short:
+
+- The image compiles, fits under the size gate and is the same bytes from two builds.
+- The page bytes inside the image are the committed gzip file, which unpacks to `portal.html`.
+- The same library and the same page bytes pass `make test`, `make e2e` (20 portal steps: step 19 on the embedded page, step 20 on the certificate's fingerprint) and the browser test (`make portal-page-firmware`, 90 checks).
+- The firmware's card store passes a host test with simulated power cuts.
+- **Nothing ran on a reader.** The server's wiring and the reader's screen were compiled and read.
 
 Loop 016, 2026-12-17, on a computer only:
 
@@ -210,7 +223,7 @@ Loop 014, 2026-12-17, host only:
 | `test/e2e/portal_browser_probe.py` | 24 checks pass in headless Chromium 159 (optional tool, not in CI) |
 | Device | not touched |
 
-Full commands and figures are in `loops/014-report.json`, `loops/016-report.json`, `devlog/loop-014.html` and `devlog/loop-016.html`.
+Full commands and figures are in `loops/014-report.json`, `loops/016-report.json`, `loops/022-report.json`, `devlog/loop-014.html`, `devlog/loop-016.html` and `devlog/loop-022.html`.
 
 ## 9. Try it in the simulator
 

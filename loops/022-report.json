@@ -1,0 +1,216 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-022",
+  "summary": "Loop 022 puts the RC6 web portal into the X4 Pro firmware and makes a release folder for it. RC6 is RC5 plus the portal: the same pinned CrossPoint and SDK, the same partitions, the same install (one app image at 0x10000). Firmware 0.7.0, tag rc6, image 5,842,992 bytes, 710,608 under the size gate, SHA-256 928d8908938c22b7c1136427d6cb0ff5cc0d9f4bc1154a89772dc4f56770ac07. Two builds in two folders gave the same image and the same ELF file; CI built it twice on GitHub's runner and got the same image digest and the same ELF digest as this computer (run 50343724539). The release folder passes Pocket Hub's own verify-release and import-release. The portal's library and the page bytes that are in the image pass the host tests, the simulator's curl script and a headless-browser test. Nothing was flashed and nothing was sent to a reader: no backup, erase, reset, eFuse or serial port, no GitHub Release, no tag, no merge. RC6 has never run on a reader, so it is installable in the sense of the release contract (a verified image for the right hardware and slot) and is not known to work: the server's wiring and the new screen were compiled and read, never run. Of the firmware-only code, the card store alone is tested on a computer, against a stand-in for the card that cuts the power at every step of a write. No file under hub/ was changed. Six decisions, D-051 to D-056, are proposed or assumed and wait for the owner; D-054 changes RC5's behaviour for agents (the server stops after 15 quiet minutes).",
+  "delivered": [
+    "The portal in the firmware's server (firmware/overlay/src/pocketbrain/PocketBrainService.cpp): a second door, /portal, next to /mcp on the same HTTPS server, with its own body limit (132,096 bytes), a request-header limit of 2,048 bytes, the headers the portal needs, mDNS portal=/portal, and a body that stops arriving dropped after three silent waits.",
+    "The page in the image: lib/pb_portal/web/portal.html.gz committed (42,742 bytes for a page of 151,888), tools/pbportal/embed_page.py (unpack, compare, hash, write a source file), pb::portal::kEmbeddedPage and page_from_embedded; pbsim serves the same bytes with --portal-page @firmware.",
+    "A Web portal state in the Pocket Brain screen (PocketBrainActivity): menu entry, one-time code in large type, address, QR code, « not for a public Wi-Fi », the certificate's SHA-256 fingerprint (D-041), sign-in status, minutes left, New code, Disconnect; leaving the screen ends the session (D-042); ten new texts in English and French (patch 0003).",
+    "lib/pb_tls: certificate_fingerprint and fingerprint_lines, checked against OpenSSL in test_tls; pbsim prints the fingerprint and portal_e2e.sh step 20 compares it with the certificate it serves.",
+    "The idle stop: 15 quiet minutes end the server and close the screen; a signed-in request, a valid agent request and a key press count as activity.",
+    "lib/pb_memory: MemoryEngine::note_written and note_removed, and pb::portal::EngineIndexer, so the search index follows the portal's writes without re-reading the card; host tests compare each step with a fresh rebuild.",
+    "The card store (HalNoteStore): HalNoteRemover, recovery of a note left under its temporary name in list, read and create, and a separate temporary name (.part) for a note being created.",
+    "test/host/test_hal_note_store.cpp and test/host/fake_hal: the firmware's own HalNoteStore.cpp compiled for the host against a stand-in for the card that can be full and can cut the power after any number of changes; 152 checks, in make test and make lint.",
+    "The release: version 0.7.0, firmware/crosspoint.lock build date 2026-12-18, firmware/release.sh default tag rc6, CI job crosspoint builds the rc6 folder with PB_RELEASE_UPGRADE_FROM=rc5 and uploads it as a workflow artifact.",
+    "A release folder made here from the clean commit 840350b: firmware.bin, firmware.elf, build-info.json, the source bundle, pocket-brain-firmware.json (format pocket-brain-firmware/1, upgrade_from rc5, offset 0x10000, provenance) and SHA256SUMS. It is a local folder: not committed, not published.",
+    "docs/rc6-firmware.md: what RC6 is made of, dependencies, flash and RAM, behaviour changes, the artifact and how to verify it, the answer to the Hub stream's list, what was checked, and the ten things only a reader can show.",
+    "Documents brought up to date: DECISIONS.md (D-051 to D-056), firmware/README.md, docs/web-portal.md, docs/firmware-releases.md, docs/rc6-readiness.md (a dated note; the Hub stream's text unchanged), docs/development.md, docs/third-party-licenses.md, ARCHITECTURE.md, STATUS.md, BACKLOG.md, loops/TRACKER.md, devlog/loop-022.html."
+  ],
+  "changedFiles": [
+    ".gitattributes",
+    ".github/workflows/ci.yml",
+    "ARCHITECTURE.md",
+    "BACKLOG.md",
+    "DECISIONS.md",
+    "Makefile",
+    "STATUS.md",
+    "devlog/img/loop-022/embedded-page.png",
+    "devlog/index.html",
+    "devlog/loop-022.html",
+    "docs/development.md",
+    "docs/firmware-releases.md",
+    "docs/rc6-firmware.md",
+    "docs/rc6-readiness.md",
+    "docs/third-party-licenses.md",
+    "docs/web-portal-security.md",
+    "docs/web-portal.md",
+    "firmware/README.md",
+    "firmware/build.sh",
+    "firmware/crosspoint.lock",
+    "firmware/overlay/src/activities/network/PocketBrainActivity.cpp",
+    "firmware/overlay/src/activities/network/PocketBrainActivity.h",
+    "firmware/overlay/src/pocketbrain/HalNoteStore.cpp",
+    "firmware/overlay/src/pocketbrain/HalNoteStore.h",
+    "firmware/overlay/src/pocketbrain/PocketBrainService.cpp",
+    "firmware/overlay/src/pocketbrain/PocketBrainService.h",
+    "firmware/patches/0003-i18n-pocket-brain-strings.patch",
+    "firmware/release.sh",
+    "lib/pb_mcp/include/pb/mcp/server.hpp",
+    "lib/pb_memory/include/pb/memory/engine.hpp",
+    "lib/pb_memory/src/engine.cpp",
+    "lib/pb_portal/include/pb/portal/engine_indexer.hpp",
+    "lib/pb_portal/include/pb/portal/page_data.hpp",
+    "lib/pb_portal/src/service.cpp",
+    "lib/pb_portal/web/portal.html.gz",
+    "lib/pb_tls/include/pb/tls/identity.hpp",
+    "lib/pb_tls/src/identity.cpp",
+    "loops/022-mission.md",
+    "loops/022-report.json",
+    "loops/TRACKER.md",
+    "test/e2e/portal_e2e.sh",
+    "test/e2e/portal_page_test.py",
+    "test/host/fake_hal/HalStorage.h",
+    "test/host/fake_hal/util/TaskWatchdog.h",
+    "test/host/test_hal_note_store.cpp",
+    "test/host/test_memory.cpp",
+    "test/host/test_portal.cpp",
+    "test/host/test_tls.cpp",
+    "test/tools/test_embed_page.py",
+    "tools/pbportal/embed_page.py",
+    "tools/pbsim/pbsim.cpp"
+  ],
+  "decisions": [
+    "D-051 (assumed): RC6 is firmware 0.7.0, RC5 plus the web portal and nothing else; tag rc6, upgrade_from rc5, build date 2026-12-18. The RC5 anomalies of BACKLOG item 16 are not folded in.",
+    "D-052 (assumed): the page is committed as a gzip file and checked against the page at every build; nothing is compressed at build time, so the image does not depend on the zlib installed.",
+    "D-053 (proposed): the portal is a state of the Pocket Brain screen; the QR code carries the reader's IP address and the code after '#'. Leaving that screen ends the browser's session, as the confirmed D-042 says. The layout was never seen on the panel.",
+    "Corrected during the loop: the first build (commit 25e1b9e) missed two confirmed rules. It kept a signed-in browser signed in when the owner went back to the Ready screen, against D-042 (fixed in e8a8821); and its screen showed no certificate fingerprint, against D-041 (added in 840350b, with « Not for a public Wi-Fi »). Both were found by reading the confirmed decisions against the firmware after a first release folder had been made; the release was built again from the corrected sources. The first folder's digest (cec46586…f42049) is not RC6's.",
+    "D-054 (assumed from D-042): the idle stop closes the Pocket Brain screen and so the whole server, agents included. This changes RC5's behaviour for an agent that calls less often than every 15 minutes.",
+    "D-055 (proposed): the image's app description is left as the SDK wrote it; the version is in the manifest and in the reader's answers. Found while checking: the description holds the SHA-256 of the build's ELF file, which is in each manifest, so a backup's first bytes already tell two releases apart.",
+    "D-056 (assumed): a note left under its temporary name by a power cut is put back when the card is listed, read or written; a note being created uses .part.",
+    "Chosen during the build: the trash of D-049 (still a proposal) is in the image, and one build flag (PB_PORTAL_TRASH=0) makes an image without it; that variant compiles and is not the release.",
+    "Chosen during the build: firmware/release.sh and the CI job, which the Hub stream wrote, were changed in one place each (the tag rc6 and its starting point rc5); no file under hub/ was changed.",
+    "Kept from the directive: no session was started, Agent A's worktree and branches were only read, nothing was published or merged."
+  ],
+  "tests": [
+    {
+      "command": "bash firmware/build.sh <work> on the unchanged merged tree (control, before any change)",
+      "result": "passed",
+      "notes": "Exit 0; firmware.bin 5,738,624 bytes, SHA-256 38d2d568cac421d6e140cc3c55a5d5d3e9657d22d322688f6bca9a8b976cac26: RC5's own digest."
+    },
+    {
+      "command": "PB_RELEASE_UPGRADE_FROM=rc5 bash firmware/release.sh rc6 <fresh work folder>, from the clean commit 840350b",
+      "result": "passed",
+      "notes": "Exit 0 in 10 min 37 s; firmware.bin 5,842,992 bytes (gate 6,553,600), SHA-256 928d8908938c22b7c1136427d6cb0ff5cc0d9f4bc1154a89772dc4f56770ac07; firmware.elf e825bb3f2f64916a1124b3414feabe6d1a3728eda573b10083e398cc8416d60e; no compiler warning line and no object taken from a cache in the log; the script's verify-release step: every check ok, « compatible with the X4 Pro »."
+    },
+    {
+      "command": "bash firmware/build.sh <another fresh work folder>, tree with later document edits",
+      "result": "passed",
+      "notes": "Exit 0; the same firmware.bin and the same firmware.elf digests as the release build; no object taken from a cache."
+    },
+    {
+      "command": "PLATFORMIO_BUILD_FLAGS=-DPB_PORTAL_TRASH=0 bash firmware/build.sh <fresh work folder>",
+      "result": "passed",
+      "notes": "Exit 0 in a fresh folder; 5,842,976 bytes, 12 bytes less code than the release, SHA-256 1be87cdc2f60b820a21367f2653259a2a736015c1a2cf93821689d0712c88396. It is not the release. That a portal without a remover offers no delete is shown by test_portal (a service with no remover lists four features)."
+    },
+    {
+      "command": "sha256sum -c SHA256SUMS; python3 -m pocket_hub verify-release <folder>; python3 -m pocket_hub import-release --data-dir <scratch> <folder>",
+      "result": "passed",
+      "notes": "Five files of five OK; verify-release exit 0 with every check ok; import-release: « release rc6 verified and kept as a local build », files under firmware/rc6 of the scratch data folder. Manifest: format pocket-brain-firmware/1, tag rc6, version 0.7.0, channel rc, offset 0x10000, upgrade_from [rc5], provenance (FreeInk SDK commit, source date 1797552000, PlatformIO Core 6.2.0, built_by release.sh)."
+    },
+    {
+      "command": "A script reading the release image and the control image (page bytes, strings, header, app description), and xtensa-esp32s3-elf-size -A on both ELF files",
+      "result": "passed",
+      "notes": "The committed portal.html.gz (42,742 bytes) is in the image once, at 0x131bcc, and unpacks to portal.html (151,888 bytes); both policy hashes and the page's SHA-256 are in the image and not in the control; 0.7.0 present, 0.6.0 absent; the 24-byte header and the description's text (ee57070, arduino-lib-builder, v5.5.5) equal the control's; the description's ELF digest equals sha256(firmware.elf) in both builds. Code 3,214,936 (+54,880), read-only data 2,483,856 (+49,488), RAM-resident code 105,923 and static RAM 114,227 unchanged. Third-party libraries: 32 entries, identical."
+    },
+    {
+      "command": "make test (g++ 13, C++17, ASan and UBSan, BUILD on a Linux folder)",
+      "result": "passed",
+      "notes": "1,749 checks, 0 failures: test_core 55, test_mcp 209, test_memory 257, test_tls 49, test_ui 178, test_portal 849, test_hal_note_store 152; 8 contract files and 126 exchanges replayed; check-log-secrets clean; test_flashimg 8, test_pbexchange 19, test_embed_page 12 tests OK; 18 Node tests of the page's logic; pbcard fixtures. Run on the committed tree after the last change to any source file."
+    },
+    {
+      "command": "Mutation check of test_hal_note_store: 8 deliberate faults in copies of HalNoteStore.cpp, one at a time",
+      "result": "passed",
+      "notes": "8 of 8 make the test fail. The first version of the test missed 2 (a short write accepted; a removal reported done when it failed) and was strengthened with a full card and a stricter check before this result."
+    },
+    {
+      "command": "make e2e (pbsim_e2e.sh and portal_e2e.sh against the simulator, curl over pinned HTTPS)",
+      "result": "passed",
+      "notes": "E2E PASS and PORTAL E2E PASS: 20 portal steps. Step 19: the simulator on the embedded page sends 42,742 gzip bytes that are the committed file and unpack to the page, with the same policy as the text page. Step 20: the certificate fingerprint the device prints equals the one OpenSSL reads from the served certificate."
+    },
+    {
+      "command": "make portal-page-firmware and make portal-page (headless Chromium against the simulator)",
+      "result": "passed",
+      "notes": "Chromium 159.0.8154.6 against the final simulator: 90 checks and 0 failures with the page as the firmware carries it (gzip, unpacked by the browser, run under the embedded policy), 89 checks and 0 failures with the text page. Optional tool, not in CI."
+    },
+    {
+      "command": "make sim SIM_ARGS=\"--portal-page @firmware\", then `portal`, then the printed link in headless Chromium (the command the document gives, as written)",
+      "result": "passed",
+      "notes": "Default folders; link printed; document status 200 with Content-Encoding gzip and the page's policy; 151,888 bytes after unpacking; signed in from the link, the code gone from the address; the trial note listed and opened in the editor. Picture in the devlog."
+    },
+    {
+      "command": "make lint; make tidy; make format-check; make scan",
+      "result": "passed",
+      "notes": "Strict compile with warnings as errors, the store test and the overlay's HalNoteStore.cpp included; clang-tidy 19 clean on the project's own code; clang-format 19.1.7 clean; scan: 453 files clean."
+    },
+    {
+      "command": "make site",
+      "result": "passed",
+      "notes": "Exit 0: 89 files in build/site, with the Loop 022 page, its card and its picture. An earlier run during the loop failed (exit 2) because the index card had been written before the page it links to; the page was then written and the run repeated."
+    },
+    {
+      "command": "bash firmware/scripts/check-patches.sh",
+      "result": "passed",
+      "notes": "Every patched file is on the allowed list (5 CrossPoint files); the texts patch applies in every build above."
+    },
+    {
+      "command": "make hub-test; git diff b8f16b6 -- hub",
+      "result": "passed",
+      "notes": "202 tests OK, 2 skipped, the same as on the Hub stream's branch; the diff on hub/ is empty."
+    },
+    {
+      "command": "GitHub Actions on the draft pull request",
+      "result": "passed",
+      "notes": "Run 50343724539 on commit f4b0d8f (pull request 18, merge commit e35a6df): six jobs green. Host job: 1,749 checks, 0 failures, 18 Node tests with Node 22.23.5, E2E PASS and PORTAL E2E PASS (20 steps, the fingerprint compared with OpenSSL), scan 453 files clean, site 89 files. Firmware job: release.sh rc6 and a second build in another folder both give firmware.bin 5,842,992 bytes with SHA-256 928d8908938c22b7c1136427d6cb0ff5cc0d9f4bc1154a89772dc4f56770ac07 and the same firmware.elf digest as on this computer; verify-release says compatible; the folder was uploaded as the workflow artifact pocket-brain-x4pro-rc6-e35a6df… (139,353,296 bytes). Pocket Hub on ubuntu-24.04 and windows-2025, the firmware skeleton and gitleaks: success. No release and no tag exist on the repository. The commit that records this result changes documents only; its own run is reported in the pull request."
+    },
+    {
+      "command": "The firmware's server wiring (PocketBrainService) and the Web portal screen (PocketBrainActivity)",
+      "result": "not_run",
+      "notes": "Compiled for the reader in every firmware build above, and read. They have no test on a computer: they need the reader's HTTPS server, Wi-Fi, NVS and panel."
+    },
+    {
+      "command": "Experience on the reader: Web portal one choice away, code and QR code on the screen, a phone signed in by scanning, the screen saying who is signed in",
+      "result": "not_run",
+      "notes": "Designed and compiled, never tried: no command was sent to a reader in this mission. Carried to the owner's first RC6 start."
+    },
+    {
+      "command": "Firefox, Safari, a real phone",
+      "result": "not_run",
+      "notes": "Only headless Chromium is available on this computer."
+    },
+    {
+      "command": "Anything on a reader: start of RC6, memory, time, the card after a power cut, the idle stop",
+      "result": "not_run",
+      "notes": "Forbidden in this mission (no flash, backup, erase, reset, eFuse, serial port). docs/rc6-firmware.md section 10 lists the ten checks."
+    }
+  ],
+  "blockers": [
+    "No blocker stopped this loop.",
+    "RC6 cannot be shown to work without a reader: every action on the reader needs the owner's separate go, which this mission did not include.",
+    "The first build of the loop (25e1b9e) missed two confirmed rules, D-042 (leaving the portal screen ends the session) and D-041 (the certificate's fingerprint on the screen). Both were fixed (e8a8821, 840350b) and the release was built again; the mission's own scope list had left the fingerprint out.",
+    "This branch is stacked on an integration branch (am/pocket-brain-rc6-firmware-base) that merges two unmerged streams: the portal's (pull request 13) and the Hub's (pull request 17). It adds to DECISIONS.md, STATUS.md, BACKLOG.md, ARCHITECTURE.md, loops/TRACKER.md, devlog/index.html, the Makefile, firmware/release.sh and the CI file, which the Hub stream also edits."
+  ],
+  "remainingWork": [
+    "Owner: answer D-051 to D-056 (D-054 first) and D-046 to D-050 from Loop 016.",
+    "Owner: decide whether the RC5 anomalies of BACKLOG item 16 go into RC6 before it is installed.",
+    "On a reader, each step with the owner's go for that exact action (docs/rc6-firmware.md section 10): that RC6 starts, RC5's functions, the Web portal screen's layout in both languages, sign-in from a phone and a computer, request-header sizes of real browsers against the 2,048-byte limit, free memory during a 64 KB write, time per page, the card after a create, a replace, a removal and a power cut, the idle stop.",
+    "Pocket Hub stream: its card « RC6: Not a firmware yet » is out of date where this loop is merged; whether to read the ELF digest in the app description to recognise a release; how a real reader's release is learned.",
+    "The firmware's server wiring (PocketBrainService) and the screen have no test on a computer; a stand-in for esp_https_server would be needed.",
+    "The page in Firefox and Safari and on a real phone; a way to see and empty the trash and the kept versions.",
+    "This branch is stacked on an integration branch that merges the portal stream (Loop 016) and the Hub stream (Loop 021); none of the three pull requests is merged."
+  ],
+  "recommendedNextSteps": [
+    "Owner: read devlog/loop-022.html and docs/rc6-firmware.md sections 1 and 10, then answer D-054 and D-055.",
+    "Owner: decide the order: merge the stacked pull requests first, or plan a first RC6 start on the reader (backup, then the four phases of D-063), each with its own go.",
+    "Hand docs/rc6-firmware.md section 8 to the Pocket Hub stream."
+  ],
+  "reportedAt": "2026-12-18T17:30:00Z",
+  "submittedBy": "Claude Code (Fable 5.2), session Pocket Brain — RC6 Portail ESP32 — Agent B AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  },
+  "notes": "What « installable » means here. The release contract is met: an ESP32-S3 app image under the size gate for offset 0x10000, a manifest that names the hardware and the release it may replace, SHA-256 sums, a source bundle, and Pocket Hub's own verifier accepting all of it. That is established. Whether RC6 starts and works on the owner's reader is unknown, and this report does not say it does. The owner was away during the loop; choices that were his are recorded as assumed or proposed (D-051 to D-056) and none is confirmed. Mission warnings: the mission's scope list named the portal's confirmed decisions without the fingerprint of D-041; the gap was found by reading DECISIONS.md against the firmware and is closed. Digests: the first release folder of the loop (image cec46586…f42049, from commit 25e1b9e) was verified and then superseded; RC6's image is 928d8908938c22b7c1136427d6cb0ff5cc0d9f4bc1154a89772dc4f56770ac07. CI: run 50343724539 was seen green before this report was completed; the commit that records it changes documents only."
+}

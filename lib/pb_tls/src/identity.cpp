@@ -216,6 +216,44 @@ bool load_identity(pb::mcp::RandomSource& random, std::string_view key_pem,
   return pin_of(crt.ctx.pk, out.pin, error);
 }
 
+bool certificate_fingerprint(std::string_view cert_pem, std::string& hex, std::string& error) {
+  hex.clear();
+  Crt crt;
+  const std::string pem = with_nul(cert_pem);
+  const int rc = mbedtls_x509_crt_parse(
+      &crt.ctx, reinterpret_cast<const unsigned char*>(pem.data()), pem.size());
+  if (rc != 0 || crt.ctx.raw.p == nullptr || crt.ctx.raw.len == 0) {
+    error = describe("certificate", rc);
+    return false;
+  }
+  std::array<unsigned char, 32> digest{};
+  mbedtls_sha256(crt.ctx.raw.p, crt.ctx.raw.len, digest.data(), 0);
+  static constexpr char kDigits[] = "0123456789ABCDEF";
+  hex.reserve(digest.size() * 2);
+  for (const unsigned char byte : digest) {
+    hex.push_back(kDigits[byte >> 4]);
+    hex.push_back(kDigits[byte & 0x0F]);
+  }
+  return true;
+}
+
+std::vector<std::string> fingerprint_lines(std::string_view hex, std::size_t groups_per_line) {
+  constexpr std::size_t kGroup = 4;
+  std::vector<std::string> lines;
+  if (groups_per_line == 0) {
+    groups_per_line = 1;
+  }
+  for (std::size_t at = 0, group = 0; at < hex.size(); at += kGroup, ++group) {
+    if (group % groups_per_line == 0) {
+      lines.emplace_back();
+    } else {
+      lines.back().push_back(' ');
+    }
+    lines.back().append(hex.substr(at, kGroup));
+  }
+  return lines;
+}
+
 std::string curl_pin(std::string_view pin) { return "sha256//" + std::string(pin); }
 
 std::string pin_for_url(std::string_view pin) {

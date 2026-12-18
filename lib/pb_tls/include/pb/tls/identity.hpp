@@ -41,6 +41,15 @@ bool load_identity(pb::mcp::RandomSource& random, std::string_view key_pem,
 // Base64 SHA-256 of the certificate's SubjectPublicKeyInfo.
 bool spki_pin(std::string_view cert_pem, std::string& pin, std::string& error);
 
+// SHA-256 of the certificate itself (its DER bytes) as 64 upper-case hexadecimal
+// characters: what a browser shows as the certificate's SHA-256 fingerprint, so that
+// a person can compare the two (D-041).
+bool certificate_fingerprint(std::string_view cert_pem, std::string& hex, std::string& error);
+
+// A fingerprint cut for a screen: groups of four characters, `groups_per_line` to a line.
+// "AB12CD34..." with 8 gives lines such as "AB12 CD34 ...". An empty text gives no line.
+std::vector<std::string> fingerprint_lines(std::string_view hex, std::size_t groups_per_line);
+
 // "sha256//<pin>" as curl --pinnedpubkey expects it.
 std::string curl_pin(std::string_view pin);
 

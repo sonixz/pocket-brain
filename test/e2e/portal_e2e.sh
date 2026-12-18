@@ -12,9 +12,10 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
 PORT=${PBSIM_PORTAL_PORT:-18775}
 PORT2=$((PORT + 1))
+PORT3=$((PORT + 2))
 BASE="https://localhost:$PORT"
 API="$BASE/portal/api/v1"
-mkfifo "$WORK/device" "$WORK/device2"
+mkfifo "$WORK/device" "$WORK/device2" "$WORK/device3"
 # A small synthetic card (no real notes).
 mkdir -p "$WORK/card/Projects" "$WORK/card/Areas" "$WORK/card/Inbox"
 printf '# Plan\nShip the portal.\n' > "$WORK/card/Projects/plan.md"
@@ -23,12 +24,15 @@ printf -- '---\ntitle: Garden\ntags: [home]\n---\nWater the tomatoes every morni
   --portal-page "$HERE/portal_probe.html" < "$WORK/device" > "$WORK/pbsim.log" 2>&1 &
 PID=$!
 PID2=""
+PID3=""
 exec 3> "$WORK/device"
 cleanup() {
   exec 3>&- || true
   exec 4>&- 2>/dev/null || true
+  exec 5>&- 2>/dev/null || true
   kill "$PID" 2>/dev/null || true
   [ -n "$PID2" ] && kill "$PID2" 2>/dev/null || true
+  [ -n "$PID3" ] && kill "$PID3" 2>/dev/null || true
   wait 2>/dev/null || true
   rm -rf "$WORK"
 }
@@ -304,6 +308,49 @@ for _ in $(seq 120); do kill -0 "$PID2" 2>/dev/null || { stopped=yes; break; }; 
 [ "$stopped" = yes ] || fail "the simulator did not stop after 4 s without activity"
 grep 'the server and Wi-Fi stop' "$WORK/pbsim2.log" || fail "no idle stop message"
 PID2=""
+
+step "19. the page as the firmware carries it: gzip bytes and policy hashes from the build"
+"$PBSIM" --port "$PORT3" --card "$WORK/card" --state "$WORK/tokens3.json" --portal-page @firmware \
+  < "$WORK/device3" > "$WORK/pbsim3.log" 2>&1 &
+PID3=$!
+exec 5> "$WORK/device3"
+PIN3=""
+for _ in $(seq 100); do PIN3=$(sed -n 's/.*certificate pin \(sha256\/\/[A-Za-z0-9+\/=]*\).*/\1/p' "$WORK/pbsim3.log"); [ -n "$PIN3" ] && break; sleep 0.1; done
+[ -n "$PIN3" ] || fail "third pbsim printed no pin"
+code=000
+for _ in $(seq 50); do code=$(command curl -sk --pinnedpubkey "$PIN3" -o /dev/null -w '%{http_code}' "https://localhost:$PORT3/portal/api/v1/session" || true); [ "$code" = 200 ] && break; sleep 0.1; done
+[ "$code" = 200 ] || fail "third pbsim does not answer ($code)"
+# As sent: gzip, and declared so.
+command curl -sk --pinnedpubkey "$PIN3" -D "$WORK/h3" -o "$WORK/page.gz" "https://localhost:$PORT3/portal"
+grep -qi '^content-encoding: gzip' "$WORK/h3" || fail "the embedded page is not declared gzip"
+grep -qi '^content-type: text/html; charset=utf-8' "$WORK/h3" || fail "the embedded page is not declared HTML"
+cmp -s "$WORK/page.gz" "$HERE/../../lib/pb_portal/web/portal.html.gz" || fail "the bytes served are not the committed gzip file"
+python3 -I -c 'import gzip, sys
+sys.exit(0 if gzip.decompress(open(sys.argv[1], "rb").read()) == open(sys.argv[2], "rb").read() else 1)' \
+  "$WORK/page.gz" "$PAGE" || fail "the embedded page does not unpack to lib/pb_portal/web/portal.html"
+# As a browser receives it: unpacked by the client, the same page byte for byte.
+command curl -sk --compressed --pinnedpubkey "$PIN3" -o "$WORK/page3" "https://localhost:$PORT3/portal"
+cmp -s "$WORK/page3" "$PAGE" || fail "the embedded page, unpacked by the client, is not the page"
+# The policy made from the two embedded hashes is the one made from the page's text.
+[ "$(grep -i '^content-security-policy:' "$WORK/h3")" = "$(grep -i '^content-security-policy:' "$WORK/h2")" ] \
+  || fail "the embedded page's policy differs from the text page's"
+echo "the embedded page: $(wc -c < "$WORK/page.gz") bytes sent, $(wc -c < "$WORK/page3") after unpacking, same policy as the text page"
+kill "$PID3" 2>/dev/null || true
+PID3=""
+
+step "20. the certificate fingerprint the device shows is the one a browser sees"
+SHOWN=$(sed -n '/certificate SHA-256 fingerprint/{n;p;n;p;}' "$WORK/pbsim.log" | sed 's/^pbsim: *//' | tr -d ' \n')
+[ "${#SHOWN}" = 64 ] || fail "the device shows no 64-character fingerprint (${#SHOWN} characters)"
+if command -v openssl > /dev/null; then
+  SERVED=$(openssl s_client -connect "localhost:$PORT" -servername pocketbrain.local < /dev/null 2> /dev/null \
+    | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//' | tr -d ':\n')
+  [ "${#SERVED}" = 64 ] || fail "openssl read no certificate from the device"
+  [ "$SHOWN" = "$SERVED" ] || fail "the fingerprint shown is not the served certificate's"
+  echo "the fingerprint shown equals the one OpenSSL computes from the served certificate"
+else
+  [ -z "${CI:-}" ] || fail "openssl is missing in CI"
+  echo "note: openssl CLI not found, fingerprint comparison skipped"
+fi
 
 grep -q 'pbs_' "$WORK/pbsim.log" "$WORK/pbsim2.log" && fail "a session token appears in the device log"
 grep -q "$CSRF" "$WORK/pbsim.log" && fail "a CSRF token appears in the device log"

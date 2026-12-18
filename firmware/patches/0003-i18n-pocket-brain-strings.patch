@@ -1,8 +1,8 @@
 diff --git a/lib/I18n/translations/english.yaml b/lib/I18n/translations/english.yaml
-index 099a71f..b76aba9 100644
+index 099a71f..5b02a89 100644
 --- a/lib/I18n/translations/english.yaml
 +++ b/lib/I18n/translations/english.yaml
-@@ -693,3 +693,53 @@ STR_TAPS_AND_GESTURES: "Taps and gestures"
+@@ -693,3 +693,63 @@ STR_TAPS_AND_GESTURES: "Taps and gestures"
  STR_PAGE_TURN_LONG_PRESS: "Page turn long press"
  
  STR_POWER_DOUBLE_CLICK: "Double click"
@@ -26,7 +26,7 @@ index 099a71f..b76aba9 100644
 +STR_PB_CONFIRM_REVOKE: "Press again to revoke"
 +STR_PB_NO_AGENTS: "No paired agents yet"
 +STR_PB_PAIR_AGENT: "Pair an agent"
-+STR_PB_TAP_MENU: "Tap the screen to pair or manage agents"
++STR_PB_TAP_MENU: "Tap the screen: agents or web portal"
 +STR_PB_TAP_REVOKE: "Tap the screen to revoke an agent"
 +STR_PB_CONFIRM_REVOKE_TITLE: "Revoke this agent?"
 +STR_PB_CHECKIN: "New check-in"
@@ -56,11 +56,21 @@ index 099a71f..b76aba9 100644
 +STR_PB_YES: "Yes"
 +STR_PB_DAYS_SHORT: "d"
 +STR_PB_MENU: "Menu"
++STR_PB_PORTAL: "Web portal"
++STR_PB_PORTAL_HINT: "Scan or open the address. Not for a public Wi-Fi."
++STR_PB_PORTAL_CODE_NOTE: "The code works once, for 2 minutes"
++STR_PB_PORTAL_CERT_NOTE: "Expect a certificate warning. Its SHA-256:"
++STR_PB_PORTAL_SIGNED_IN: "A browser is signed in"
++STR_PB_PORTAL_NOBODY: "No browser is signed in"
++STR_PB_PORTAL_NEW_CODE: "New code"
++STR_PB_PORTAL_DISCONNECT: "Disconnect"
++STR_PB_PORTAL_IDLE: "Server stops in"
++STR_PB_TAP_PORTAL: "Tap the screen for a new code or to disconnect"
 diff --git a/lib/I18n/translations/french.yaml b/lib/I18n/translations/french.yaml
-index a8d5831..d5884e1 100644
+index a8d5831..59c9115 100644
 --- a/lib/I18n/translations/french.yaml
 +++ b/lib/I18n/translations/french.yaml
-@@ -502,3 +502,53 @@ STR_HOME_BUTTON_TAP: "Appui simple"
+@@ -502,3 +502,63 @@ STR_HOME_BUTTON_TAP: "Appui simple"
  STR_HOME_BUTTON_DOUBLE_TAP: "Double appui"
  STR_HOME_BUTTON_LONG_PRESS: "Appui long"
  STR_TOGGLE_FRONTLIGHT: "Basculer l'éclairage"
@@ -84,7 +94,7 @@ index a8d5831..d5884e1 100644
 +STR_PB_CONFIRM_REVOKE: "Appuyer encore pour révoquer"
 +STR_PB_NO_AGENTS: "Aucun agent appairé"
 +STR_PB_PAIR_AGENT: "Appairer un agent"
-+STR_PB_TAP_MENU: "Touchez l'écran pour appairer ou gérer les agents"
++STR_PB_TAP_MENU: "Touchez l'écran : agents ou portail Web"
 +STR_PB_TAP_REVOKE: "Touchez l'écran pour révoquer un agent"
 +STR_PB_CONFIRM_REVOKE_TITLE: "Révoquer cet agent ?"
 +STR_PB_CHECKIN: "Nouveau check-in"
@@ -114,3 +124,13 @@ index a8d5831..d5884e1 100644
 +STR_PB_YES: "Oui"
 +STR_PB_DAYS_SHORT: "j"
 +STR_PB_MENU: "Menu"
++STR_PB_PORTAL: "Portail Web"
++STR_PB_PORTAL_HINT: "Scannez ou ouvrez l'adresse. Pas en Wi-Fi public."
++STR_PB_PORTAL_CODE_NOTE: "Le code sert une fois, pendant 2 minutes"
++STR_PB_PORTAL_CERT_NOTE: "Avertissement de certificat attendu. Son SHA-256 :"
++STR_PB_PORTAL_SIGNED_IN: "Un navigateur est connecté"
++STR_PB_PORTAL_NOBODY: "Aucun navigateur connecté"
++STR_PB_PORTAL_NEW_CODE: "Nouveau code"
++STR_PB_PORTAL_DISCONNECT: "Déconnecter"
++STR_PB_PORTAL_IDLE: "Arrêt du serveur dans"
++STR_PB_TAP_PORTAL: "Touchez l'écran : nouveau code ou déconnexion"

@@ -11,6 +11,7 @@
 #include "pb/memory/engine.hpp"
 #include "pb/note_path.hpp"
 #include "pb/para.hpp"
+#include "pb/portal/page_data.hpp"
 #include "service_internal.hpp"
 
 namespace pb::portal {
@@ -98,6 +99,14 @@ PortalPage page_from_html(std::string html) {
   PortalPage page;
   page.csp = page_csp(inline_text("<script>", "</script>"), inline_text("<style>", "</style>"));
   page.body = std::move(html);
+  return page;
+}
+
+PortalPage page_from_embedded(const EmbeddedPage& embedded) {
+  PortalPage page;
+  page.body.assign(reinterpret_cast<const char*>(embedded.gzip), embedded.gzip_size);
+  page.gzip = true;
+  page.csp = page_csp(embedded.script_hash, embedded.style_hash);
   return page;
 }
 

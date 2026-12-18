@@ -74,7 +74,7 @@ The manifest is read strictly (`hub/pocket_hub/firmware.py`, `parse_manifest`):
 - **Version:** `PB_RELEASE_VERSION`. The default is the version in `lib/pb_mcp/include/pb/mcp/server.hpp`.
 - **Starting points:** `PB_RELEASE_UPGRADE_FROM`, separated by spaces.
 
-CI runs this for `rc5`, with `PB_RELEASE_UPGRADE_FROM=rc4`, and uploads the folder as a **workflow artifact**, never as a GitHub Release.
+CI runs this for `rc6`, with `PB_RELEASE_UPGRADE_FROM=rc5`, since Loop 022 (it ran it for `rc5` over `rc4` before), and uploads the folder as a **workflow artifact**, never as a GitHub Release. What the RC6 folder holds and how it was checked is in [rc6-firmware.md](rc6-firmware.md) §7.
 
 **Checked on 2026-12-17** against the real RC5 folder, in a scratch copy:
 

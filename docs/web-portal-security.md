@@ -1,7 +1,7 @@
 # Web portal: security architecture
 
 > Loops 014 and 016 · Last reviewed: 2026-12-17
-> How the portal keeps the notes to their owner. The controls in sections 3 to 9 are built in `lib/pb_portal` and tested on the host; **none of this runs on the reader yet**.
+> How the portal keeps the notes to their owner. The controls in sections 3 to 9 are built in `lib/pb_portal` and tested on the host. Since Loop 022 they are compiled into the RC6 firmware image ([rc6-firmware.md](rc6-firmware.md)); **none of this has run on a reader yet**.
 > Each claim is marked **Established** (tested or read in the code, with its source), **Decided** (a design choice the owner confirmed on 2026-12-17, D-040 to D-045 in [DECISIONS.md](../DECISIONS.md); it may not be built yet), **Proposed** (waiting for the owner: D-046 to D-050, built on the host in Loop 016), **Hypothesis** (believed, not checked) or **Risk** (known and not removed).
 > No independent security review was made. The tests are unit tests under ASan and UBSan, curl against the simulator and one headless browser (Chromium); there was no fuzzing beyond cut and flipped archives, no other browser, and no test on the reader.
 
@@ -44,6 +44,8 @@ What that costs: on the visit where the owner clicks through, a device in the mi
 
 **Decided** by the owner on 2026-12-17 (D-041): **A as the baseline**, with the reader's screen showing the certificate's fingerprint so that a careful owner can compare it with what the browser shows; **C as the recommended path on a computer**; **D documented** for those who want no warning. The owner's home Wi-Fi is the stated place of use; the portal should say plainly on its screen that it is not meant for a public network.
 
+**Built in Loop 022, never run on a reader:** the reader's Web portal screen shows the certificate's SHA-256 fingerprint (64 hexadecimal characters in groups of four) under the QR code, and says « Not for a public Wi-Fi ». **Established** on a computer: the value is the one OpenSSL prints for the same certificate (`test_tls`), and the one read from the certificate the simulator serves (`test/e2e/portal_e2e.sh` step 20). **Unknown:** whether the lines fit the panel, and where each browser on a phone shows a certificate's fingerprint behind its warning.
+
 Two smaller points, both **Hypothesis** until tried: the certificate names `pocketbrain.local`, so opening the reader by its IP address adds a name mismatch to the same warning; and not every phone resolves `.local` names, which is why the reader's screen should show the IP address too.
 
 ## 3. Signing in
@@ -70,7 +72,7 @@ Two smaller points, both **Hypothesis** until tried: the certificate names `pock
 | One at a time | a new login ends the earlier session. Two browsers cannot be signed in together | **Established**; **Decided** as the rule (D-042) |
 | Idle end | 15 minutes without a request. Asking for the status does not count, so a page left open cannot keep itself alive | **Established** `test_auth`, fixture 06; the value is **Decided** (D-042) |
 | Absolute end | 8 hours | **Established**; value **Decided** (D-042) |
-| Ends with the screen | leaving the portal on the reader, or "disconnect", ends the session at once | **Established** in the library and the simulator; the screen itself is not built |
+| Ends with the screen | leaving the portal on the reader, or "disconnect", ends the session at once | **Established** in the library and the simulator. The reader's screen calls it on Back and on Disconnect since Loop 022: compiled and read, **never run on a reader** |
 
 ## 5. Requests from other sites
 
@@ -185,7 +187,7 @@ The portal has one level: signed in is the owner. **Proposed** and not built: a 
 | Logs | method, path and status only. Paths of notes travel in bodies and are never logged; codes, tokens and note text never reach a print statement | **Established**: `tools/check-log-secrets.sh` covers `lib/pb_portal`; curl e2e checks the simulator's log for tokens, the CSRF token and note paths |
 | Bodies | at most 132,096 bytes, checked before parsing; notes at most 65,536 bytes | **Established** |
 | One connection | the server's own limit; a slow client is cut by its timeouts | **Established** in the firmware today; the portal adds nothing |
-| Idle stop | only a sign-in or a request of a valid session keeps the server up. Anonymous traffic does not | **Established** `test_service_session` (`IdleStop`), simulator e2e step 15; wiring in the firmware **Proposed** |
+| Idle stop | only a sign-in or a request of a valid session keeps the server up. Anonymous traffic does not | **Established** `test_service_session` (`IdleStop`), simulator e2e step 15; wired into the firmware in Loop 022 (D-054: an agent's valid call and a key press count too), **never run on a reader** |
 
 ## 10. Risks that remain
 

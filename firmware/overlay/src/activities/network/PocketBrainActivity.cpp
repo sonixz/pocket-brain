@@ -6,6 +6,7 @@
 #include <Logging.h>
 #include <WiFi.h>
 #include <esp_heap_caps.h>
+#include <pb/tls/identity.hpp>
 
 #include <cstdio>
 #include <string>
@@ -21,6 +22,23 @@
 #include "util/TaskWatchdog.h"
 
 namespace {
+
+// The portal's sign-in code is drawn in the largest font the build carries.
+#ifdef OMIT_FONTS
+constexpr int kCodeFontId = NOTOSANS_14_FONT_ID;
+#else
+constexpr int kCodeFontId = NOTOSANS_18_FONT_ID;
+#endif
+constexpr unsigned long kPortalPollMs = 500;
+constexpr unsigned long kIdleCheckMs = 1000;
+
+// "K7QF2MXA" is shown "K7QF-2MXA"; the page accepts both.
+std::string spacedCode(const std::string& code) {
+  return code.size() == 8 ? code.substr(0, 4) + "-" + code.substr(4) : code;
+}
+
+// Minutes left, rounded up: 0 only when nothing is left.
+unsigned minutesLeft(std::uint64_t ms) { return static_cast<unsigned>((ms + 59999) / 60000); }
 
 // "Read notes", "Read and write notes", plus "and daily check-ins" for the habits scope.
 std::string scopeText(std::uint8_t scopes) {
@@ -111,10 +129,6 @@ void PocketBrainActivity::loop() {
     lastPersist = millis();
     service->persistIfChanged();
   }
-  if (popup.isActive()) {
-    popup.handleInput(mappedInput, [this] { requestUpdate(); });
-    return;
-  }
   const bool touch = mappedInput.hasTouch();
   int tapX = 0;
   int tapY = 0;
@@ -125,6 +139,13 @@ void PocketBrainActivity::loop() {
                     mappedInput.wasPressed(MappedInputManager::Button::Up);
   const bool right = mappedInput.wasPressed(MappedInputManager::Button::Right) ||
                      mappedInput.wasPressed(MappedInputManager::Button::Down);
+  if (checkIdleStop(tapped || back || confirm || left || right)) {
+    return;
+  }
+  if (popup.isActive()) {
+    popup.handleInput(mappedInput, [this] { requestUpdate(); });
+    return;
+  }
 
   switch (state) {
     case PocketBrainState::READY:
@@ -134,6 +155,8 @@ void PocketBrainActivity::loop() {
         showMenuPopup();
       } else if (confirm) {
         startPairing();
+      } else if (left) {
+        openPortal();
       } else if (right) {
         agentIndex = 0;
         revokeArmed = false;
@@ -196,6 +219,34 @@ void PocketBrainActivity::loop() {
       }
       break;
     }
+    case PocketBrainState::PORTAL: {
+      if (back) {
+        leavePortal();
+      } else if (tapped) {
+        showPortalPopup();
+      } else if (confirm) {
+        openPortal();
+      } else if (right) {
+        service->closePortal();
+        portalCode.clear();
+        lastPortalPoll = 0;  // look again at once: the screen then says nobody is signed in
+      } else if (millis() - lastPortalPoll > kPortalPollMs) {
+        // Drawn again only when what the screen says has changed: a browser signed in or
+        // left, the code ran out, or a minute of the quiet time went by.
+        lastPortalPoll = millis();
+        const pocketbrain::PortalState now = service->portalState();
+        const unsigned minutes = minutesLeft(service->idleLeftMs());
+        // The minutes are not shown next to the code, so they do not redraw that screen.
+        const bool minuteChanged = !now.codeOpen && minutes != portalMinutesShown;
+        if (now.codeOpen != portalCodeOpen || now.signedIn != portalSignedIn || minuteChanged) {
+          portalCodeOpen = now.codeOpen;
+          portalSignedIn = now.signedIn;
+          portalMinutesShown = minutes;
+          requestUpdate();
+        }
+      }
+      break;
+    }
     case PocketBrainState::ERROR:
       if (back || confirm) {
         finish();
@@ -204,6 +255,62 @@ void PocketBrainActivity::loop() {
     default:
       break;
   }
+}
+
+bool PocketBrainActivity::checkIdleStop(bool keyPressed) {
+  if (!service->status().serverRunning) {
+    return false;
+  }
+  if (keyPressed) {
+    service->activity();
+    return false;
+  }
+  if (millis() - lastIdleCheck < kIdleCheckMs) {
+    return false;
+  }
+  lastIdleCheck = millis();
+  if (!service->idleStopDue()) {
+    return false;
+  }
+  LOG_INF("PB", "Quiet for too long: the server and Wi-Fi stop");
+  finish();  // onExit() stops the server, ends the portal session and leaves Wi-Fi
+  return true;
+}
+
+void PocketBrainActivity::openPortal() {
+  portalCode = service->openPortal();
+  portalCodeOpen = true;
+  portalSignedIn = service->portalState().signedIn;
+  portalMinutesShown = minutesLeft(service->idleLeftMs());
+  lastPortalPoll = millis();
+  state = PocketBrainState::PORTAL;
+  requestUpdate();
+}
+
+void PocketBrainActivity::leavePortal() {
+  // Leaving the portal on the reader ends it (D-042): the code stops working and a
+  // browser that is signed in is signed out.
+  service->closePortal();
+  portalCode.clear();
+  state = PocketBrainState::READY;
+  requestUpdate();
+}
+
+void PocketBrainActivity::showPortalPopup() {
+  const char* options[] = {tr(STR_PB_PORTAL_NEW_CODE), tr(STR_PB_PORTAL_DISCONNECT), tr(STR_BACK)};
+  popup.show(tr(STR_PB_PORTAL), options, 3, 0, [this](int index) {
+    if (index == 0) {
+      openPortal();
+    } else if (index == 1) {
+      service->closePortal();
+      portalCode.clear();
+      lastPortalPoll = 0;
+      requestUpdate();
+    } else {
+      leavePortal();
+    }
+  });
+  requestUpdate();
 }
 
 void PocketBrainActivity::startPairing() {
@@ -217,10 +324,12 @@ void PocketBrainActivity::startPairing() {
 }
 
 void PocketBrainActivity::showMenuPopup() {
-  const char* options[] = {tr(STR_PB_PAIR_AGENT), tr(STR_PB_AGENTS)};
-  popup.show(tr(STR_POCKET_BRAIN), options, 2, 0, [this](int index) {
+  const char* options[] = {tr(STR_PB_PAIR_AGENT), tr(STR_PB_AGENTS), tr(STR_PB_PORTAL)};
+  popup.show(tr(STR_POCKET_BRAIN), options, 3, 0, [this](int index) {
     if (index == 0) {
       startPairing();
+    } else if (index == 2) {
+      openPortal();
     } else {
       agentIndex = 0;
       revokeArmed = false;
@@ -354,6 +463,69 @@ void PocketBrainActivity::renderPairing(int top) {
   renderer.drawCenteredText(SMALL_FONT_ID, qrTop + side + metrics.verticalSpacing, tr(STR_PB_PAIR_HINT));
 }
 
+void PocketBrainActivity::renderPortal(int top) {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const int pageWidth = renderer.getScreenWidth();
+  const int pageHeight = renderer.getScreenHeight();
+  const int x = metrics.contentSidePadding;
+  const int line = renderer.getLineHeight(UI_12_FONT_ID) + metrics.verticalSpacing;
+  const std::string url = service->portalUrl();
+  // The certificate's fingerprint, for a person to compare with what the browser shows
+  // behind its warning (D-041): two lines when they fit the panel, four otherwise.
+  const std::string& fingerprint = service->status().certFingerprint;
+  std::vector<std::string> certLines = pb::tls::fingerprint_lines(fingerprint, 8);
+  if (!certLines.empty() && renderer.getTextWidth(SMALL_FONT_ID, certLines.front().c_str()) > pageWidth - 2 * x) {
+    certLines = pb::tls::fingerprint_lines(fingerprint, 4);
+  }
+  const int certLineCount = static_cast<int>(certLines.size());
+  char text[96];
+  int y = top;
+  if (portalCodeOpen && !portalCode.empty()) {
+    // The code first, large: it is what the owner types when the camera is not used.
+    renderer.drawCenteredText(kCodeFontId, y, spacedCode(portalCode).c_str(), true, EpdFontFamily::BOLD);
+    y += renderer.getLineHeight(kCodeFontId) + metrics.verticalSpacing;
+    renderer.drawCenteredText(SMALL_FONT_ID, y, url.c_str());
+    y += renderer.getLineHeight(SMALL_FONT_ID) + metrics.verticalSpacing;
+    const int hintHeight = renderer.getLineHeight(SMALL_FONT_ID) * (3 + certLineCount) +
+                           renderer.getLineHeight(UI_12_FONT_ID) * 2 + metrics.buttonHintsHeight;
+    const int side = std::min(pageWidth - 2 * x, pageHeight - y - hintHeight);
+    if (side > 0) {
+      QrUtils::drawQrCode(renderer, Rect{(pageWidth - side) / 2, y, side, side},
+                          service->portalQrPayload(portalCode));
+      y += side + metrics.verticalSpacing;
+    }
+    renderer.drawCenteredText(SMALL_FONT_ID, y, tr(STR_PB_PORTAL_HINT));
+    y += renderer.getLineHeight(SMALL_FONT_ID);
+    renderer.drawCenteredText(SMALL_FONT_ID, y, tr(STR_PB_PORTAL_CODE_NOTE));
+    y += renderer.getLineHeight(SMALL_FONT_ID);
+    // The certificate is the reader's own (D-040): a browser cannot know it beforehand.
+    renderCertificate(y, certLineCount, certLines);
+    return;
+  }
+  renderer.drawText(UI_12_FONT_ID, x, y, portalSignedIn ? tr(STR_PB_PORTAL_SIGNED_IN) : tr(STR_PB_PORTAL_NOBODY), true,
+                    EpdFontFamily::BOLD);
+  y += line;
+  renderer.drawText(UI_12_FONT_ID, x, y, url.c_str());
+  y += line;
+  std::snprintf(text, sizeof text, "%s: %u min", tr(STR_PB_PORTAL_IDLE), portalMinutesShown);
+  renderer.drawText(UI_12_FONT_ID, x, y, text);
+  y += line + metrics.verticalSpacing;
+  renderCertificate(y, certLineCount, certLines);
+}
+
+int PocketBrainActivity::renderCertificate(int y, int lineCount, const std::vector<std::string>& lines) {
+  if (lineCount == 0) {
+    return y;  // no fingerprint to show: a note that announces one would mislead
+  }
+  renderer.drawCenteredText(SMALL_FONT_ID, y, tr(STR_PB_PORTAL_CERT_NOTE));
+  y += renderer.getLineHeight(SMALL_FONT_ID);
+  for (int i = 0; i < lineCount; ++i) {
+    renderer.drawCenteredText(SMALL_FONT_ID, y, lines[static_cast<std::size_t>(i)].c_str());
+    y += renderer.getLineHeight(SMALL_FONT_ID);
+  }
+  return y;
+}
+
 void PocketBrainActivity::renderAgents(int top) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int x = metrics.contentSidePadding;
@@ -403,7 +575,14 @@ void PocketBrainActivity::render(RenderLock&&) {
       renderReady(top);
       renderTouchHint(StrId::STR_PB_TAP_MENU);
       confirm = tr(STR_PB_PAIR);
+      previous = tr(STR_PB_PORTAL);
       next = tr(STR_PB_AGENTS);
+      break;
+    case PocketBrainState::PORTAL:
+      renderPortal(top);
+      renderTouchHint(StrId::STR_PB_TAP_PORTAL);
+      confirm = tr(STR_PB_PORTAL_NEW_CODE);
+      next = tr(STR_PB_PORTAL_DISCONNECT);
       break;
     case PocketBrainState::PAIRING:
       renderPairing(top);

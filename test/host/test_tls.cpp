@@ -118,6 +118,21 @@ void test_generate_and_load() {
                                           " -pubkey -noout | openssl pkey -pubin -outform der | "
                                           "openssl dgst -sha256 -binary | base64");
       CHECK(openssl_pin == id.pin);
+      // And the fingerprint is the one a browser shows: OpenSSL prints it with colons.
+      std::string openssl_print =
+          run(std::string("openssl x509 -in ") + path + " -noout -fingerprint -sha256");
+      const std::size_t equals = openssl_print.find('=');
+      CHECK(equals != std::string::npos);
+      std::string openssl_hex;
+      for (std::size_t i = equals == std::string::npos ? 0 : equals + 1; i < openssl_print.size();
+           ++i) {
+        if (openssl_print[i] != ':') {
+          openssl_hex.push_back(openssl_print[i]);
+        }
+      }
+      std::string fingerprint;
+      CHECK(pb::tls::certificate_fingerprint(id.cert_pem, fingerprint, error));
+      CHECK(openssl_hex == fingerprint);
       unlink(path);
     }
   } else {
@@ -130,11 +145,99 @@ void test_pin_forms() {
   CHECK(pb::tls::pin_for_url("a+b/c==") == "a-b_c");
 }
 
+// The bytes between the PEM's first and last lines, decoded from base64 by hand.
+std::string pem_body(const std::string& pem) {
+  static const std::string kAlphabet =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const std::size_t begin = pem.find('\n', pem.find("-----BEGIN CERTIFICATE-----"));
+  const std::size_t end = pem.find("-----END CERTIFICATE-----");
+  if (begin == std::string::npos || end == std::string::npos || end < begin) {
+    return {};
+  }
+  std::string out;
+  unsigned buffer = 0;
+  int bits = 0;
+  for (std::size_t i = begin; i < end; ++i) {
+    const std::size_t value = kAlphabet.find(pem[i]);
+    if (value == std::string::npos) {
+      continue;  // line ends and padding
+    }
+    buffer = (buffer << 6) | static_cast<unsigned>(value);
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out.push_back(static_cast<char>((buffer >> bits) & 0xFFU));
+    }
+  }
+  return out;
+}
+
+std::string upper(std::string text) {
+  for (char& c : text) {
+    if (c >= 'a' && c <= 'f') {
+      c = static_cast<char>(c - 'a' + 'A');
+    }
+  }
+  return text;
+}
+
+// The certificate's fingerprint for the reader's screen (D-041).
+void test_fingerprint() {
+  DeviceRandom random;
+  pb::tls::IdentityOptions options;
+  pb::tls::Identity id;
+  pb::tls::Identity other;
+  std::string error;
+  CHECK(pb::tls::generate_identity(random, options, id, error));
+  CHECK(pb::tls::generate_identity(random, options, other, error));
+
+  std::string hex;
+  CHECK(pb::tls::certificate_fingerprint(id.cert_pem, hex, error));
+  CHECK(hex.size() == 64);
+  CHECK(hex.find_first_not_of("0123456789ABCDEF") == std::string::npos);
+  // It is the SHA-256 of the certificate's DER bytes, computed here another way: the PEM
+  // body decoded by hand and hashed by pb_mcp's own SHA-256.
+  const std::string der = pem_body(id.cert_pem);
+  CHECK(!der.empty());
+  CHECK(upper(pb::mcp::to_hex(pb::mcp::Sha256::hash(der))) == hex);
+  // The same certificate gives the same text; another certificate gives another.
+  std::string again;
+  CHECK(pb::tls::certificate_fingerprint(id.cert_pem, again, error) && again == hex);
+  std::string different;
+  CHECK(pb::tls::certificate_fingerprint(other.cert_pem, different, error) && different != hex);
+  // What is not a certificate gives nothing.
+  std::string none = "left over";
+  CHECK(!pb::tls::certificate_fingerprint("not a certificate", none, error) && none.empty());
+  CHECK(!pb::tls::certificate_fingerprint(id.key_pem, none, error) && none.empty());
+
+  // For the screen: groups of four, a number of groups to a line, nothing lost.
+  const auto two = pb::tls::fingerprint_lines(hex, 8);
+  CHECK(two.size() == 2 && two[0].size() == 39 && two[1].size() == 39);
+  CHECK(two[0].substr(0, 9) == hex.substr(0, 4) + " " + hex.substr(4, 4));
+  const auto four = pb::tls::fingerprint_lines(hex, 4);
+  CHECK(four.size() == 4 && four[3].size() == 19);
+  for (const auto& lines : {two, four, pb::tls::fingerprint_lines(hex, 0)}) {
+    std::string joined;
+    for (const std::string& line : lines) {
+      for (const char c : line) {
+        if (c != ' ') {
+          joined.push_back(c);
+        }
+      }
+    }
+    CHECK(joined == hex);
+  }
+  CHECK(pb::tls::fingerprint_lines("", 8).empty());
+  const auto odd = pb::tls::fingerprint_lines("ABCDEF", 8);
+  CHECK(odd.size() == 1 && odd[0] == "ABCD EF");
+}
+
 }  // namespace
 
 int main() {
   test_generate_and_load();
   test_pin_forms();
+  test_fingerprint();
   std::printf("%d checks, %d failures\n", g_checks, g_failures);
   return g_failures == 0 ? 0 : 1;
 }

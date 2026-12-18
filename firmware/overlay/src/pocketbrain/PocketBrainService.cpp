@@ -19,6 +19,10 @@
 #include <pb/mcp/server.hpp>
 #include <pb/memory/habit_tools.hpp>
 #include <pb/memory/memory_tools.hpp>
+#include <pb/portal/auth.hpp>
+#include <pb/portal/engine_indexer.hpp>
+#include <pb/portal/page_data.hpp>
+#include <pb/portal/service.hpp>
 #include <pb/tls/identity.hpp>
 
 #include "HalNoteStore.h"
@@ -32,9 +36,19 @@ constexpr const char* kNvsCert = "id_cert";
 constexpr const char* kNvsTokens = "tokens";
 constexpr std::size_t kMaxNvsBytes = 8 * 1024;
 
-// Request headers the MCP service reads (names in lowercase).
-constexpr const char* kHeaders[] = {"authorization",        "content-type", "accept",  "origin",
-                                    "mcp-protocol-version", "mcp-method",   "mcp-name"};
+// Request headers the two services read (names in lowercase). The last four are the
+// web portal's: the name the browser called, its session cookie, its CSRF token and
+// where the browser says the request comes from.
+constexpr const char* kHeaders[] = {"authorization", "content-type", "accept",      "origin",
+                                    "mcp-protocol-version", "mcp-method", "mcp-name",
+                                    "host",          "cookie",       "x-pb-csrf",   "sec-fetch-site"};
+// The whole header section of one request. The SDK's default is 1,024 bytes; a desktop
+// Chromium sent up to 765 to the portal (docs/web-portal.md section 4.2) and other
+// browsers were not measured. The buffer is a limit, taken only when a request needs it.
+constexpr std::size_t kMaxRequestHeaderBytes = 2048;
+// A client that stops sending in the middle of a body holds the only connection: after
+// this many silent waits in a row (5 s each) the request is dropped.
+constexpr int kMaxBodyTimeouts = 3;
 
 class EspRandom final : public pb::mcp::RandomSource {
  public:
@@ -74,7 +88,11 @@ const char* statusLine(int status) {
     case 410: return "410 Gone";
     case 413: return "413 Payload Too Large";
     case 415: return "415 Unsupported Media Type";
+    case 421: return "421 Misdirected Request";
+    case 422: return "422 Unprocessable Content";
     case 429: return "429 Too Many Requests";
+    case 501: return "501 Not Implemented";
+    case 503: return "503 Service Unavailable";
     default: return "500 Internal Server Error";
   }
 }
@@ -127,6 +145,17 @@ class PreferPsram {
   PreferPsram& operator=(const PreferPsram&) = delete;
 };
 
+// The reader's local time, for the habit tools and for the portal. Empty while the
+// clock is not set; both check what they get (valid_stamp).
+std::optional<pb::memory::LocalStamp> localNow() {
+  struct tm now {};
+  std::optional<pb::memory::LocalStamp> stamp;
+  if (halClock.localTime(now)) {
+    stamp = pb::memory::LocalStamp{now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min};
+  }
+  return stamp;
+}
+
 }  // namespace
 
 struct PocketBrainService::Impl {
@@ -139,6 +168,15 @@ struct PocketBrainService::Impl {
   pb::mcp::McpServer server{pb::mcp::ServerInfo{}};
   pb::mcp::AuthRateLimiter limiter{clock};
   std::unique_ptr<pb::mcp::HttpService> http;
+  // The web portal: its own door, its own session, its own back-off. It alone holds
+  // the replacer and the remover; the MCP server above is given neither.
+  HalNoteReplacer replacer;
+  HalNoteRemover remover;
+  pb::portal::PortalAuth portalAuth{random, clock};
+  pb::mcp::AuthRateLimiter portalLimiter{clock};
+  pb::portal::EngineIndexer portalIndexer{memory};
+  pb::portal::IdleStop idle{clock};
+  std::unique_ptr<pb::portal::PortalService> portal;
   pb::tls::Identity identity;
   std::string savedSignature;  // token ids and scopes last written to NVS
   httpd_handle_t httpd = nullptr;
@@ -164,20 +202,29 @@ esp_err_t PocketBrainService::Impl::handle(httpd_req_t* req) {
       }
     }
   }
-  if (req->content_len > pb::mcp::HttpService::kMaxBodyBytes) {
-    // Do not read it: answer and let the server close the connection.
-    request.body.assign(pb::mcp::HttpService::kMaxBodyBytes + 1, ' ');
+  // Each door has its own body limit: a note written through the portal is larger than
+  // any agent request.
+  const bool forPortal = pb::portal::PortalService::owns(request.path);
+  const std::size_t maxBody = forPortal ? pb::portal::kMaxPortalBodyBytes : pb::mcp::HttpService::kMaxBodyBytes;
+  if (req->content_len > maxBody) {
+    // Do not read it: the service answers "too large" and the server closes the connection.
+    request.body.assign(maxBody + 1, ' ');
   } else if (req->content_len > 0) {
     request.body.assign(req->content_len, '\0');
     std::size_t received = 0;
+    int timeouts = 0;
     while (received < req->content_len) {
       const int n = httpd_req_recv(req, request.body.data() + received, req->content_len - received);
       if (n == HTTPD_SOCK_ERR_TIMEOUT) {
+        if (++timeouts >= kMaxBodyTimeouts) {
+          return ESP_FAIL;
+        }
         continue;
       }
       if (n <= 0) {
         return ESP_FAIL;
       }
+      timeouts = 0;
       received += static_cast<std::size_t>(n);
     }
   }
@@ -186,9 +233,17 @@ esp_err_t PocketBrainService::Impl::handle(httpd_req_t* req) {
   {
     std::lock_guard<std::mutex> guard(self->mutex);
     const PreferPsram psram;
-    response = self->http->handle(request);
+    if (forPortal) {
+      // The portal feeds the idle timer itself, for a sign-in and for each signed-in request.
+      response = self->portal->handle(request);
+    } else {
+      response = self->http->handle(request);
+      if (request.path == "/mcp" && request.method == "POST" && response.status == 200) {
+        self->idle.activity();  // an agent with a valid token is at work
+      }
+    }
   }
-  // Request and response bodies can hold notes and tokens: never logged.
+  // Request and response bodies can hold notes, tokens and sign-in codes: never logged.
   LOG_INF("PB", "%s %s -> %d", request.method.c_str(), request.path.c_str(), response.status);
 
   httpd_resp_set_status(req, statusLine(response.status));
@@ -207,14 +262,7 @@ esp_err_t PocketBrainService::Impl::handle(httpd_req_t* req) {
 PocketBrainService::PocketBrainService() : impl_(new Impl) {
   pb::mcp::register_notebook_tools(impl_->server, impl_->memory);
   pb::memory::register_memory_tools(impl_->server, impl_->memory);
-  pb::memory::register_habit_tools(impl_->server, impl_->memory, [] {
-    struct tm now {};
-    std::optional<pb::memory::LocalStamp> stamp;
-    if (halClock.localTime(now)) {
-      stamp = pb::memory::LocalStamp{now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min};
-    }
-    return stamp;  // checked by the tools (valid_stamp)
-  });
+  pb::memory::register_habit_tools(impl_->server, impl_->memory, localNow);
 }
 
 PocketBrainService::~PocketBrainService() { stopServer(); }
@@ -251,6 +299,10 @@ bool PocketBrainService::loadSecrets() {
     return false;
   }
   status_.pin = impl_->identity.pin;
+  std::string fingerprintError;
+  if (!pb::tls::certificate_fingerprint(impl_->identity.cert_pem, status_.certFingerprint, fingerprintError)) {
+    LOG_ERR("PB", "No certificate fingerprint to show: %s", fingerprintError.c_str());
+  }
   return true;
 }
 
@@ -278,6 +330,28 @@ bool PocketBrainService::startServer(const std::string& ip) {
   impl_->http = std::make_unique<pb::mcp::HttpService>(impl_->server, impl_->tokens, impl_->pairing, config);
   impl_->http->set_rate_limiter(&impl_->limiter);
 
+  // The web portal answers only to the two names this reader has: a request that
+  // names another host is refused before anything else (421).
+  pb::portal::PortalConfig portalConfig;
+  const std::string port = ":" + std::to_string(kPort);
+  portalConfig.guard.hosts = {config.host + port};
+  if (!ip.empty()) {
+    portalConfig.guard.hosts.push_back(ip + port);
+  }
+  portalConfig.firmware = pb::mcp::ServerInfo{}.version;
+  impl_->portal =
+      std::make_unique<pb::portal::PortalService>(impl_->portalAuth, impl_->store, impl_->replacer, portalConfig);
+  impl_->portal->set_rate_limiter(&impl_->portalLimiter);
+  impl_->portal->set_indexer(&impl_->portalIndexer);
+  if (kPortalTrash) {
+    impl_->portal->set_remover(&impl_->remover);
+  }
+  impl_->portal->set_local_clock(localNow);
+  impl_->portal->set_idle_stop(&impl_->idle);
+  // The page: the bytes and the policy hashes compiled into this firmware.
+  impl_->portal->set_page(pb::portal::page_from_embedded(pb::portal::kEmbeddedPage));
+  impl_->idle.activity();  // the quiet time is counted from the start of the server
+
   httpd_ssl_config_t conf = HTTPD_SSL_CONFIG_DEFAULT();
   conf.servercert = reinterpret_cast<const uint8_t*>(impl_->identity.cert_pem.c_str());
   conf.servercert_len = impl_->identity.cert_pem.size() + 1;
@@ -290,6 +364,7 @@ bool PocketBrainService::startServer(const std::string& ip) {
   conf.httpd.uri_match_fn = httpd_uri_match_wildcard;
   conf.httpd.stack_size = 10 * 1024;
   conf.httpd.lru_purge_enable = true;
+  conf.httpd.max_req_hdr_len = kMaxRequestHeaderBytes;
   const esp_err_t err = httpd_ssl_start(&impl_->httpd, &conf);
   if (err != ESP_OK) {
     status_.error = "HTTPS server did not start";
@@ -310,6 +385,7 @@ bool PocketBrainService::startServer(const std::string& ip) {
     MDNS.addServiceTxt("pocketbrain", "tcp", "path", "/mcp");
     MDNS.addServiceTxt("pocketbrain", "tcp", "pair", "/pair");
     MDNS.addServiceTxt("pocketbrain", "tcp", "proto", "https");
+    MDNS.addServiceTxt("pocketbrain", "tcp", "portal", kPortalPath);
   }
   status_.serverRunning = true;
   status_.error.clear();
@@ -323,8 +399,58 @@ void PocketBrainService::stopServer() {
     impl_->httpd = nullptr;
     MDNS.end();
   }
+  {
+    // The browser's session does not outlive the server: the next start asks for a new code.
+    std::lock_guard<std::mutex> guard(impl_->mutex);
+    impl_->portalAuth.close_login();
+    impl_->portalAuth.end_session();
+  }
   status_.serverRunning = false;
   persistIfChanged();
+}
+
+std::string PocketBrainService::openPortal() {
+  std::lock_guard<std::mutex> guard(impl_->mutex);
+  impl_->idle.activity();
+  return impl_->portalAuth.open_login().code;
+}
+
+void PocketBrainService::closePortal() {
+  std::lock_guard<std::mutex> guard(impl_->mutex);
+  impl_->portalAuth.close_login();
+  impl_->portalAuth.end_session();
+}
+
+PortalState PocketBrainService::portalState() {
+  std::lock_guard<std::mutex> guard(impl_->mutex);
+  const pb::portal::SessionStatus session = impl_->portalAuth.status();
+  PortalState state;
+  state.codeOpen = impl_->portalAuth.login_open();
+  state.signedIn = session.active;
+  state.idleLeftMs = session.idle_left_ms;
+  return state;
+}
+
+std::string PocketBrainService::portalUrl() const {
+  const std::string host = ip_.empty() ? std::string(kHostName) + ".local" : ip_;
+  return "https://" + host + ":" + std::to_string(kPort) + kPortalPath;
+}
+
+std::string PocketBrainService::portalQrPayload(const std::string& code) const { return portalUrl() + "#code=" + code; }
+
+void PocketBrainService::activity() {
+  std::lock_guard<std::mutex> guard(impl_->mutex);
+  impl_->idle.activity();
+}
+
+bool PocketBrainService::idleStopDue() {
+  std::lock_guard<std::mutex> guard(impl_->mutex);
+  return impl_->idle.due();
+}
+
+std::uint64_t PocketBrainService::idleLeftMs() {
+  std::lock_guard<std::mutex> guard(impl_->mutex);
+  return impl_->idle.remaining_ms();
 }
 
 pb::mcp::PairingStart PocketBrainService::startPairing() {

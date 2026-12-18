@@ -118,8 +118,8 @@ jobs:
         run: bash firmware/scripts/check-patches.sh
       - name: Release candidate (build, size gate, source bundle, manifest, SHA256SUMS)
         env:
-          PB_RELEASE_UPGRADE_FROM: rc4
-        run: bash firmware/release.sh rc5 build/crosspoint
+          PB_RELEASE_UPGRADE_FROM: rc5
+        run: bash firmware/release.sh rc6 build/crosspoint
       - name: Reproducible (second build in another directory, same bytes)
         run: |
           bash firmware/build.sh build/crosspoint-b
@@ -130,8 +130,8 @@ jobs:
       - name: Release folder as a workflow artifact (never a GitHub Release)
         uses: actions/upload-artifact@v4
         with:
-          name: pocket-brain-x4pro-rc5-${{ github.sha }}
-          path: build/release/pocket-brain-x4pro-rc5/
+          name: pocket-brain-x4pro-rc6-${{ github.sha }}
+          path: build/release/pocket-brain-x4pro-rc6/
           retention-days: 30
       - name: Pocket Habit screens drawn with the reader's fonts (fails on a missing character)
         run: make shots CROSSPOINT_DIR=build/crosspoint

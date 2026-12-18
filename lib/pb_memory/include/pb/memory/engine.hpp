@@ -58,6 +58,17 @@ class MemoryEngine : public pb::mcp::NoteSink {
   StoreStatus create_note(std::string_view path, std::string_view markdown);
   NoteStore& store() noexcept { return store_; }
 
+  // The index follows a note that was written or removed without the engine. The web
+  // portal does that: it holds its own replacer and remover, which the engine must
+  // never hold (D-032, D-043). Neither call touches the card.
+  // note_written() keeps the rules of rebuild(): a path that is not a note of the
+  // notebook, or a text over the read limit, leaves the index without that note and
+  // returns false. It also returns false when a limit of the index refuses the note;
+  // stats().truncated then says so, and the next rebuild() puts it right.
+  bool note_written(std::string_view path, std::string_view markdown);
+  // True when the note was in the index.
+  bool note_removed(std::string_view path);
+
   [[nodiscard]] IndexStats stats() const { return index_.stats(); }
 
  private:

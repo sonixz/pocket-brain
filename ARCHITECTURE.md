@@ -54,11 +54,11 @@ The diagram shows who can talk to the notebook. Agents on the home network reach
 | `lib/pb_mcp` tunnel | Secure MCP Tunnel message layer (poll decode, command dispatch, response build) | **Prototype (002)**, never connected |
 | `tools/pbsim` | The device on the computer: HTTP/1.1 on 127.0.0.1, terminal as screen and buttons, notes in a folder | **Built (002)** |
 | `src/main.cpp` | X4 Pro firmware skeleton: links pb_core + pb_mcp; with build-time Wi-Fi credentials it serves through Arduino `WebServer` and mDNS | **Builds; never uploaded** |
-| `firmware/` | Pinned CrossPoint + 3 patches + overlay (`PocketBrainActivity`, `HalNoteStore` on the microSD) + the MIT libraries → x4pro image, size gate | **Builds in CI (003); never uploaded** |
+| `firmware/` | Pinned CrossPoint + 3 patches + overlay (`PocketBrainActivity`, `PocketBrainService`, `HalNoteStore` on the microSD) + the MIT libraries → x4pro image, size gate. Since Loop 022 the image holds the web portal and its page (RC6, 0.7.0): [docs/rc6-firmware.md](docs/rc6-firmware.md) | **Builds in CI (003); RC5 installed by the owner on 2026-12-17; RC6 built (022), never uploaded, never run on a reader** |
 | `lib/pb_tls` | Device identity on mbedTLS 3.6.6: EC P-256 key, self-signed certificate, SPKI SHA-256 pin | **Built (004)** |
 | `lib/pb_mcp` rate limit | Back-off per client address on bad tokens and pairing codes (429, Retry-After) | **Built (004)** |
-| `lib/pb_portal` | The web portal's core (D-040 to D-045): sign-in code and one session, idle stop, request guard and security headers, note revision and check, routes `/portal` and `/portal/api/v1/…`; since Loop 016 the Pocket Habit history and correction, the trash and the kept versions. Owns no socket; linked into `pbsim`, **not into the firmware** | **Built (014, 016), host-tested; not on the reader** |
-| `lib/pb_portal/web/portal.html` | The portal's page (D-046): one hand-written file, no build step, English and French. Notes and editor, Pocket Habit, import, export, kept versions. Served by `pbsim`; its logic is tested by Node from the same file, the page in headless Chromium | **Built (016), tested on a computer; not on the reader** |
+| `lib/pb_portal` | The web portal's core (D-040 to D-045): sign-in code and one session, idle stop, request guard and security headers, note revision and check, routes `/portal` and `/portal/api/v1/…`; since Loop 016 the Pocket Habit history and correction, the trash and the kept versions. Owns no socket; linked into `pbsim` and, since Loop 022, into the firmware | **Built (014, 016), host-tested; in the RC6 image (022); never run on a reader** |
+| `lib/pb_portal/web/portal.html` | The portal's page (D-046): one hand-written file, no build step, English and French. Notes and editor, Pocket Habit, import, export, kept versions. Served by `pbsim`; its logic is tested by Node from the same file, the page in headless Chromium. In the firmware as a committed gzip file with the two hashes of its policy (D-052, `tools/pbportal/embed_page.py`) | **Built (016), tested on a computer; in the RC6 image (022); never run on a reader** |
 | `test/fixtures/portal-api` | The portal API as replayable exchanges, shared with the Desktop Hub | **Built (014, 016)**: 8 files |
 | `tools/pbexchange`, `test/fixtures/exchange` | The exchange format `pocket-brain-export/1` (D-047): a reference tool in Python and 22 example files with the verdict each must get, shared with the Pocket Hub | **Built (016)**; the Hub's side is not built |
 | `tools/pb-pair.sh` | One-command pairing from the QR text over pinned HTTPS; token saved 0600 | **Built (004)** |
@@ -305,13 +305,13 @@ The sequence shows the three human moments: choosing, typing the phrase, pressin
 
 Sources: [MCP specification](https://modelcontextprotocol.io/specification) (revisions 2026-07-28 and 2025-11-25, read 2026-12-15).
 
-## Web portal on the reader (specified and host-tested, Loops 014 and 016)
+## Web portal on the reader (host-tested in Loops 014 and 016, in the firmware since Loop 022, never run on a reader)
 
 The portal is the owner's own way in, from a browser on the same Wi-Fi: a third door next to the reader's screens and the agents' MCP. It is specified in five documents ([overview and constraints](docs/web-portal.md), [API](docs/web-portal-api.md), [security](docs/web-portal-security.md), [data](docs/web-portal-data.md), [exchange format](docs/exchange-format.md)); its core is built as a library and its page as one file. **No firmware file uses them yet.**
 
 ```mermaid
 ---
-title: The portal's layers and who hosts them (scope: lib/pb_portal and its page, built and tested on a computer in Loops 014 and 016, firmware host not built) · Last reviewed: 2026-12-17
+title: The portal's layers and who hosts them (scope: lib/pb_portal and its page, tested on a computer, and the firmware host built in Loop 022 and never run) · Last reviewed: 2026-12-18
 ---
 flowchart TD
   page["The page, portal.html, in a browser: built"]
@@ -319,7 +319,7 @@ flowchart TD
   subgraph hosts["Who feeds it a parsed request"]
     sim["tools/pbsim over HTTPS: built"]
     tests["test_portal and the fixtures: built"]
-    fw["PocketBrainService on the reader: not built"]
+    fw["PocketBrainService on the reader: built, never run"]
   end
   subgraph lib["lib/pb_portal"]
     guard["Request guard: Host, Origin, Sec-Fetch-Site"]
@@ -340,7 +340,7 @@ flowchart TD
   routes --> idle["IdleStop: stops the server after 15 quiet minutes"]
 ```
 
-Read it from the top: the page, or a program, talks to a host; the host hands the library a request it has already parsed; the request passes the guard, then the session, then a route; a write is checked before it reaches the card. Solid arrows are built and tested on a computer; the dotted arrows are the firmware integration, which waits for the owner's go, and the Pocket Hub's own client, which is that stream's work.
+Read it from the top: the page, or a program, talks to a host; the host hands the library a request it has already parsed; the request passes the guard, then the session, then a route; a write is checked before it reaches the card. Solid arrows are built and tested on a computer. The dotted arrow from the firmware is built since Loop 022 and compiled into the RC6 image, but it never ran on a reader; the other dotted arrow is the Pocket Hub's own client, which is that stream's work.
 
 | Rule | Where it is enforced |
 |---|---|
