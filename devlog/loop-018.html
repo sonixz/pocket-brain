@@ -105,7 +105,7 @@ There are two rollbacks. The commands are the ones <a href="../docs/flash-proced
 <tr><td>ruff, mypy, format, <code>make scan</code></td><td>Clean (332 files)</td></tr>
 <tr><td>The real RC5 folder, scratch copy: <code>release-manifest</code>, <code>verify-release</code>, <code>import-release</code></td><td>Passed: 8 of 8, kept</td></tr>
 <tr><td>The real GitHub API, through the Hub</td><td>Passed: 0 releases, which is true</td></tr>
-<tr><td>CI on the draft pull request</td><td>See the report: run after the push</td></tr>
+<tr><td>CI on draft pull request #14 (run 50197600437)</td><td>Six of six green, after one fix: mypy also checks the tests in CI. The CrossPoint job built RC5 again, wrote its manifest and passed 8 of 8, with the same SHA-256 as the local build (<code>38d2d568…</code>).</td></tr>
 <tr><td>On the reader</td><td><strong>Not run, on purpose.</strong> No port opened, no backup, no write.</td></tr>
 </table>
 

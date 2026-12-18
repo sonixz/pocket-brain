@@ -1,0 +1,127 @@
+{
+ "schemaVersion": "loop0.report/1",
+ "projectId": "pocket-brain",
+ "loopId": "loop-018",
+ "summary": "Pocket Hub 0.4.0 manages the X4 Pro's firmware without touching the reader. Each release now carries a pocket-brain-firmware/1 manifest, written by release.sh through the Hub and covered by SHA256SUMS; CI makes one for rc5 and its reproducible build gave the same SHA-256 as the local RC5 (38d2d568…). The Hub lists published GitHub Releases read-only (HTTPS, GET, GitHub hosts only, no token), downloads one only into its data folder and keeps it only once verified (size, SHA-256 against manifest and SHA256SUMS, image header, 8 X4 Pro checks). An RC5 → RC6 update assistant names 8 prechecks and fills the dry-run rehearsal; with a catalogue a flash_app plan names only a verified image. The real procedure is written for the owner's approval (D-063) and was not run. No port opened, no GitHub Release, nothing merged. Draft pull request #14, stacked on #12, CI six of six green.",
+ "delivered": [
+  "Manifest pocket-brain-firmware/1 (hub/pocket_hub/firmware.py): strict parser, ESP-IDF image header reader, SHA256SUMS parser, 8 compatibility checks, folder verification, manifest builder; CLI verify-release, release-manifest, import-release.",
+  "firmware/release.sh writes and verifies the manifest (PB_RELEASE_VERSION, PB_RELEASE_UPGRADE_FROM; none for a dirty trial); CI passes PB_RELEASE_UPGRADE_FROM=rc4 for rc5.",
+  "hub/pocket_hub/releases.py: Catalogue (list on demand, 5-minute cache, manifests only; verified download through a staging folder; local import; local list re-verified each time); HttpsTransport with host allowlist and checked redirects; --offline and --data-dir.",
+  "hub/pocket_hub/update.py and POST /api/update/check: 8 prechecks; server refuses flash_app plans with an unverified image (image_not_verified) when a catalogue exists. New endpoints GET /api/releases, GET /api/firmware, POST /api/releases/download; status gains releases.",
+  "Firmware page: Published releases, On this computer, Update assistant (reader, release, backup digest and age, made-up backup, checks, Rehearse this install), English and French; the « later » files panel removed.",
+  "Tests: test_firmware.py, test_releases.py, test_update.py, fakes_firmware.py (made-up images and a fake GitHub); test_safety.py confines network imports to releases.py and forbids tokens and write verbs there; core.test.mjs (5 tests); test_browser.py (list, download, checks, rehearsal, dry run, refused typed digest, French).",
+  "Docs: docs/firmware-releases.md, docs/x4pro-update-procedure.md (proposed), DECISIONS D-060 to D-063 and the numbering note, ARCHITECTURE diagram, STATUS, BACKLOG, TRACKER, hub/README, loops/018-mission.md, devlog/loop-018.html with two screenshots."
+ ],
+ "changedFiles": [
+  ".github/workflows/ci.yml",
+  "ARCHITECTURE.md",
+  "BACKLOG.md",
+  "DECISIONS.md",
+  "STATUS.md",
+  "devlog/img/loop-018/firmware-releases-1280.png",
+  "devlog/img/loop-018/firmware-update-390-dark-fr.png",
+  "devlog/index.html",
+  "devlog/loop-018.html",
+  "docs/firmware-releases.md",
+  "docs/x4pro-update-procedure.md",
+  "firmware/release.sh",
+  "hub/README.md",
+  "hub/pocket_hub/__init__.py",
+  "hub/pocket_hub/cli.py",
+  "hub/pocket_hub/firmware.py",
+  "hub/pocket_hub/releases.py",
+  "hub/pocket_hub/server.py",
+  "hub/pocket_hub/update.py",
+  "hub/pocket_hub/web/app.js",
+  "hub/pocket_hub/web/core.mjs",
+  "hub/pocket_hub/web/index.html",
+  "hub/pocket_hub/web/strings.mjs",
+  "hub/pocket_hub/web/style.css",
+  "hub/tests/fakes_firmware.py",
+  "hub/tests/test_browser.py",
+  "hub/tests/test_firmware.py",
+  "hub/tests/test_releases.py",
+  "hub/tests/test_safety.py",
+  "hub/tests/test_update.py",
+  "hub/tests/test_web_page.py",
+  "hub/tests/web/core.test.mjs",
+  "loops/018-mission.md",
+  "loops/018-report.json",
+  "loops/TRACKER.md"
+ ],
+ "decisions": [
+  "D-060 · Release manifest pocket-brain-firmware/1 made and checked by Pocket Hub. Proposed. Alternatives: build-info.json alone; signatures (later); ESP-IDF app description only.",
+  "D-061 · Read-only GitHub Releases catalogue, verified downloads only. Proposed. Alternatives: bundled releases, a token for drafts (refused), requests (a dependency).",
+  "D-062 · Update assistant: 8 prechecks; with a catalogue only verified images are planned. Proposed.",
+  "D-063 · Real RC5 → RC6 procedure in four phases, each with its own authorisation, two rollbacks; written, not run, awaiting approval.",
+  "Confirmed by the owner (2026-12-17): no flash, erase, reset, port opening or physical backup without separate authorisation; no GitHub Release without approval; no merge; stop the MCP/OpenAI mission.",
+  "Numbering: the Desktop Hub stream takes D-060 to D-069; D-040 to D-050 belong to the portal stream."
+ ],
+ "tests": [
+  {
+   "command": "PYTHONPATH=<playwright venv site-packages> python3 -m unittest discover -s tests -t . (WSL, hub/)",
+   "result": "passed",
+   "notes": "Ran 161 tests, OK (skipped=2: the screenshot test without POCKET_HUB_SHOTS, and the real-registry test, Windows only). 17 in headless Chromium; 35 Node tests run inside test_web_logic."
+  },
+  {
+   "command": "python -P -m unittest discover -s tests -t . (native Windows, Python 3.13, through cmd.exe)",
+   "result": "passed",
+   "notes": "Ran 161 tests, OK (skipped=2)."
+  },
+  {
+   "command": "ruff check, ruff format --check, mypy (hub/), make scan",
+   "result": "passed",
+   "notes": "Clean; scan 338 files. First CI run failed on mypy over hub/tests (3 typing errors in test helpers): locally only mypy pocket_hub had been run. Fixed in e8df395."
+  },
+  {
+   "command": "CI on draft pull request #14 (run 50197600437)",
+   "result": "passed",
+   "notes": "Six of six green. The CrossPoint job ran release.sh rc5: manifest written, verify-release 8 of 8, firmware.bin 5 738 624 bytes, SHA-256 38d2d568…6cac26, the same as the local RC5 build."
+  },
+  {
+   "command": "release-manifest, SHA256SUMS, verify-release, import-release on a scratch copy of the real RC5 folder",
+   "result": "passed",
+   "notes": "8 of 8, image header ESP32-S3, IDF v5.5.5; kept as a local build."
+  },
+  {
+   "command": "python -m pocket_hub serve --port 0 --data-dir <scratch> (WSL), then the API with curl against the real GitHub",
+   "result": "passed",
+   "notes": "Status 0.4.0, releases github; GET /api/releases asked api.github.com and got 0 releases (true); /api/firmware listed the imported rc5; update check rc5 on the simulated RC5 reader refused on upgrade_path and not_same, as it should."
+  },
+  {
+   "command": "The page in a browser against real GitHub releases",
+   "result": "not_run",
+   "notes": "No release is published, so the real page can only show « GitHub lists no published release yet »; the full flow was driven in Chromium against a made-up GitHub (test_browser)."
+  },
+  {
+   "command": "Any action on the reader",
+   "result": "not_run",
+   "notes": "On purpose: no port opened, no backup, no write, no reset."
+  }
+ ],
+ "blockers": [
+  "The real procedure waits for the owner's approval (D-063), and its open choices: esptool on native Windows or WSL with usbipd; subprocess in one module (a change to D-035); the release-draft workflow.",
+  "Stacking: #14 sits on #12, on #11, on #9, on #8. Merging goes in that order, each with the owner's go. No merge was made."
+ ],
+ "remainingWork": [
+  "EsptoolExecutor, one phase and one authorisation at a time, after approval.",
+  "release-draft workflow (draft pre-release on workflow_dispatch, published by hand), after approval.",
+  "A Backups list of real dumps with their flashimg checks.",
+  "The server's « found » words in the update checks are English in the French page.",
+  "Signatures on releases if HTTPS and manual publishing are not trust enough.",
+  "From Loop 017: the Linux read-only list; devices without a COM port; a port's holder, mode and firmware."
+ ],
+ "recommendedNextSteps": [
+  "The owner reads docs/x4pro-update-procedure.md and answers phase by phase.",
+  "If approved: a loop for the executor behind the same plan, phrase and journal, tested against a fake esptool first.",
+  "Before RC6: the owner decides whether to publish RC5 or RC6 as a GitHub pre-release, so the Hub's catalogue has something real to list."
+ ],
+ "reportedAt": "2026-12-17T20:20:00-05:00",
+ "submittedBy": "Claude Code (Opus 5.5), Agent Manager session f742e9aa « Pocket Brain — RC6 architecture + Desktop Hub — AUTO »",
+ "cost": {
+  "durationSeconds": null,
+  "inputTokens": null,
+  "outputTokens": null,
+  "usd": null
+ }
+}
