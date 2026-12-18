@@ -15,7 +15,7 @@ What that proves, and what it does not:
 | Question | Answer | Status |
 |---|---|---|
 | Does it compile and fit? | Yes: 5,842,992 bytes, 710,608 under the 6,553,600-byte gate | **Established** (section 4) |
-| Is the build reproducible? | Yes on this computer: two builds in two folders give the same bytes. CI: not run yet when this was written | **Established** (section 7) |
+| Is the build reproducible? | Yes on this computer: two builds in two folders give the same bytes. CI: two builds on GitHub's runner give the same image as here (SHA-256 928d8908…70ac07) and the same ELF digest (run 50343724539) | **Established** (section 7) |
 | Is the page in the image the page of the repository? | Yes: the image holds the committed gzip file once, and it unpacks to `portal.html` byte for byte | **Established** (section 3) |
 | Does the portal's code work? | On a computer, yes: the same library and the same page bytes pass the host tests, the simulator's curl script and a browser test | **Established** (section 9) |
 | Is the release folder valid for Pocket Hub? | Yes: `verify-release` accepts it and `import-release` lists it | **Established** (section 7) |
@@ -202,6 +202,8 @@ PYTHONPATH=hub python3 -m pocket_hub import-release --data-dir /a/scratch/folder
 | RC5 control build, before any change | this computer, folder `base` | `38d2d568cac421d6e140cc3c55a5d5d3e9657d22d322688f6bca9a8b976cac26` |
 | RC6, `release.sh rc6` from the clean commit `840350b` | this computer, folder `rc6-rel3` | `928d8908938c22b7c1136427d6cb0ff5cc0d9f4bc1154a89772dc4f56770ac07` |
 | RC6, `build.sh`, a fresh folder, tree with later document edits | this computer, folder `rc6-b3` | `928d8908938c22b7c1136427d6cb0ff5cc0d9f4bc1154a89772dc4f56770ac07` |
+| RC6, `release.sh rc6` in CI, pull request merge commit `e35a6df` | GitHub Actions, run 50343724539, `build/crosspoint` | `928d8908938c22b7c1136427d6cb0ff5cc0d9f4bc1154a89772dc4f56770ac07` |
+| RC6, the second build of the same CI job | GitHub Actions, same run, `build/crosspoint-b` | `928d8908938c22b7c1136427d6cb0ff5cc0d9f4bc1154a89772dc4f56770ac07` |
 
 **What the folder is not.** It holds no bootloader and no partition table: it is not a full-flash image and cannot restore a reader. Its image is for an X4 Pro that runs RC5. It is a workflow artifact and a local folder; **no GitHub Release exists** and none was drafted.
 
@@ -247,7 +249,7 @@ What the Hub stream should know, and decides for itself (no file under `hub/` wa
 | `make lint`, `make tidy`, `make format-check`, `make scan` | **passed** | Strict compile of every file including the store test, clang-tidy 19, clang-format 19.1.7, the public-safety scan (453 files clean). |
 | `make site` | **passed** | `make site` builds the devlog site with the Loop 022 page and its picture: 89 files. An earlier run in this loop failed because the index linked a page that did not exist yet. |
 | Pocket Hub's own tests, `make hub-test` | **passed** | 202 tests, 2 skipped, as on the Hub stream's branch. `git diff` against that branch's commit (`b8f16b6`) on `hub/`: empty. |
-| GitHub Actions on the pull request | **not_run** | Not run yet when this was written: the branch is pushed after this commit. |
+| GitHub Actions on the pull request | **passed** | Run 50343724539 on commit `f4b0d8f`: six jobs green. Host job: 1,749 checks, 18 Node tests with Node 22.23.5, both end-to-end scripts (20 portal steps, the fingerprint compared with OpenSSL), scan 453 files, site 89 files. Firmware job: `release.sh rc6` and a second build give the image `928d8908…70ac07` and the ELF `e825bb3f…`, as on this computer; the folder is the workflow artifact `pocket-brain-x4pro-rc6-e35a6df…` (139,353,296 bytes). Pocket Hub on Ubuntu and Windows, the firmware skeleton and gitleaks: green. The commit that records this result changes documents only. |
 | The firmware's server wiring and the Web portal screen | **not_run** | Compiled for the reader and read. No test on a computer: they need the reader's HTTPS server, Wi-Fi and panel. |
 | Firefox, Safari, a real phone | **not_run** | Only headless Chromium is available here. |
 | Anything on a reader | **not_run** | Forbidden in this mission. RC6 never started on a reader; section 10 lists what only a reader can show. |
