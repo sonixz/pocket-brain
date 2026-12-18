@@ -401,3 +401,44 @@ test("the update check request and its verdict", () => {
   assert.equal(core.updateView({ checks: [{ id: "<script>", ok: true }] }).checks[0].id, "unknown");
   assert.equal(core.updateView(null), null);
 });
+
+test("backupCheckView: a plan only when every check passed", () => {
+  const checks = core.BACKUP_CHECKS.map((id) => ({ id, ok: true, found: "x" }));
+  const plan = { id: "a".repeat(64), phrase: "backup sim-x4pro-1 aaaa", steps: ["read"] };
+  const ready = core.backupCheckView({ checks, ready: true, plan, expires_at: 5 });
+  assert.equal(ready.ready, true);
+  assert.equal(ready.plan.phrase, plan.phrase);
+  assert.equal(ready.verdict, "take.verdict.ready");
+  const one = core.backupCheckView({ checks: [{ id: "free_space", ok: false }, { id: "nope", ok: true }], ready: false });
+  assert.equal(one.ready, false);
+  assert.equal(one.plan, null);
+  assert.equal(one.verdict, "upd.verdict.one");
+  assert.equal(one.checks[1].id, "unknown");
+  assert.equal(core.backupCheckView({ checks, ready: true }).ready, false, "no plan, not ready");
+  assert.equal(core.backupCheckView(null), null);
+});
+
+test("phraseMatches: exact, spaces around allowed, nothing else", () => {
+  assert.equal(core.phraseMatches(" backup x 1a2b ", "backup x 1a2b"), true);
+  assert.equal(core.phraseMatches("backup x 1A2B", "backup x 1a2b"), false);
+  assert.equal(core.phraseMatches("", ""), false);
+});
+
+test("jobView: stages in order, unknown states waiting, a result key for every code", () => {
+  const running = core.jobView({ id: "j", state: "running", stages: [{ id: "read_1", state: "running" }, { id: "flash_id", state: "done" }] });
+  assert.deepEqual(running.stages.map((s) => s.state), ["done", "running", "waiting", "waiting"]);
+  assert.equal(running.resultKey, "");
+  const record = { file: "x4pro-a.bin", sha256: "b".repeat(64), bytes: 16777216, taken_at: 1, ok: true, read_only: true, checks: [] };
+  const done = core.jobView({ id: "j", state: "done", stages: [], result: { code: "backed_up", message: "m", record } });
+  assert.equal(done.ok, true);
+  assert.equal(done.resultKey, "take.result.backed_up");
+  assert.equal(done.record.short, "bbbbbbbbbbbb");
+  assert.equal(core.jobView({ id: "j", state: "failed", result: { code: "weird" } }).resultKey, "take.result.other");
+});
+
+test("recordView: what failed, never more than the Hub sent", () => {
+  const view = core.recordView({ sha256: "c".repeat(64), checks: [{ id: "boots_0x10000", ok: false }, { id: "size", ok: true }] });
+  assert.deepEqual(view.failed, ["boots_0x10000"]);
+  assert.equal(view.ok, false);
+  assert.equal(core.recordView({}), null);
+});

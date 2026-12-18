@@ -575,6 +575,71 @@ class BrowserTests(unittest.TestCase):
         self.server.catalogue = Catalogue(net, Path(folder.name))
         return net
 
+    def with_backups(self, read_s: float = 0.2) -> Path:
+        """The page's backup workflow, on the simulated bench, in a scratch data folder."""
+        from pocket_hub.backup_flow import BackupFlow
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.server.backups = BackupFlow(
+            self.server.source, Path(folder.name), self.ops.journal, read_s=read_s
+        )
+        return Path(folder.name)
+
+    def take_backup(self, page: Any, outcome: str) -> None:
+        page.select_option("#take-outcome", outcome)
+        page.click("#take-check")
+        page.wait_for_selector("#take-confirm:not([hidden])")
+        page.fill("#take-typed", self.text(page, "#take-phrase"))
+        page.click("#take-start")
+        page.wait_for_selector("#take-result:not([hidden])", timeout=20000)
+
+    def test_a_backup_is_checked_confirmed_followed_and_listed(self) -> None:
+        data = self.with_backups(read_s=0.4)
+        page = self.open("backups")
+        self.assertTrue(self.shown(page, "#bk-empty"))
+        page.click("#take-check")
+        self.said(page, "Every check passed. Read the plan, then type its phrase.")
+        self.assertEqual(page.locator("#take-checks > li").count(), 7)
+        self.assertTrue(page.is_disabled("#take-start"), "no phrase typed yet")
+        page.fill("#take-typed", "backup")
+        self.assertTrue(page.is_disabled("#take-start"), "a wrong phrase does not wake the button")
+        page.fill("#take-typed", self.text(page, "#take-phrase"))
+        self.assertFalse(page.is_disabled("#take-start"))
+        page.click("#take-start")
+        self.said(page, "The backup started. Its progress is shown below.")
+        page.wait_for_selector('#take-stages > li[data-state="running"]')
+        self.assertTrue(page.is_disabled("#take-check"), "one backup at a time")
+        page.wait_for_selector("#take-result:not([hidden])", timeout=20000)
+        self.said(page, "Backup kept: both reads matched and every check passed. The file is read-only.")
+        self.assertEqual(page.locator('#take-stages > li[data-state="done"]').count(), 4)
+        page.wait_for_selector("#bk-records > li")
+        self.assertTrue(page.locator("#bk-empty").is_hidden())
+        self.assertIn("Every check passed · read-only", self.text(page, "#bk-records > li"))
+        self.assertEqual(len(list((data / "simulated" / "backups").glob("*.bin"))), 1)
+        self.assertFalse((data / "backups").exists())
+        events = [e["event"] for e in self.ops.journal.entries()]
+        self.assertEqual(events[-3:], ["planned", "confirmed", "executed"])
+
+    def test_an_unplugged_reader_is_explained_and_leaves_no_file(self) -> None:
+        data = self.with_backups(read_s=0.05)
+        page = self.open("backups", locale="fr-CA")
+        self.take_backup(page, "unplugged")
+        self.said(
+            page,
+            "La liseuse a cessé de répondre pendant une lecture. Aucun fichier n'est gardé : "
+            "rebranche-la et recommence.",
+        )
+        self.assertEqual(page.locator('#take-stages > li[data-state="failed"]').count(), 1)
+        self.assertEqual(list((data / "simulated" / "backups").glob("*.bin")), [])
+        page.click("#take-again")
+        self.assertTrue(page.locator("#take-job").is_hidden())
+        self.server.source.set_scenario("busy")
+        page.click("#refresh")
+        page.click("#take-check")
+        self.said(page, "Un contrôle ne passe pas. Rien ne peut encore être planifié.")
+        self.assertTrue(page.locator("#take-confirm").is_hidden())
+
     def test_releases_are_listed_on_demand_downloaded_and_rehearsed(self) -> None:
         net = self.with_catalogue(
             {
@@ -987,6 +1052,17 @@ class BrowserTests(unittest.TestCase):
         shot(phone, "device-390")
         phone_dark = self.open(width=390, height=844, scheme="dark", locale="fr-CA")
         shot(phone_dark, "home-390-dark-fr", full=False)
+
+        self.with_backups(read_s=0.05)
+        take = self.open("backups")
+        self.take_backup(take, "works")
+        take.wait_for_selector("#bk-records > li")
+        shot(take, "backups-take-1280")
+        take_fr = self.open("backups", width=390, height=844, scheme="dark", locale="fr-CA")
+        self.take_backup(take_fr, "reads_differ")
+        take_fr.locator("#take-job").scroll_into_view_if_needed()
+        take_fr.wait_for_function("() => document.fonts.status === 'loaded'")
+        take_fr.screenshot(path=str(out / "backups-take-failed-390-dark-fr.png"), full_page=True)
 
         gate = self.browser.new_context(**ENGLISH_LIGHT_DESKTOP).new_page()
         self.addCleanup(gate.context.close)

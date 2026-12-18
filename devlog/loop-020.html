@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Brain · Loop 020 — Pocket Hub's page takes a backup, end to end, in simulation</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+figure{margin:18px 0}figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+.pair{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0}.pair figure{margin:0;flex:1 1 300px;min-width:0}.pair figure.narrow{flex:0 1 230px}
+img.wide{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+img.phone{width:230px;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+.signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}.signs div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.signs strong{display:block}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:13px;line-height:1.45}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 020 — Pocket Hub's page takes a backup, end to end, in simulation</h1>
+<p class="lead">2026-12-17 · In the Hub's page, Backups now has a <em>Take a backup</em> panel. It runs seven checks, shows the plan, waits for its phrase, then follows a job through four stages to a plain result, and the backup shows in the list. The backend is the real one: the same plan rules, executor and backup checks the terminal command uses. Only the reader and esptool are simulated. <strong>No port was opened and nothing was read from the reader.</strong></p>
+
+<h2>Why</h2>
+<blockquote lang="fr">« UN SEUL chantier actif, Pocket Hub matériel. Priorité immédiate : permettre depuis l'interface Web locale du Hub de lancer un workflow de SAUVEGARDE firmware, avec état, précontrôles, confirmation explicite, journal, gestion des erreurs et fichiers de sortie protégés. Développe d'abord le branchement UI→backend en mode simulation/mocks, tests Windows/WSL et documentation, sans ouvrir COM ni effectuer de lecture matérielle réelle avant autorisation séparée. »</blockquote>
+<p>This directive replaced the real backup on COM7 that was waiting for the reader to show up again. That backup did not run.</p>
+
+<figure><img class="wide" src="img/loop-020/backups-take-1280.png" alt="Backups at 1280 pixels: Take a backup with the reader and Works chosen, seven passed checks, then Progress with four stages done, the result Backup kept, both reads matched and every check passed, the file is read-only; below, Your backups lists it with its size, digest and read-only"><figcaption>A backup that works: seven checks, the four stages, the result, then the list. The reader and esptool are simulated.</figcaption></figure>
+
+<h2>What the page does</h2>
+<div class="signs">
+<div><strong>Check</strong>Seven checks in a fixed order: the reader, a free port, the X4 Pro's hardware, esptool, a private folder, room for two reads, no other job. If one fails, there is no plan and the refusal is journaled.</div>
+<div><strong>Confirm</strong>The plan and its phrase, with a countdown. Start wakes up only when the phrase matches, and the Hub checks it again.</div>
+<div><strong>Follow</strong>One job at a time, in the Hub. Four stages: flash id, first read, second read, checks. The page asks about every 0.4 s and says each change to screen readers.</div>
+<div><strong>Keep</strong>Files go to <code>simulated/backups</code>, never where real backups go. They are read-only and never overwritten. The page gets records, never bytes or paths.</div>
+</div>
+
+<h2>Every problem, in plain words</h2>
+<p>The simulated reader can be told to fail. Each failure takes the real executor's path:</p>
+<table>
+<tr><th>The simulated reader…</th><th>What the page says and keeps</th></tr>
+<tr><td>is unplugged during the second read</td><td>« The reader stopped answering during a read. » No file is kept: half a read is useless.</td></tr>
+<tr><td>gives two different reads</td><td>Both files are kept, read-only, for a look; neither counts as a backup.</td></tr>
+<tr><td>has another flash chip</td><td>It stops at the first stage; nothing is read.</td></tr>
+<tr><td>starts from the other app slot</td><td>The copy is kept, but it fails a check and cannot be used before a write.</td></tr>
+</table>
+<figure class="narrow"><img class="phone" src="img/loop-020/backups-take-failed-390-dark-fr.png" alt="Sauvegardes on a phone, in French: seven checks passed, the second read stopped here, and Les deux lectures diffèrent, les deux fichiers sont gardés, en lecture seule"><figcaption>390 px, French: two different reads. The first version of this message gave the folder's full path. The screenshot showed it, and it was fixed: no answer carries a path now.</figcaption></figure>
+
+<h2>Real use, on Windows</h2>
+<p>The Hub was started with the README's command, <code>python -m pocket_hub serve</code>, on native Windows, with a scratch data folder. A Chromium window then went through the panel in French, as a person would.</p>
+<ul>
+<li>Seven checks passed and the backup was kept.</li>
+<li>On disk: the 16 MB file and its record, both read-only.</li>
+<li>No <code>backups</code> folder for real ones was created.</li>
+</ul>
+<figure><img class="wide" src="img/loop-020/windows-backups-take-fr.png" alt="The Backups section on native Windows in French, after a simulated backup was kept"><figcaption>Native Windows, Python 3.13, Chromium, French.</figcaption></figure>
+
+<h2>Checks</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>WSL: hub tests with Chromium</td><td>199 passed (1 skipped: the real registry, Windows only)</td></tr>
+<tr><td>Node logic and strings</td><td>39 passed</td></tr>
+<tr><td>Native Windows, Python 3.13</td><td>199 passed, read-only files included</td></tr>
+<tr><td>ruff, format, mypy, <code>make scan</code>, diagram lint</td><td>Clean</td></tr>
+<tr><td>A safety test: the page's code may not name the real esptool runner</td><td>Passed</td></tr>
+<tr><td>CI on the draft pull request</td><td>See the pull request</td></tr>
+<tr><td>A real backup from the page</td><td><strong>Not run, on purpose:</strong> it needs the owner's separate go.</td></tr>
+</table>
+
+<h2>What is left</h2>
+<ul>
+<li>The real reader from the page means two swaps: a listed real port, and the real runner. Each is a visible change, behind the owner's go.</li>
+<li>Later, without spreading the effort: choosing and installing a GitHub RC from the page.</li>
+<li>Carried over:
+  <ul>
+  <li>the real backup and write phases (Loop 019);</li>
+  <li>the server's « found » words, still in English in the French page;</li>
+  <li>the read-only USB list on Linux.</li>
+  </ul></li>
+<li>D-067 is proposed. The loop is not accepted until the owner says so. Nothing is merged.</li>
+</ul>
+</main>
+</body>
+</html>

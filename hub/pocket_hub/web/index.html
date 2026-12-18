@@ -169,7 +169,7 @@
           <li class="card stat" id="card-backups">
             <p class="stat-head"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-backups"/></svg><span class="stat-name" data-i18n="home.card.backups">Backups</span></p>
             <p class="stat-value" data-i18n="home.card.backups.value">None</p>
-            <p class="stat-note" data-i18n="home.card.backups.note">The Hub has taken no backup: this version cannot read a reader.</p>
+            <p class="stat-note" data-i18n="home.card.backups.note">No backup of a real reader: in this version the page backs up simulated readers only.</p>
             <a class="more" href="#/backups" data-route="backups"><span data-i18n="home.card.backups.more">Open Backups</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           </li>
           <li class="card stat real-card" id="card-hub">
@@ -367,14 +367,66 @@
           <p class="lead" data-i18n="backups.lead">A full copy of the reader's memory is what lets you go back. The Hub will ask for a fresh one before every write.</p>
         </div>
 
+        <section class="panel" id="take" aria-labelledby="h-bk-take">
+          <div class="panel-head"><h2 id="h-bk-take" data-i18n="take.title">Take a backup</h2><p class="tag sim"><span data-i18n="take.tag">Simulated reader · no port opened</span></p></div>
+          <p class="sub" data-i18n="take.sub">The Hub checks first, shows the plan, and starts only after you type its phrase. In this version the reader and esptool are simulated: the files are made up, and they stay in a folder of their own.</p>
+          <form class="upd-form" id="take-form" novalidate>
+            <div class="field">
+              <label for="take-device" data-i18n="take.device">Reader</label>
+              <select id="take-device"></select>
+            </div>
+            <div class="field">
+              <label for="take-outcome" data-i18n="take.outcome">What the simulated reader does</label>
+              <select id="take-outcome" aria-describedby="take-outcome-hint">
+                <option value="works" data-i18n="take.outcome.works">Works</option>
+                <option value="unplugged" data-i18n="take.outcome.unplugged">Is unplugged during the second read</option>
+                <option value="reads_differ" data-i18n="take.outcome.reads_differ">Gives two different reads</option>
+                <option value="wrong_flash" data-i18n="take.outcome.wrong_flash">Has another flash chip</option>
+                <option value="boots_app1" data-i18n="take.outcome.boots_app1">Starts from the other app slot</option>
+              </select>
+              <p class="hint" id="take-outcome-hint" data-i18n="take.outcome.hint">To see how the Hub handles each problem.</p>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn" id="take-check"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="take.check">Check before the backup</span></button>
+            </div>
+          </form>
+          <div class="refusal" id="take-error" role="alert" hidden></div>
+          <p class="upd-verdict" id="take-verdict" hidden></p>
+          <ul class="checks" id="take-checks"></ul>
+          <form class="take-confirm" id="take-confirm" novalidate hidden>
+            <h3 data-i18n="take.plan.title">The plan</h3>
+            <p class="plan-meta"><span data-i18n="plan.id">Plan</span> <code id="take-plan-id"></code><span class="expiry"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg><span id="take-expiry"></span></span></p>
+            <ol class="plan-steps" id="take-steps" lang="en"></ol>
+            <p class="phrase-ask"><span data-i18n="take.phrase.ask">To start, type this phrase:</span> <strong><code id="take-phrase"></code></strong></p>
+            <div class="field">
+              <label for="take-typed" data-i18n="plan.phrase">Confirmation phrase</label>
+              <input id="take-typed" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn main" id="take-start"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="take.start">Start the backup</span></button>
+              <button type="button" class="btn small" id="take-cancel" data-i18n="take.cancel">Cancel</button>
+            </div>
+          </form>
+          <div class="take-job" id="take-job" tabindex="-1" hidden>
+            <h3 data-i18n="take.job.title">Progress</h3>
+            <ol class="checks stages" id="take-stages"></ol>
+            <div class="result" id="take-result" hidden>
+              <p class="result-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg><span id="take-result-title"></span></p>
+              <p class="check-found" id="take-result-message" lang="en"></p>
+            </div>
+            <button type="button" class="btn" id="take-again" hidden data-i18n="take.again">Take another backup</button>
+          </div>
+        </section>
+
         <section class="panel" aria-labelledby="h-bk-list">
-          <div class="panel-head"><h2 id="h-bk-list" data-i18n="backups.list.title">Your backups</h2></div>
-          <div class="empty">
+          <div class="panel-head"><h2 id="h-bk-list" data-i18n="backups.list.title">Your backups</h2><p class="tag sim"><span data-i18n="tag.simulated">Simulated</span></p></div>
+          <div class="empty" id="bk-empty">
             <svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-backups"/></svg>
             <p class="empty-title" data-i18n="backups.list.empty">No backup yet.</p>
-            <p data-i18n="backups.list.note">The Hub has not read any reader: this version cannot. A dry run produces no file.</p>
+            <p data-i18n="backups.list.note">Backups taken above from a simulated reader are listed here. They are made-up files, read-only, kept apart from real ones.</p>
             <p data-i18n="backups.list.elsewhere">Backups made with other tools are not listed here: the Hub does not look at your files.</p>
           </div>
+          <ul class="checks bk-records" id="bk-records"></ul>
         </section>
 
         <section class="panel" aria-labelledby="h-bk-plan">

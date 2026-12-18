@@ -274,8 +274,13 @@ class Journal:
 
     def __init__(self) -> None:
         self._entries: list[dict[str, Any]] = []
+        self._lock = threading.Lock()  # the page's plans and the backup jobs share one journal
 
     def append(self, at: float, event: str, plan_id: str, code: str, detail: str) -> None:
+        with self._lock:
+            self._append(at, event, plan_id, code, detail)
+
+    def _append(self, at: float, event: str, plan_id: str, code: str, detail: str) -> None:
         prev = self._entries[-1]["hash"] if self._entries else _GENESIS
         entry: dict[str, Any] = {
             "seq": len(self._entries) + 1,
@@ -290,7 +295,8 @@ class Journal:
         self._entries.append(entry)
 
     def entries(self) -> list[dict[str, Any]]:
-        return [dict(e) for e in self._entries]
+        with self._lock:
+            return [dict(e) for e in self._entries]
 
     @staticmethod
     def verify(entries: list[dict[str, Any]]) -> bool:

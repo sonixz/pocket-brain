@@ -3,6 +3,7 @@
 // The reasoning is in core.mjs (tested without a browser); this file only draws it.
 
 import {
+  backupCheckView,
   buildHash,
   chainState,
   deviceView,
@@ -15,14 +16,17 @@ import {
   formatAddress,
   formatCountdown,
   homeLead,
+  jobView,
   journalRows,
   modeKey,
   parseRoute,
   parts,
+  phraseMatches,
   pickLanguage,
   plannerOff,
   planRequest,
   readerCard,
+  recordView,
   refusalFields,
   refusalKey,
   planLifetime,
@@ -69,6 +73,12 @@ const state = {
   local: null, // verified releases on this computer (GET /api/firmware)
   update: null, // the last answer of POST /api/update/check
   updBusy: false,
+  take: null, // the last answer of POST /api/backup/prepare
+  takeDeadline: 0, // when its plan expires, on the steady clock
+  takeBusy: false,
+  takeError: "", // a refusal key
+  job: null, // the backup job being followed (GET /api/backup/jobs/<id>)
+  records: [], // GET /api/backups
 };
 const planners = {};
 const drawn = {};
@@ -271,6 +281,7 @@ function refresh() {
       state.journal = journal;
       if (state.scenarios.length === 0) state.scenarios = (await api("/api/scenarios")).scenarios;
       if (!state.rules) state.rules = await api("/api/rules");
+      if (status.backup && status.backup !== "off") state.records = (await api("/api/backups")).records;
       if (state.local === null && status.releases && status.releases !== "off") {
         state.local = (await api("/api/firmware")).releases;
       }
@@ -754,6 +765,201 @@ function rehearseUpdate() {
   announce(t("upd.rehearse.done"));
 }
 
+// --- taking a backup: prechecks, plan, phrase, job --------------------------------------------------
+
+function deviceOptions(select) {
+  const chosen = select.value;
+  select.replaceChildren(
+    ...(state.devices.length
+      ? state.devices.map((d) => {
+          const option = el("option", "", t("plan.device.option", { label: d.label, status: t(modeKey("device.mode", d.mode)) }));
+          option.value = d.id;
+          return option;
+        })
+      : [el("option", "", t("plan.device.none"))]),
+  );
+  if (state.devices.some((d) => d.id === chosen)) select.value = chosen;
+}
+
+const STAGE_ICONS = { waiting: "i-clock", running: "i-clock", done: "i-check", failed: "i-cross" };
+
+function renderTake() {
+  const off = plannerOff(state.conn, mode()) || (state.status && state.status.backup === "off");
+  const running = Boolean(state.job && jobView(state.job).running);
+  deviceOptions($("take-device"));
+  const locked = Boolean(off) || state.takeBusy || running;
+  $("take-device").disabled = locked || state.devices.length === 0;
+  $("take-outcome").disabled = locked;
+  $("take-check").disabled = locked || state.devices.length === 0;
+
+  const error = $("take-error");
+  error.hidden = !state.takeError;
+  error.textContent = state.takeError ? t(state.takeError) : "";
+
+  const view = backupCheckView(state.take);
+  $("take-verdict").hidden = !view;
+  if (view) $("take-verdict").textContent = t(view.verdict, view.params);
+  $("take-checks").replaceChildren(
+    ...(view ? view.checks : []).map((check) => {
+      const row = el("li");
+      if (!check.ok) row.setAttribute("data-fail", "");
+      const words = el("div");
+      words.append(el("p", "", `${t(check.ok ? "upd.ok" : "upd.no")} ${t(`take.check.${check.id}`)}`), serverText("p", "check-found", check.found));
+      row.append(icon(check.ok ? "i-check" : "i-cross"), words);
+      return row;
+    }),
+  );
+  const confirm = $("take-confirm");
+  const plan = view && view.ready && !state.job ? view.plan : null;
+  confirm.hidden = !plan;
+  if (plan) {
+    $("take-plan-id").textContent = plan.id.slice(0, 12);
+    $("take-phrase").textContent = plan.phrase;
+    $("take-steps").replaceChildren(...plan.steps.map((step) => el("li", "", step)));
+    $("take-start").disabled = state.takeBusy || !phraseMatches($("take-typed").value, plan.phrase);
+    tickTake();
+  }
+  renderJob();
+}
+
+function tickTake() {
+  const view = backupCheckView(state.take);
+  if (!view || !view.ready || state.job) return;
+  const left = secondsLeft(state.takeDeadline, performance.now());
+  $("take-expiry").textContent = left > 0 ? t("plan.expires", { time: formatCountdown(left) }) : t("plan.expired");
+  if (left === 0) $("take-start").disabled = true;
+}
+
+function renderJob() {
+  const box = $("take-job");
+  const view = jobView(state.job);
+  box.hidden = !view;
+  if (!view) return;
+  $("take-stages").replaceChildren(
+    ...view.stages.map((stage) => {
+      const row = el("li");
+      row.dataset.state = stage.state;
+      if (stage.state === "failed") row.setAttribute("data-fail", "");
+      const words = el("div");
+      words.append(el("p", "", t(`take.stage.${stage.id}`)), el("p", "check-found", t(`take.state.${stage.state}`)));
+      row.append(icon(STAGE_ICONS[stage.state]), words);
+      return row;
+    }),
+  );
+  const result = $("take-result");
+  result.hidden = view.running;
+  if (!view.running) {
+    result.toggleAttribute("data-fail", !view.ok);
+    $("take-result-title").textContent = t(view.resultKey);
+    $("take-result-message").textContent = view.message;
+  }
+  $("take-again").hidden = view.running;
+}
+
+function renderRecords() {
+  const records = state.records.map(recordView).filter(Boolean);
+  $("bk-empty").hidden = records.length > 0;
+  $("bk-records").replaceChildren(
+    ...records.map((r) => {
+      const row = el("li");
+      if (!r.ok) row.setAttribute("data-fail", "");
+      const words = el("div");
+      const when = new Date(r.takenAt * 1000).toLocaleString(state.lang);
+      words.append(
+        el("p", "", t("bk.record.title", { when })),
+        el("p", "check-found", t("bk.record.meta", { size: number(r.bytes), sha: r.short })),
+        el("p", "check-found", r.ok ? t("bk.record.ok") : t("bk.record.failed", { checks: r.failed.join(", ") })),
+        serverText("p", "check-found", r.file),
+      );
+      row.append(icon(r.ok ? "i-check" : "i-cross"), words);
+      return row;
+    }),
+  );
+}
+
+async function runTakeCheck() {
+  if (state.takeBusy) return;
+  state.takeBusy = true;
+  state.takeError = "";
+  state.job = null;
+  $("take-typed").value = "";
+  renderTake();
+  try {
+    state.take = await api("/api/backup/prepare", { device_id: $("take-device").value, outcome: $("take-outcome").value });
+    const view = backupCheckView(state.take);
+    if (view.ready) state.takeDeadline = performance.now() + planLifetime(state.rules, state.take.expires_at, Date.now()) * 1000;
+    announce(t(view.verdict, view.params));
+  } catch (err) {
+    if (!(err instanceof HubError)) throw err;
+    state.take = null;
+    state.takeError = refusalKey(err.code);
+    announce(t(state.takeError));
+  }
+  state.takeBusy = false;
+  await refresh();
+  if (backupCheckView(state.take)?.ready) $("take-typed").focus();
+}
+
+async function startTake() {
+  const view = backupCheckView(state.take);
+  if (state.takeBusy || !view || !view.ready) return;
+  state.takeBusy = true;
+  state.takeError = "";
+  renderTake();
+  try {
+    const answer = await api("/api/backup/start", { plan_id: view.plan.id, phrase: $("take-typed").value });
+    state.job = answer.job;
+    announce(t("take.started"));
+    state.takeBusy = false;
+    renderTake();
+    $("take-job").focus();
+    followJob(answer.job.id);
+  } catch (err) {
+    if (!(err instanceof HubError)) throw err;
+    state.takeError = refusalKey(err.code);
+    if (err.code === "plan_expired" || err.code === "unknown_plan") state.take = null;
+    state.takeBusy = false;
+    announce(t(state.takeError));
+    renderTake();
+  }
+}
+
+async function followJob(jobId) {
+  try {
+    state.job = (await api(`/api/backup/jobs/${encodeURIComponent(jobId)}`)).job;
+  } catch (err) {
+    if (!(err instanceof HubError)) throw err;
+    state.takeError = refusalKey(err.code);
+    renderTake();
+    return;
+  }
+  const view = jobView(state.job);
+  renderTake();
+  if (view.running) {
+    window.setTimeout(() => followJob(jobId), 400);
+    return;
+  }
+  announce(t(view.resultKey));
+  await refresh();
+}
+
+function cancelTake() {
+  state.take = null;
+  state.takeError = "";
+  $("take-typed").value = "";
+  announce(t("take.cancelled"));
+  renderTake();
+  $("take-check").focus();
+}
+
+function againTake() {
+  state.take = null;
+  state.job = null;
+  state.takeError = "";
+  renderTake();
+  $("take-check").focus();
+}
+
 function renderRules() {
   const rules = state.rules;
   for (const list of document.querySelectorAll("ul[data-rules]")) {
@@ -1150,6 +1356,8 @@ function render() {
   renderFirmware();
   renderReleases();
   renderUpdate();
+  renderTake();
+  renderRecords();
   renderRules();
   renderSettings();
   for (const planner of Object.values(planners)) planner.update();
@@ -1234,6 +1442,21 @@ function start() {
     runUpdateCheck();
   });
   $("upd-example").addEventListener("click", () => updateExample());
+  $("take-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    runTakeCheck();
+  });
+  $("take-confirm").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    startTake();
+  });
+  $("take-typed").addEventListener("input", () => {
+    const view = backupCheckView(state.take);
+    $("take-start").disabled = state.takeBusy || !view || !view.ready || !phraseMatches($("take-typed").value, view.plan.phrase);
+    tickTake();
+  });
+  $("take-cancel").addEventListener("click", () => cancelTake());
+  $("take-again").addEventListener("click", () => againTake());
   $("upd-rehearse").addEventListener("click", () => rehearseUpdate());
   $("journal-more").addEventListener("click", () => {
     state.journalAll = !state.journalAll;
@@ -1250,6 +1473,7 @@ function start() {
   });
   window.setInterval(() => {
     for (const planner of Object.values(planners)) planner.tick(false);
+    tickTake();
   }, 1000);
 
   applyRoute(false);

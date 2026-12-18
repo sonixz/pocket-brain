@@ -31,6 +31,7 @@ from typing import Any, ClassVar
 from urllib.parse import parse_qs, urlsplit
 
 from . import __version__
+from .backup_flow import BackupFlow
 from .devices import SimulatedSource
 from .firmware import BadRelease
 from .operations import OperationRequest, OperationsService, Refused, rules
@@ -61,6 +62,8 @@ REFUSAL_STATUS = {
     "unknown_plan": HTTPStatus.NOT_FOUND,
     "no_device": HTTPStatus.NOT_FOUND,
     "plan_expired": HTTPStatus.GONE,
+    "unknown_job": HTTPStatus.NOT_FOUND,
+    "backups_off": HTTPStatus.NOT_FOUND,
 }
 
 
@@ -76,6 +79,7 @@ class HubServer(ThreadingHTTPServer):
         ops: OperationsService,
         usb: UsbLister | None = None,
         catalogue: Catalogue | None = None,
+        backups: BackupFlow | None = None,
     ) -> None:
         self.token = secrets.token_urlsafe(32)
         self.source = source
@@ -84,6 +88,8 @@ class HubServer(ThreadingHTTPServer):
         self.usb = usb if usb is not None else UsbLister.for_this_computer()
         # Firmware releases: GitHub (read only) and verified copies on this computer. None = off.
         self.catalogue = catalogue
+        # The page's backup workflow: simulated readers and a simulated esptool only. None = off.
+        self.backups = backups
         super().__init__((HOST, port), HubHandler)
 
     def server_bind(self) -> None:
@@ -240,6 +246,14 @@ class HubHandler(BaseHTTPRequestHandler):
         elif url.path == "/api/firmware":
             cat = self.server.catalogue
             self._json(200, {"state": "on" if cat else "off", "releases": cat.local() if cat else []})
+        elif url.path == "/api/backups":
+            flow = self.server.backups
+            self._json(200, flow.listing() if flow else {"simulated": True, "records": [], "state": "off"})
+        elif url.path.startswith("/api/backup/jobs/"):
+            try:
+                self._json(200, {"job": self._flow().job_json(url.path.rsplit("/", 1)[1])})
+            except Refused as err:
+                self._error(REFUSAL_STATUS.get(err.code, HTTPStatus.CONFLICT), err.code, err.message)
         elif url.path == "/api/rules":
             self._json(200, rules())
         elif url.path == "/api/journal":
@@ -285,6 +299,16 @@ class HubHandler(BaseHTTPRequestHandler):
                     self._json(200, {"release": self.server.catalogue.download(tag)})
                 except BadRelease as err:
                     raise Refused(err.code, err.message) from None
+            elif path == "/api/backup/prepare":
+                device_id, outcome = data.get("device_id"), data.get("outcome", "works")
+                if not isinstance(device_id, str) or not isinstance(outcome, str):
+                    raise Refused("bad_request", "device_id and outcome must be strings.")
+                self._json(200, self._flow().prepare(device_id, outcome))
+            elif path == "/api/backup/start":
+                plan_id, phrase = data.get("plan_id"), data.get("phrase")
+                if not isinstance(plan_id, str) or not isinstance(phrase, str):
+                    raise Refused("bad_request", "plan_id and phrase must be strings.")
+                self._json(202, {"job": self._flow().start(plan_id, phrase).to_json()})
             elif path == "/api/update/check":
                 self._json(200, self._update_check(data))
             elif path == "/api/plans":
@@ -323,6 +347,11 @@ class HubHandler(BaseHTTPRequestHandler):
     def _file(self, name: str, ctype: str, status: int = 200) -> None:
         self._send(status, (WEB_DIR / name).read_bytes(), ctype)
 
+    def _flow(self) -> BackupFlow:
+        if self.server.backups is None:
+            raise Refused("backups_off", "Backups from the page are off in this Hub.")
+        return self.server.backups
+
     def _update_check(self, data: dict[str, Any]) -> dict[str, Any]:
         device_id, tag = data.get("device_id"), data.get("tag")
         backup_sha256, backup_taken_at = data.get("backup_sha256", ""), data.get("backup_taken_at", 0)
@@ -349,6 +378,7 @@ class HubHandler(BaseHTTPRequestHandler):
             "scenario": self.server.source.scenario,
             "device_count": len(self.server.source.devices()),
             "usb_listing": self.server.usb.state,
+            "backup": "off" if self.server.backups is None else "simulated",
             "releases": "off"
             if self.server.catalogue is None
             else ("github" if self.server.catalogue.online else "local-only"),

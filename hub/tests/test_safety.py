@@ -278,6 +278,18 @@ class SafetyTests(unittest.TestCase):
         ]
         self.assertEqual(executors, ["DryRunExecutor"])
 
+    def test_the_page_never_reaches_a_real_esptool(self) -> None:
+        """Only the terminal command may build the runner that starts esptool (D-065, Loop 020)."""
+        allowed = {"esptool_exec.py", "hardware.py", "cli.py"}
+        for path in python_files():
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+            names |= {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+            if "SubprocessRunner" in names:
+                self.assertIn(path.name, allowed, path.name)
+        flow = (PACKAGE / "backup_flow.py").read_text(encoding="utf-8")
+        self.assertNotIn("subprocess", flow.split('"""', 2)[-1])
+
     def test_frontend_holds_no_key(self) -> None:
         web = PACKAGE / "web"
         files = sorted(path for path in web.rglob("*") if path.is_file())
