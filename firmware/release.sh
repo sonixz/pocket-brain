@@ -5,8 +5,12 @@
 #     firmware.elf         same build with symbols (debugging, LGPL relinking)
 #     build-info.json      commits, tool versions, sizes, hashes, install offset
 #     <name>-source.tar.gz GPLv3 corresponding source (see SOURCE.md inside)
+#     pocket-brain-firmware.json  manifest pocket-brain-firmware/1 (what the image is, what it may
+#                          replace, what it may be written to), made and checked by Pocket Hub
 #     SHA256SUMS           sha256sum -c SHA256SUMS
 # Usage: firmware/release.sh [tag] [work-dir]   (defaults: rc5, build/release-work)
+#   PB_RELEASE_VERSION      firmware version for the manifest (default: the one in pb_mcp's server.hpp)
+#   PB_RELEASE_UPGRADE_FROM releases this one may replace, space-separated (for example "rc5")
 # Refuses a dirty Git tree unless PB_RELEASE_ALLOW_DIRTY=1 (then marked dirty).
 # Never uploads, never opens a serial port: it only compiles and packs.
 set -euo pipefail
@@ -133,6 +137,21 @@ json.dump(info, open(sys.argv[1], "w"), indent=2)
 open(sys.argv[1], "a").write("\n")
 PY
 
-(cd "$OUT" && sha256sum firmware.bin firmware.elf build-info.json "$NAME-source.tar.gz" > SHA256SUMS && sha256sum -c --quiet SHA256SUMS)
+# The manifest: Pocket Hub (stdlib only) builds it from this folder's own files and refuses an image
+# that is not an ESP32-S3 app fitting the X4 Pro's slot. A dirty trial gets no manifest.
+FILES=(firmware.bin firmware.elf build-info.json "$NAME-source.tar.gz")
+if [ "$DIRTY" = false ]; then
+  VERSION=${PB_RELEASE_VERSION:-$(sed -n 's/.*std::string version = "\([0-9][^"]*\)".*/\1/p' "$ROOT/lib/pb_mcp/include/pb/mcp/server.hpp" | head -n 1)}
+  UPGRADE=()
+  for from in ${PB_RELEASE_UPGRADE_FROM:-}; do UPGRADE+=(--upgrade-from "$from"); done
+  PYTHONPATH="$ROOT/hub" python3 -m pocket_hub release-manifest "$OUT" --tag "$TAG" --version "$VERSION" "${UPGRADE[@]}"
+  FILES+=(pocket-brain-firmware.json)
+else
+  echo "release: dirty trial, no manifest" >&2
+fi
+(cd "$OUT" && sha256sum "${FILES[@]}" > SHA256SUMS && sha256sum -c --quiet SHA256SUMS)
+if [ "$DIRTY" = false ]; then
+  PYTHONPATH="$ROOT/hub" python3 -m pocket_hub verify-release "$OUT"
+fi
 echo "release: $OUT"
 cat "$OUT/SHA256SUMS"

@@ -5,10 +5,13 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from . import __version__
 from .devices import DEFAULT_SCENARIO, SCENARIOS, SimulatedSource
+from .firmware import BadRelease, build_manifest, is_compatible, verify_folder, write_manifest
 from .operations import OperationsService
+from .releases import Catalogue, HttpsTransport, default_data_dir
 from .server import DEFAULT_PORT, HubServer
 from .usb import UsbLister
 
@@ -43,20 +46,103 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="do not offer the read-only list of real USB serial ports (Windows only)",
     )
-    args = parser.parse_args(argv)
+    serve.add_argument(
+        "--data-dir",
+        type=Path,
+        default=None,
+        help="where the Hub keeps verified firmware releases (default: a per-user folder)",
+    )
+    serve.add_argument(
+        "--offline",
+        action="store_true",
+        help="never ask GitHub for releases; show only the ones on this computer",
+    )
 
+    verify = sub.add_parser("verify-release", help="check a release folder: manifest, SHA256SUMS, image")
+    verify.add_argument("folder", type=Path)
+
+    make = sub.add_parser("release-manifest", help="write pocket-brain-firmware.json into a release folder")
+    make.add_argument("folder", type=Path)
+    make.add_argument("--tag", required=True, help="release tag, for example rc6")
+    make.add_argument(
+        "--version", dest="fw_version", required=True, help="firmware version, for example 0.7.0"
+    )
+    make.add_argument("--upgrade-from", action="append", default=[], help="a release this one may replace")
+
+    imp = sub.add_parser(
+        "import-release", help="copy a verified local release folder into the Hub's data folder"
+    )
+    imp.add_argument("folder", type=Path)
+    imp.add_argument("--data-dir", type=Path, default=None)
+
+    args = parser.parse_args(argv)
+    if args.command == "verify-release":
+        return _verify(args.folder)
+    if args.command == "release-manifest":
+        return _manifest(args.folder, args.tag, args.fw_version, tuple(args.upgrade_from))
+    if args.command == "import-release":
+        return _import(args.folder, args.data_dir or default_data_dir())
+    return _serve(parser, args)
+
+
+def _verify(folder: Path) -> int:
+    try:
+        checked = verify_folder(folder)
+    except BadRelease as err:
+        print(f"pocket-hub: not verified ({err.code}): {err.message}", file=sys.stderr)
+        return 1
+    m = checked.manifest
+    print(f"release {m.tag} (version {m.version}): {IMAGE_WORDS.format(n=m.image_bytes, d=m.image_sha256)}")
+    print(f"image header: chip {checked.image.chip}, IDF {checked.image.idf}")
+    for check in checked.checks:
+        mark = "ok " if check["ok"] else "NO "
+        print(f"  {mark} {check['id']:<10} expected {check['expected']}, found {check['found']}")
+    ok = is_compatible(list(checked.checks))
+    print("compatible with the X4 Pro" if ok else "NOT compatible with the X4 Pro")
+    return 0 if ok else 1
+
+
+IMAGE_WORDS = "firmware.bin {n} bytes, SHA-256 {d}, equal to the manifest and to SHA256SUMS"
+
+
+def _manifest(folder: Path, tag: str, version: str, upgrade_from: tuple[str, ...]) -> int:
+    try:
+        manifest = build_manifest(folder, tag, version, upgrade_from)
+    except BadRelease as err:
+        print(f"pocket-hub: no manifest ({err.code}): {err.message}", file=sys.stderr)
+        return 1
+    print(f"pocket-hub: wrote {write_manifest(folder, manifest)}")
+    return 0
+
+
+def _import(folder: Path, data_dir: Path) -> int:
+    try:
+        release = Catalogue(None, data_dir).import_folder(folder)
+    except BadRelease as err:
+        print(f"pocket-hub: not imported ({err.code}): {err.message}", file=sys.stderr)
+        return 1
+    print(f"pocket-hub: release {release['tag']} verified and kept as a local build")
+    return 0
+
+
+def _serve(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     if not 0 <= args.port <= 65535:
         parser.error("--port must be between 0 and 65535")
     source = SimulatedSource(args.scenario)
     try:
         usb = UsbLister.for_this_computer(enabled=not args.no_usb)
-        server = HubServer(args.port, source, OperationsService(source=source), usb)
+        catalogue = Catalogue(None if args.offline else HttpsTransport(), args.data_dir or default_data_dir())
+        server = HubServer(args.port, source, OperationsService(source=source), usb, catalogue)
     except OSError as err:
         print(f"pocket-hub: cannot listen on 127.0.0.1:{args.port}: {err.strerror or err}", file=sys.stderr)
         print("pocket-hub: try another port, for example --port 0", file=sys.stderr)
         return 2
     print(f"Pocket Hub {__version__} (simulated devices; hardware actions disabled)")
     print(f"Real USB ports: {USB_WORDS[usb.state]}")
+    print(
+        "Firmware releases: "
+        + ("this computer only (--offline)" if args.offline else "GitHub Releases, read only, when you ask")
+    )
     print("Open this address in your browser. It holds this session's key: do not share it.")
     print(f"  {server.url}", flush=True)
     print("Press Ctrl+C to stop.", flush=True)

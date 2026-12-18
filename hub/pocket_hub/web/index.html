@@ -300,16 +300,51 @@
             <ul class="rows" id="fw-list"></ul>
           </section>
 
-          <section class="panel later-panel" aria-labelledby="h-fw-files">
-            <div class="panel-head"><h2 id="h-fw-files" data-i18n="firmware.files.title">Firmware files</h2><p class="tag later" data-i18n="tag.later">Later</p></div>
-            <div class="empty">
-              <svg class="ico big" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file"/></svg>
-              <p class="empty-title" data-i18n="firmware.files.empty">No file.</p>
-              <p id="fw-files-later" data-i18n="firmware.files.note">The Hub cannot open a file in this version. Later it will read the image itself and work out its SHA-256, so you never type one.</p>
-              <button type="button" class="btn" disabled data-later aria-describedby="fw-files-later"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-file"/></svg><span data-i18n="firmware.files.button">Choose a firmware file</span></button>
-            </div>
+          <section class="panel" id="releases" aria-labelledby="h-fw-rel">
+            <div class="panel-head"><h2 id="h-fw-rel" data-i18n="rel.title">Published releases</h2><p class="tag real"><span data-i18n="tag.rel">GitHub · read only</span></p></div>
+            <p class="sub" data-i18n="rel.sub">The firmware Pocket Brain publishes on GitHub. The Hub reads the list when you ask, checks each release's manifest, and downloads only the one you choose. It never publishes anything.</p>
+            <button type="button" class="btn" id="rel-look" aria-describedby="rel-note">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-refresh"/></svg><span data-i18n="rel.button">Look on GitHub</span>
+            </button>
+            <p class="hint" id="rel-note"></p>
+            <ul class="rel-list" id="rel-list"></ul>
+            <h3 class="rel-sub" data-i18n="rel.local.title">On this computer</h3>
+            <p class="hint" id="rel-local-note"></p>
+            <ul class="rel-list" id="rel-local"></ul>
           </section>
         </div>
+
+        <section class="panel" id="update" aria-labelledby="h-fw-update">
+          <div class="panel-head"><h2 id="h-fw-update" data-i18n="upd.title">Update assistant</h2><p class="tag" data-i18n="tag.dryrun">Dry run only</p></div>
+          <p class="sub" data-i18n="upd.sub">From the firmware a reader runs to a release verified on this computer. The Hub names every check; when all pass, it fills the rehearsal below.</p>
+          <form class="upd-form" id="upd-form" novalidate>
+            <div class="field">
+              <label for="upd-device" data-i18n="upd.device">Reader</label>
+              <select id="upd-device"></select>
+            </div>
+            <div class="field">
+              <label for="upd-release" data-i18n="upd.release">Release</label>
+              <select id="upd-release" aria-describedby="upd-release-hint"></select>
+              <p class="hint" id="upd-release-hint"></p>
+            </div>
+            <div class="field">
+              <label for="upd-backup" data-i18n="upd.backup">Backup SHA-256</label>
+              <input id="upd-backup" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="upd-backup-hint">
+              <p class="hint" id="upd-backup-hint" data-i18n="upd.backup.hint">The digest of a full backup of this reader, taken less than 24 hours ago. The Hub cannot take one in this version.</p>
+            </div>
+            <div class="field">
+              <label for="upd-age" data-i18n="upd.age">Backup taken, hours ago</label>
+              <input id="upd-age" autocomplete="off" inputmode="decimal" value="1">
+            </div>
+            <div class="actions">
+              <button type="button" class="btn small" id="upd-example" data-i18n="upd.example">Use a made-up backup</button>
+              <button type="submit" class="btn" id="upd-check"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="upd.check">Run the checks</span></button>
+            </div>
+          </form>
+          <p class="upd-verdict" id="upd-verdict" hidden></p>
+          <ul class="checks" id="upd-checks"></ul>
+          <button type="button" class="btn" id="upd-rehearse" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg><span data-i18n="upd.rehearse">Rehearse this install</span></button>
+        </section>
 
         <section class="panel" aria-labelledby="h-fw-plan">
           <div class="panel-head"><h2 id="h-fw-plan" data-i18n="firmware.plan.title">Rehearse an install</h2><p class="tag" data-i18n="tag.dryrun">Dry run only</p></div>
@@ -576,6 +611,24 @@
       <div><dt data-i18n="device.fact.usb">USB ids</dt><dd data-slot="ids"></dd></div>
       <div><dt data-i18n="device.fact.firmware">Firmware</dt><dd data-slot="firmware"></dd></div>
     </dl>
+  </li>
+</template>
+
+<template id="tpl-release">
+  <li class="rel">
+    <div class="rel-head">
+      <strong class="rel-name" data-slot="name"></strong>
+      <span class="tag" data-slot="tag"></span>
+    </div>
+    <p class="rel-state" data-slot="state"></p>
+    <p class="hint" data-slot="explain"></p>
+    <dl class="facts">
+      <div><dt data-i18n="rel.fact.version">Version</dt><dd data-slot="version"></dd></div>
+      <div><dt data-i18n="rel.fact.size">Image</dt><dd data-slot="size"></dd></div>
+      <div><dt data-i18n="rel.fact.sha">SHA-256</dt><dd class="rel-digest" data-slot="sha"></dd></div>
+      <div><dt data-i18n="rel.fact.from">Replaces</dt><dd data-slot="from"></dd></div>
+    </dl>
+    <button type="button" class="btn small" data-act="download" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg><span data-slot="download" data-i18n="rel.download.button">Download</span></button>
   </li>
 </template>
 

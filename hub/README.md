@@ -2,9 +2,13 @@
 
 The Desktop Hub of Pocket Brain: a page on your own computer (Windows or Linux) to see the reader and, in later versions, to back it up, restore it and install a firmware on it with your confirmation at every step.
 
-**This version (0.3.0, Loop 017) never touches a device.** The readers on its bench are simulated, and the only way to "run" an operation is a dry run that lists the steps it would take. The page says so in every section, in a strip that never leaves the screen.
+**This version (0.4.0, Loop 018) never touches a device.** The readers on its bench are simulated, and the only way to "run" an operation is a dry run that lists the steps it would take. The page says so in every section, in a strip that never leaves the screen.
 
-**New in 0.3.0: a read-only list of the real serial ports, on Windows.** In Device, « Look for a reader » reads the list of COM ports Windows keeps in its registry, with their USB ids, and says carefully what each may be: at most « Possibly your X4 Pro ». It opens no port, so it sends nothing to a reader, and it cannot tell the reader's firmware or mode. A listed port is never a device on the bench: no plan, rehearsal or confirmation can name it. See [the read-only USB list](#the-read-only-usb-list-windows).
+**New in 0.4.0: firmware releases and an update assistant.** In Firmware, « Look on GitHub » lists the published releases of Pocket Brain and checks each one's manifest; « Download » brings one to this computer only after checking its size, SHA-256, image header and its fit to the X4 Pro. The update assistant then names eight checks (reader, firmware it runs, hardware, release, starting point, backup) and, when all pass, fills the dry-run rehearsal. A plan can now name only an image the Hub verified. See [firmware releases](#firmware-releases-and-the-update-assistant).
+
+![Firmware: published releases (one ready, one not for the X4 Pro), the verified copy on this computer, the update assistant with all eight checks passed (made-up GitHub, for the test)](../devlog/img/loop-018/firmware-releases-1280.png)
+
+**Since 0.3.0: a read-only list of the real serial ports, on Windows.** In Device, « Look for a reader » reads the list of COM ports Windows keeps in its registry, with their USB ids, and says carefully what each may be: at most « Possibly your X4 Pro ». It opens no port, so it sends nothing to a reader, and it cannot tell the reader's firmware or mode. A listed port is never a device on the bench: no plan, rehearsal or confirmation can name it. See [the read-only USB list](#the-read-only-usb-list-windows).
 
 ![Device: the simulated bench on the left, « Your reader » on the right with COM5 listed as « Possibly your X4 Pro », USB ids 303A:1001, firmware not read (made-up registry, for the test)](../devlog/img/loop-017/device-usb-1280.png)
 
@@ -21,7 +25,7 @@ python -m pocket_hub serve
 
 The terminal prints one address, `http://127.0.0.1:8780/?t=…`. Open it: the page sets a session cookie and drops the key from the address. The key changes at every launch. Do not share it.
 
-Options: `--port 8795` uses that port (when another Hub already runs on 8780, for example), `--port 0` picks any free port, `--scenario none|x4pro|download|two|busy` sets the simulated readers at start, `--no-usb` switches off the read-only list of real ports. From the repository root, `make hub` does the same as the command above.
+Options: `--port 8795` uses that port (when another Hub already runs on 8780, for example), `--port 0` picks any free port, `--scenario none|x4pro|download|two|busy` sets the simulated readers at start, `--no-usb` switches off the read-only list of real ports, `--offline` never asks GitHub (only releases already on this computer are shown), `--data-dir <folder>` keeps verified releases there instead of the per-user folder. From the repository root, `make hub` does the same as the command above.
 
 ## What you see
 
@@ -75,7 +79,7 @@ The page is tested in three layers. Only the first needs nothing but Python.
 pip install playwright && playwright install chromium
 cd hub && python -m unittest tests.test_browser -v
 # POCKET_HUB_CHROMIUM=/path/to/chromium   use this browser instead of Playwright's own
-# POCKET_HUB_SHOTS=../devlog/img/loop-017 also write the devlog's screenshots
+# POCKET_HUB_SHOTS=../devlog/img/loop-018 also write the devlog's screenshots
 ```
 
 ## The read-only USB list (Windows)
@@ -104,6 +108,25 @@ What it does not do:
 - **Windows only, in this version.** On Linux and elsewhere the button is off and says so. On WSL, a reader attached with `usbipd` leaves Windows's list while it is attached.
 - **Seen with the reader plugged in, by the owner (2026-12-17):** COM7, `303A:1001`, « Possibly your X4 Pro », firmware « not read », port left closed. Without the reader the same computer lists only its built-in COM1 and four Bluetooth links.
 
+## Firmware releases and the update assistant
+
+What it does (D-060 to D-062, [docs/firmware-releases.md](../docs/firmware-releases.md)):
+
+- **Lists** the published releases of `sonixz/pocket-brain` from `api.github.com` when you press « Look on GitHub » (kept five minutes). For each one it reads the small manifest `pocket-brain-firmware.json` and shows the eight X4 Pro checks; it never reads an image to list it. Drafts are invisible: the Hub uses no account.
+- **Downloads** one release when you press its button: manifest, `SHA256SUMS` and `firmware.bin`, into a staging folder of the Hub's data folder (`%LOCALAPPDATA%\PocketHub\firmware` on Windows, `~/.local/share/pocket-hub/firmware` elsewhere). Kept only if the size and SHA-256 equal the manifest and `SHA256SUMS`, the image header says ESP32-S3 and every check passes; otherwise deleted. Releases on this computer are checked again each time they are listed.
+- **Reaches only GitHub**: HTTPS, GET, no token, four GitHub hosts, size caps. The safety test keeps every network import in `releases.py`.
+- **The update assistant** checks a simulated reader against a verified release and a backup digest less than 24 hours old, then fills the Firmware rehearsal. The rehearsal still needs its phrase and runs dry.
+
+Three commands work without the page:
+
+```sh
+python -m pocket_hub verify-release <release folder>       # manifest, SHA256SUMS, image, 8 checks
+python -m pocket_hub release-manifest <folder> --tag rc6 --version 0.7.0 --upgrade-from rc5
+python -m pocket_hub import-release <folder> [--data-dir <folder>]
+```
+
+`firmware/release.sh` runs the second and the first for you. No GitHub Release exists yet: publishing one is the owner's act ([docs/firmware-releases.md](../docs/firmware-releases.md) §4). The real install is written for approval in [docs/x4pro-update-procedure.md](../docs/x4pro-update-procedure.md) and is not run by this version.
+
 ## What the simulated readers do not do
 
 The list of readers is a simulation, chosen in the page (Device) or with `--scenario`. In this version:
@@ -127,6 +150,8 @@ The list of readers is a simulation, chosen in the page (Device) or with `--scen
 | No way to reach hardware or run a program | no `subprocess`, `serial`, `esptool`, `ctypes`… import; one executor, the dry run | `test_no_forbidden_import`, `test_only_dry_run_executor` |
 | The registry is only read, in one place | `winreg` imported in `usb.py` only, with `OpenKey`, `EnumKey`, `EnumValue`, `QueryValueEx`, `KEY_READ`; no `open()`, no device path | `test_registry_is_only_read`, `test_no_forbidden_import` |
 | A real port carries no identifier and is never planned | `usb.list_ports` returns port, USB ids and a careful name; plans read the simulated bench only | `test_no_serial_number_or_instance_name_comes_out`, `test_a_real_port_can_never_be_planned`, `test_the_real_usb_list_is_read_only_asked_for_and_kept_apart` |
+| The network is GitHub only, read only | `urllib` imported in `releases.py` only; HTTPS, GET, four GitHub hosts (redirects included), no token, size caps | `test_network_only_in_the_releases_module`, `test_releases_reach_only_github_and_only_read`, `test_only_https_on_github_hosts` |
+| Only a verified release is kept or planned | size, SHA-256 (manifest and `SHA256SUMS`), image header, 8 X4 Pro checks; failures deleted; checked again when listed; with a catalogue, `flash_app` names only a verified image | `test_a_tampered_image_is_not_kept`, `test_an_incompatible_release_is_not_kept`, `test_a_file_changed_on_disk_later_shows`, `test_a_typed_digest_is_refused_once_a_catalogue_exists` |
 | Erase and eFuse operations do not exist | `operations.KINDS` = backup, restore, flash_app | `test_refusals`, `test_erase_cannot_be_planned` |
 | A write needs a fresh backup of the same device | `backup_sha256` and a backup less than 24 h old, checked again at the last moment | `test_refusals`, `test_backup_aged_between_plan_and_execution` |
 | Same inputs, same plan; a typed phrase to confirm | plan id = SHA-256 of its canonical JSON; phrase `<verb> <device> <4 hex>`; 5-minute expiry; single use | `test_same_inputs_same_plan`, `test_execute_needs_exact_phrase` |
@@ -138,7 +163,7 @@ The list of readers is a simulation, chosen in the page (Device) or with `--scen
 
 ## The API, for the page only
 
-Every call needs the launch key. `GET /api/status`, `/api/devices`, `/api/scenarios`, `/api/journal`, `/api/rules`, `/api/usb`; `POST /api/scenario`, `/api/plans`, `/api/plans/{id}/confirm`, `/api/plans/{id}/execute`. `/api/rules` (new in 0.2.0) gives the operations that exist and their limits, so the page shows the Hub's numbers and not its own copy. `/api/usb` (new in 0.3.0) reads the real ports once per call; `/api/status` says whether it is offered (`usb_listing`: `read-only`, `unsupported` or `off`).
+Every call needs the launch key. `GET /api/status`, `/api/devices`, `/api/scenarios`, `/api/journal`, `/api/rules`, `/api/usb`; `POST /api/scenario`, `/api/plans`, `/api/plans/{id}/confirm`, `/api/plans/{id}/execute`. `/api/rules` (new in 0.2.0) gives the operations that exist and their limits, so the page shows the Hub's numbers and not its own copy. `/api/usb` (new in 0.3.0) reads the real ports once per call; `/api/status` says whether it is offered (`usb_listing`: `read-only`, `unsupported` or `off`). New in 0.4.0: `GET /api/releases[?refresh=1]` (GitHub's list, checked), `GET /api/firmware` (verified releases here), `POST /api/releases/download` (`{tag}`), `POST /api/update/check` (`{device_id, tag, backup_sha256, backup_taken_at}`); `/api/status` adds `releases`: `github`, `local-only` or `off`.
 
 ## Layout
 

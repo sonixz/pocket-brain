@@ -41,6 +41,20 @@ REGISTRY_NAMES = {
     "KEY_READ",
     "HKEYType",
 }
+# The network is reached from one module only, with urllib over HTTPS, and only GitHub's hosts.
+# See pocket_hub/releases.py. No other module may import a network library.
+NETWORK_MODULE = "releases.py"
+NETWORK_IMPORTS = {"urllib.request", "urllib.error"}
+NETWORK_ROOTS = {"socket", "ssl", "http", "urllib", "ftplib", "smtplib", "telnetlib", "xmlrpc", "asyncio"}
+ALLOWED_ELSEWHERE = {"http.server", "http", "http.cookies", "urllib.parse"}
+# server.py serves on 127.0.0.1 and imports socket only to refuse a shared port (SO_EXCLUSIVEADDRUSE).
+SERVER_SOCKET = ("server.py", "socket")
+EXPECTED_HOSTS = {
+    "api.github.com",
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+}
 FORBIDDEN_CALLS = {
     ("os", "system"),
     ("os", "popen"),
@@ -129,6 +143,37 @@ class SafetyTests(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             self.assertNotIn("\\\\.\\", text, f"{path.name}: a device path")
             self.assertNotIn("os.open", text, path.name)
+
+    def test_network_only_in_the_releases_module(self) -> None:
+        for path in python_files():
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    names = [a.name for a in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                    names = [node.module]
+                else:
+                    continue
+                for name in names:
+                    if name.split(".")[0] not in NETWORK_ROOTS or name in ALLOWED_ELSEWHERE:
+                        continue
+                    if (path.name, name) == SERVER_SOCKET:
+                        continue
+                    where = f"{path.name}:{node.lineno}: {name}"
+                    self.assertEqual(path.name, NETWORK_MODULE, where)
+                    self.assertIn(name, NETWORK_IMPORTS, where)
+
+    def test_releases_reach_only_github_and_only_read(self) -> None:
+        from pocket_hub import releases
+
+        self.assertEqual(set(releases.ALLOWED_HOSTS), EXPECTED_HOSTS)
+        text = (PACKAGE / NETWORK_MODULE).read_text(encoding="utf-8")
+        for verb in ('method="POST"', 'method="PUT"', 'method="PATCH"', 'method="DELETE"', "data="):
+            self.assertNotIn(verb, text)
+        self.assertIn('method="GET"', text)
+        # No token is ever sent: the catalogue reads public releases without an account.
+        for needle in ("Authorization", "GITHUB_TOKEN", "GH_TOKEN", "token"):
+            self.assertNotIn(needle, text)
 
     def test_no_wildcard_address(self) -> None:
         for path in python_files():

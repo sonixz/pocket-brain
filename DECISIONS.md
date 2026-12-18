@@ -416,3 +416,77 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - `test_safety.py` changes on purpose, as D-035 required: `winreg` leaves the forbidden list, with a narrower rule in its place.
   - What the list can say is limited by design: a reader in download mode and one running its firmware look the same, and a port held by another program is not seen. Knowing more means opening the port, which needs its own decision.
   - On the owner's computer (2026-12-17) the list showed COM1 (built in) and COM3 to COM6 (Bluetooth); the registry also held an old `303A:1001` entry for COM7, not listed because the reader was not plugged in. **Seen with the reader plugged in by the owner on 2026-12-17: COM7, `303A:1001`, « Possibly your X4 Pro », firmware not read, port closed.** On WSL, a reader attached with `usbipd` leaves Windows's list while attached.
+
+> **Numbering (2026-12-17).** D-040 to D-050 belong to the reader's portal stream (another agent, pull request #10 and its successor). The Desktop Hub stream takes **D-060 to D-069** from Loop 018 on, so the two never collide.
+
+## D-060 · A release of the firmware carries a manifest, `pocket-brain-firmware/1`, made and checked by Pocket Hub — the owner asked for « vérification SHA-256 et compatibilité matérielle » and an evaluation of « comment produire les fichiers firmware release et leur manifeste de compatibilité » (2026-12-17); the format is proposed, built in Loop 018
+- **Context:**
+  - `firmware/release.sh` already made a release folder: `firmware.bin`, `.elf`, `build-info.json`, the source bundle and `SHA256SUMS`.
+  - Nothing in it said, in a form a program can check, which board the image is for, where it goes, or what it may replace.
+  - No GitHub Release exists.
+- **Choice (proposed):**
+  - **The manifest.** A strict JSON manifest (`docs/firmware-releases.md` §2). It holds:
+    - the tag, version and commits;
+    - the image's size, SHA-256 and offset;
+    - the hardware profile (board, chip, flash size, app offset, slot size);
+    - the method, `app-only`, and the regions it keeps;
+    - `upgrade_from`;
+    - the list of files.
+  - **How it is made.** `release.sh` makes it through `python -m pocket_hub release-manifest`, from the folder's own files and the image's own header. Then `SHA256SUMS` covers it, and `verify-release` checks the folder. A dirty trial gets none.
+  - **Compatibility** means eight checks, all reported: board, chip (manifest and image header), flash, offset, fits (the Hub's own limit of 6 553 600 bytes, never the manifest's), method, kept regions. One profile exists, the X4 Pro's.
+- **Alternatives:**
+  - Reading `build-info.json` as it is: no hardware profile, no starting points, free-form install text.
+  - Signatures (minisign, Sigstore): they prove who built the image, which SHA-256 does not. They also need a key to keep and a verifier in the Hub. Left for later: today the trust is in GitHub's HTTPS and in the owner publishing by hand.
+  - ESP-IDF's own OTA image description only: it has no board or starting point.
+- **Consequences:**
+  - The CI job writes the manifest for `rc5` (`PB_RELEASE_UPGRADE_FROM=rc4`).
+  - Checked on 2026-12-17, on a scratch copy of the real RC5 folder: 5 738 624 bytes, ESP32-S3, all checks pass.
+
+## D-061 · Pocket Hub reads published GitHub Releases, read-only, and keeps only releases it verified — the catalogue and the safe download are the owner's request (2026-12-17); the way is proposed, built in Loop 018
+- **Choice (proposed):**
+  - **`releases.py`** is the only module allowed to reach the network. The safety test enforces it. It uses:
+    - `urllib` over HTTPS, GET only, no token;
+    - only `api.github.com`, `github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com`, redirects included;
+    - size caps: list 512 KB, manifest 64 KB, image 6 553 600 bytes.
+  - **Listing** happens on a click and is kept 5 minutes. It reads each release's manifest, never its image.
+  - **Download** takes the manifest, `SHA256SUMS` and `firmware.bin` into a staging folder. It verifies them, then renames the folder into the per-user data folder. A failed release is deleted. Verified releases are checked again each time they are listed.
+  - **Local builds** enter with `import-release` and are labelled « local build ».
+  - **Launch options:** `--offline` shows the local releases only; `--data-dir` chooses the folder. The Hub becomes 0.4.0.
+- **Alternatives:**
+  - Bundling releases in the Hub.
+  - A token, to see drafts: refused, a key the Hub would have to keep.
+  - `requests`: a dependency against D-035.
+- **Consequences:**
+  - A draft release is invisible to the Hub. Publishing stays a human act (`docs/firmware-releases.md` §4).
+  - Rate limit: 60 requests per hour without a token. Shown as a state.
+
+## D-062 · The update assistant checks before it plans, and with a catalogue a `flash_app` plan names only a verified image — the assistant with « précontrôles, plan et confirmations explicites » is the owner's request (2026-12-17); the checks are proposed, built in Loop 018
+- **Choice (proposed):**
+  - **The checks.** `POST /api/update/check` returns eight checks, in a fixed order:
+    - the reader is on the bench;
+    - it runs its firmware;
+    - ESP32-S3 with 16 MB;
+    - the release is verified;
+    - the release is compatible;
+    - the reader's release is in `upgrade_from`;
+    - it is not the same release;
+    - a backup less than 24 hours old.
+  - **The request.** Only when every check passes does it return the `flash_app` request. The page hands that request to the existing rehearsal, which still needs its phrase and runs dry.
+  - **Plans.** With the catalogue on, `POST /api/plans` refuses a `flash_app` image that is not a verified local release (`image_not_verified`). A typed digest is no longer enough.
+  - **A real port** has firmware « not read », so its upgrade path cannot pass: on purpose.
+- **Alternatives:** a wizard that writes, which is out of scope; skipping the checks when the owner insists, refused.
+
+## D-063 · The real RC5 → RC6 procedure through the Hub is written and awaits the owner's approval — proposed (2026-12-17), nothing run
+- **Choice (proposed), in `docs/x4pro-update-procedure.md`:**
+  - **Phases.** Four phases, each with its own authorisation:
+    1. identify (`flash-id`);
+    2. back up twice and compare, then `flashimg inspect` and `check-app`;
+    3. write at 0x10000 and `verify-flash`;
+    4. the owner looks at the reader.
+  - **Rollbacks.** Two, also authorised one by one: RC5's app at 0x10000, or the full backup at 0x0.
+  - **The executor.** A future `EsptoolExecutor`: fixed argument lists, five commands, one phase per plan and phrase.
+- **Open for the owner:**
+  - approve, change or refuse the phases;
+  - native Windows esptool or WSL plus usbipd (D-027);
+  - allowing `subprocess` in one module (a change to D-035);
+  - whether to make the *release-draft* workflow.

@@ -295,7 +295,7 @@ class PageTests(unittest.TestCase):
 
     def test_what_is_not_built_is_disabled_and_says_so(self) -> None:
         later = [node for node in self.nodes if node.has("data-later")]
-        self.assertGreaterEqual(len(later), 3)
+        self.assertGreaterEqual(len(later), 2)
         # The read-only USB list is built: its button is not "later". The page switches it off
         # itself, with the reason in #usb-note, when the Hub offers no list.
         look = self.by_id("usb-look")
@@ -317,7 +317,7 @@ class PageTests(unittest.TestCase):
                 self.assertNotIn(node.attrs.get("type", "text"), {"file", "password", "hidden"})
             self.assertNotIn(node.tag, {"iframe", "object", "embed", "video", "audio", "canvas"})
         forms = self.of("form", self.nodes)
-        self.assertEqual(len(forms), 2, "the planner's two forms")
+        self.assertEqual(len(forms), 3, "the planner's two forms and the update assistant's")
         for form in forms:
             self.assertNotIn("action", form.attrs)
             self.assertNotIn("method", form.attrs)
