@@ -11,6 +11,7 @@ For what the product is, see the [README](../README.md). For how the parts fit, 
 - Optional: a Chromium-based browser that supports `--headless`, to redraw the simulator screenshots and the brand images.
 - Optional: Node.js 20 or later, for the tests of the web portal page's logic (`bash test/web/run.sh`; seen passing with Node 20, 22 and 24). Nothing is installed from npm. Without Node, `make test` says it skipped them; in CI their absence is a failure.
 - Optional: a Python that has the Playwright module and its Chromium, for `make portal-page`.
+- For the Desktop Hub (`hub/`): Python 3.10 or newer, on Linux, WSL or Windows; `ruff` 0.8.6 and `mypy` 1.14.1 for its lint; Node.js 20 or newer for the tests of its page's logic (skipped without it, except in CI); optionally Playwright and a Chromium for the tests of the page in a browser ([hub/README.md](../hub/README.md#test-it)).
 
 ## Commands
 
@@ -26,6 +27,8 @@ make bench         # index time and heap for 1 000 synthetic notes
 make lint          # strict compile, all warnings are errors
 make format-check  # clang-format check (make format to fix)
 make scan          # public-safety scan: secrets and hardware identifiers
+make hub           # Pocket Hub, the Desktop Hub: prints one 127.0.0.1 link (simulated devices, dry run only)
+make hub-test      # its unit, HTTP, safety and page tests (also: hub-lint, hub-format-check)
 python3 -I tools/flashimg/flashimg.py check-app <backup.bin> <firmware.bin>   # offline, read-only
 ```
 
@@ -50,6 +53,7 @@ On a slow disk (a Windows folder seen from WSL, for example), put the build outp
 | `tools/brand`, `tools/site` | The brand images and the project site ([brand.md](brand.md), [site.md](site.md)). |
 | `tools/flashimg` | Offline, read-only checks of a flash backup and a firmware image. |
 | `tools/pbexchange` | Checks, lists, packs and unpacks an export of the notebook: the reference for the archive the portal and the Pocket Hub exchange ([exchange-format.md](exchange-format.md)). |
+| `hub/` | Pocket Hub, the Desktop Hub for Windows and Linux: a page on 127.0.0.1 to see the reader and plan operations on it. Today: a dashboard with six sections over simulated devices, dry run only ([hub/README.md](../hub/README.md)). |
 | `test/` | Host unit tests and the end-to-end script. |
 | `loops/`, `devlog/` | The mission and report of each loop, and its story for humans ([LOOP.md](../LOOP.md)). |
 

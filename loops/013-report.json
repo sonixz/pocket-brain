@@ -1,0 +1,145 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-013",
+  "summary": "Pocket Hub, the Desktop Hub, has a first runnable base in hub/ (Python standard library, Windows and Linux): one command prints one 127.0.0.1 link with a key made at launch; a page shows simulated devices in five scenarios and plans backup, restore or app-flash operations confirmed by a typed phrase; the only executor is a dry run, and every event goes to a hash-chained journal. No code path can reach hardware, and a static test guards that. 43 tests pass on WSL and on native Windows; the Hub was launched on both and driven in a browser. RC5 is now described as installed and working well in the owner's words; its open anomalies are listed in BACKLOG item 16. Nothing on the reader was touched. On the owner's go the branch was pushed and pull request #9 opened against loop-012a (stacked on the open #8), not merged; its CI run 50127667682 passed all 6 jobs, including the hub job on Ubuntu and on Windows.",
+  "delivered": [
+    "hub/pocket_hub: cli (python -m pocket_hub serve), server (127.0.0.1 only, token per launch, HttpOnly SameSite=Strict cookie, Host 421, Origin 403, JSON-only 415, strict CSP, SO_EXCLUSIVEADDRUSE on Windows), devices (simulated source, 5 scenarios), operations (backup, restore, flash_app only; deterministic plan id and phrase; 5-minute expiry; single use; fresh backup of the same device for writes, checked again at run time; hash-chained journal; DryRunExecutor only)",
+    "hub/pocket_hub/web: page with status, scenario picker, device cards, plan form, typed confirmation, dry run and journal; no external request, no key",
+    "hub/tests: 43 tests (operations, server over real HTTP, static safety: no subprocess/serial/esptool/ctypes import, loopback-only bind, only the dry-run executor, no key in the page)",
+    "Make targets hub, hub-test, hub-lint, hub-format, hub-format-check; CI job hub on ubuntu-24.04 and windows-2025; .editorconfig for Python",
+    "ARCHITECTURE: Desktop Hub section with a component and trust-boundary diagram and a sequence diagram (lint_diagrams: ok); component row",
+    "DECISIONS: D-034 (order of the RC6 and Hub work; Hub first and no hardware action decided by the owner, the rest proposed) and D-035 (Hub stack and safety model, proposed)",
+    "STATUS, README, INFRASTRUCTURE, CONTRIBUTING, docs/development.md, docs/pocket-habit.md, docs/brand.md, loops/TRACKER.md: RC5 installed and working well per the owner; the Hub's state",
+    "BACKLOG item 15 (proposed order of the next missions) and item 16 (RC5 anomalies still open: the day that did not reset and its time-zone cause, pb_list_notes on Areas/Habits, wrong permission named in refusals, tool list too wide)",
+    "devlog/loop-013.html with screenshots and a transcript; index card",
+    "Branch pushed and pull request #9 opened (base loop-012a), CI run 50127667682 green on 6 of 6 jobs; simulator limits written in hub/README.md"
+  ],
+  "changedFiles": [
+    "hub/README.md",
+    "hub/pyproject.toml",
+    "hub/pocket_hub/__init__.py",
+    "hub/pocket_hub/__main__.py",
+    "hub/pocket_hub/cli.py",
+    "hub/pocket_hub/server.py",
+    "hub/pocket_hub/devices.py",
+    "hub/pocket_hub/operations.py",
+    "hub/pocket_hub/web/index.html",
+    "hub/pocket_hub/web/app.js",
+    "hub/pocket_hub/web/style.css",
+    "hub/tests/__init__.py",
+    "hub/tests/test_operations.py",
+    "hub/tests/test_server.py",
+    "hub/tests/test_safety.py",
+    "Makefile",
+    ".github/workflows/ci.yml",
+    ".editorconfig",
+    "ARCHITECTURE.md",
+    "DECISIONS.md",
+    "INFRASTRUCTURE.md",
+    "README.md",
+    "STATUS.md",
+    "BACKLOG.md",
+    "CONTRIBUTING.md",
+    "docs/development.md",
+    "docs/pocket-habit.md",
+    "docs/brand.md",
+    "loops/TRACKER.md",
+    "loops/013-mission.md",
+    "loops/013-report.json",
+    "devlog/loop-013.html",
+    "devlog/index.html",
+    "devlog/img/loop-013/hub-start-1280.png",
+    "devlog/img/loop-013/hub-start-390.png",
+    "devlog/img/loop-013/hub-plan-1280.png",
+    "devlog/img/loop-013/hub-dry-run-1280.png"
+  ],
+  "decisions": [
+    "D-034 · Hub first, no hardware action in Loop 013, portal and chatbot later, no key in the page, no merge or publication without a new go: decided by the owner (2026-12-17). The order of the later missions: proposed.",
+    "D-035 · Pocket Hub = Python standard library server bound to 127.0.0.1, token per launch, deterministic plans with typed phrase, dry-run-only executor: proposed, built in Loop 013.",
+    "The branch starts from loop-012a (1577052, PR #8 open) so that the RC5-installed documents are its base: agent's choice, to avoid conflicting edits."
+  ],
+  "tests": [
+    {
+      "command": "make hub-test (WSL, Python 3.12.3)",
+      "result": "passed",
+      "notes": "Ran 43 tests, OK."
+    },
+    {
+      "command": "cmd.exe: python -I -m unittest discover -s tests -t . (native Windows, Python 3.13)",
+      "result": "passed",
+      "notes": "Ran 43 tests, OK; no stray traceback after client disconnects were silenced."
+    },
+    {
+      "command": "make hub-lint (ruff 0.8.6 check, mypy 1.14.1 --strict) and make hub-format-check",
+      "result": "passed",
+      "notes": "All checks passed; Success: no issues found in 10 source files; 10 files already formatted."
+    },
+    {
+      "command": "Real use on WSL: python -m pocket_hub serve --port 0, then curl and Chromium (Playwright) with the printed link",
+      "result": "passed",
+      "notes": "ss shows 127.0.0.1 only; 401 without key, 421 foreign Host, 403 foreign Origin, 409 for erase, 200 with key; page at 1280 and 390 px; five scenarios shown; no-backup refused, wrong phrase refused, right phrase confirmed, Run answered hardware disabled; journal 6 entries, chain verified; page requested only 127.0.0.1; key absent from the server log. Strict CSP also blocked Playwright's eval-based waits."
+    },
+    {
+      "command": "Real use on native Windows: Start-Process python -m pocket_hub serve --port 0, Get-NetTCPConnection, Invoke-WebRequest",
+      "result": "passed",
+      "notes": "Listening 127.0.0.1 only; no key 401; key 200; printed link returns the page with its banner."
+    },
+    {
+      "command": "make test (BUILD and MBEDTLS_DIR on a Linux folder)",
+      "result": "passed",
+      "notes": "core 55, MCP 209, memory 229, TLS 27, UI 178 checks, 0 failures under ASan/UBSan; log-secrets check; flashimg 8 tests; pbcard good and bad cards. Unchanged C++ code: run to show nothing regressed."
+    },
+    {
+      "command": "make scan",
+      "result": "passed",
+      "notes": "scan: 289 files clean."
+    },
+    {
+      "command": "tools/site/build.sh (site with the new devlog page)",
+      "result": "passed",
+      "notes": "site: 42 files; devlog page opened in Chromium in light at 1280 px and dark at 390 px, three images load."
+    },
+    {
+      "command": "GitHub Actions run 50127667682 on pull request #9: job hub on ubuntu-24.04 (CPython 3.12.16) and windows-2025 (CPython 3.12.10)",
+      "result": "passed",
+      "notes": "Both: 10 files already formatted; ruff All checks passed!; mypy Success: no issues found in 10 source files; Ran 43 tests, OK. Jobs 154566207120 and 154566207602."
+    },
+    {
+      "command": "GitHub Actions run 50127667682: host (format, lint, tidy, test, bench, e2e, scan, site), firmware, CrossPoint (RC5 release, reproducible build, screens), gitleaks",
+      "result": "passed",
+      "notes": "Run conclusion success, 6 of 6 jobs. Annotation only: Node.js 20 actions forced to Node.js 24 (checkout@v4, setup-python@v5, gitleaks-action@v2)."
+    },
+    {
+      "command": "The Hub in Firefox, Safari, and in a browser on Windows",
+      "result": "not_run",
+      "notes": "Only Chromium on Linux and PowerShell requests on Windows were used."
+    }
+  ],
+  "blockers": [
+    "Pull request #9 targets loop-012a and depends on #8, still open: merge #8 first, then retarget #9 to main. Neither may be merged without the owner's go."
+  ],
+  "remainingWork": [
+    "Owner: confirm or change the proposed order of the missions (D-034) and the Hub's stack (D-035).",
+    "Owner: decide on merging #8, then #9 (retargeted to main). No merge without his go.",
+    "Not run: the Hub in Firefox, Safari and in a browser on Windows itself.",
+    "The journal lives in memory; it goes to disk with the real executor.",
+    "RC5 anomalies (BACKLOG item 16) wait for a firmware loop chosen by the owner; the owner decides what to do with the test entries of 2026-12-17.",
+    "Carried over: the owner's item-by-item report on RC5 (docs/pre-flash-readiness.md section 15); the website field and the link-preview image of the About box; Dependabot PRs #1 and #2; Loops 008 to 010 have no report file; a rewrite of STATUS.md.",
+    "CI annotation: actions on Node.js 20 are forced to Node.js 24; bump checkout, setup-python and gitleaks-action (Dependabot #1 and #2 cover part of it)."
+  ],
+  "recommendedNextSteps": [
+    "Loop 014 (proposed): backup, restore and flash in the Hub against a fake flasher, with the journal on disk and digests read back; no real device.",
+    "Then a read-only USB listing on Windows and Linux that never opens a port.",
+    "A short firmware loop for the RC5 anomalies (time-zone warning, a way to correct an entry, the permission message, the habit tool list, the Areas/Habits listing), on the owner's choice.",
+    "Then M2 to M5 for the RC6 portal, and M8 (assistant) last."
+  ],
+  "reportedAt": "2026-12-17T13:48:22-05:00",
+  "submittedBy": "Claude Code (Opus 5.5), session f742e9aa — Pocket Brain — RC6 architecture + Desktop Hub — AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  }
+}

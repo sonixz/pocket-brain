@@ -33,3 +33,5 @@ Protect `main`: require a pull request, one approval, the `ci` workflow passing,
 ## Code style
 
 C++17, `clang-format` (Google style, 100 columns), no exceptions or RTTI required by the core, no heap work without a bound. Every public function of `lib/pb_core` has unit tests in `test/host/`.
+
+Python (the Desktop Hub in `hub/`): Python 3.10+, standard library only at run time, `ruff format` (110 columns), `ruff check` and `mypy --strict` with zero findings (`make hub-format-check hub-lint`). Every module has tests in `hub/tests/`; `test_safety.py` must keep passing: no import that can run a program or reach a device without a decision recorded in DECISIONS.md.

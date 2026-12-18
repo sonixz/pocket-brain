@@ -39,7 +39,8 @@ SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(UI_SRC) $(PORTAL_SRC)
 # The reader's source tree, for its fonts (tools/pbshots only). firmware/build.sh makes it.
 CROSSPOINT_DIR ?= build/crosspoint
 
-.PHONY: all test e2e sim bench shots brand site tidy lint format format-check scan clean
+.PHONY: all test e2e sim bench shots brand site tidy lint format format-check scan clean \
+        hub hub-test hub-lint hub-format hub-format-check
 
 all: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/test_ui \
      $(BUILD)/test_portal $(BUILD)/pbcard $(BUILD)/pbsim
@@ -186,6 +187,27 @@ format-check:
 # Public-safety scan of tracked files: secrets and hardware identifiers.
 scan:
 	bash tools/scan-public.sh
+
+# Pocket Hub, the Desktop Hub (hub/, Python standard library only; see hub/README.md).
+# Lint and format need ruff and mypy: pip install ruff==0.8.6 mypy==1.14.1
+PYTHON ?= python3
+RUFF   ?= ruff
+MYPY   ?= mypy
+
+hub:
+	cd hub && $(PYTHON) -m pocket_hub serve
+
+hub-test:
+	cd hub && $(PYTHON) -m unittest discover -s tests -t .
+
+hub-lint:
+	cd hub && $(RUFF) check . && $(MYPY)
+
+hub-format:
+	cd hub && $(RUFF) format .
+
+hub-format-check:
+	cd hub && $(RUFF) format --check .
 
 clean:
 	rm -rf build

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Brain · Loop 013 — Pocket Hub, a first base that cannot touch the reader</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+.shots{display:flex;flex-wrap:wrap;gap:12px}.shots figure{margin:0;width:200px}.shots img{width:200px;border:1px solid var(--line);border-radius:6px;display:block}.shots figcaption{font-size:13px;color:var(--muted);margin-top:4px}
+.pair{display:flex;flex-wrap:wrap;gap:14px}.pair figure{margin:0;flex:1 1 300px;min-width:0}img.wide{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}img.phone{width:230px;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 013 — Pocket Hub, a first base that cannot touch the reader</h1>
+<p class="lead">2026-12-17 · Pocket Brain gets its Desktop Hub: one command on Windows or Linux prints one link, and a page on 127.0.0.1 shows the reader and plans a backup or an install with a typed phrase. In this first version the devices are simulated, and pressing Run is always a dry run.</p>
+
+<h2>Why</h2>
+<p>Earlier the same day the owner decided to keep one repository for the firmware, the reader's coming web portal (RC6), a Desktop Hub, the site and the documents. A scoping session proposed eight missions. His go, as written:</p>
+<blockquote>« Feu vert explicite du propriétaire pour démarrer les travaux RC6 et Pocket Hub dans le monorepo sonixz/pocket-brain. RC5 est désormais installée et fonctionne bien selon le propriétaire; ne plus la décrire comme non installée. Priorité: première loop de développement du Desktop Hub, limitée à une base exécutable Windows/Linux avec serveur local lié à 127.0.0.1, UI minimale de détection et statut USB simulé, architecture et tests, sans flash réel, sans effacement, sans lecture/écriture eFuse, sans élévation de privilèges, sans restauration ni manipulation du périphérique. Préparer la couche d'opérations déterministes avec confirmations explicites mais NE PAS implémenter de déclenchement matériel effectif à ce stade. […] Conserver portail ESP32 et chatbot MCP comme missions ultérieures, aucune clé API dans le frontend. Examiner et noter les anomalies RC5 encore ouvertes, notamment réinitialisation quotidienne, sans toucher à l'appareil. […] Ne pas fusionner ni publier sans nouvelle autorisation. »</blockquote>
+
+<h2>What changed</h2>
+<ul>
+  <li><strong><code>hub/</code>, Pocket Hub 0.1.0.</strong> Python 3.10+ and nothing else. <code>python -m pocket_hub serve</code> prints one address on 127.0.0.1 with a key made at launch. Opening it sets an HttpOnly cookie and removes the key from the address.</li>
+  <li><strong>Only this computer can reach it.</strong> It listens on 127.0.0.1, with no option to change that, and it takes its port exclusively on Windows. It rejects a foreign <code>Host</code> (421), a foreign <code>Origin</code> (403) and anything but JSON (415), and it sends a strict Content-Security-Policy. The page loads nothing from another host.</li>
+  <li><strong>Simulated devices.</strong> Five scenarios: no device, one X4 Pro running RC5, one in download mode, two at once, a port held by another program. No real USB listing yet.</li>
+  <li><strong>Operations as data.</strong> Backup, restore and app flash are the only operations; erase and eFuse operations cannot be written down at all. A plan's id is the SHA-256 of its content, so the same request gives the same plan. The phrase to type names the action, the device and four digits of that id. A plan lives five minutes and runs once. A write needs the digest of a backup of the same device less than 24 hours old, and that is checked again just before running.</li>
+  <li><strong>Run is a dry run.</strong> The only executor refuses and lists the steps it would take. A safety test fails if any module imports something that can run a program, open a serial port or load native code.</li>
+  <li><strong>A journal that shows tampering.</strong> Every event, accepted or refused, is chained to the previous one by its hash; the page says when the chain checks.</li>
+  <li><strong>Documents.</strong> ARCHITECTURE has a Hub section with two diagrams. DECISIONS has D-034 (the order of the work: the Hub first is the owner's, the rest is proposed) and D-035 (the Hub's stack and safety rules, proposed). INFRASTRUCTURE, README, STATUS and the developer guide are updated, and CI has a <code>hub</code> job for Ubuntu and Windows.</li>
+  <li><strong>RC5 described as it is:</strong> installed, and working well in the owner's words. The anomalies still open, including the day that « did not reset », are listed in BACKLOG item 16. Nothing on the reader was touched.</li>
+</ul>
+
+<div class="pair">
+  <figure><img class="wide" src="img/loop-013/hub-start-1280.png" alt="Pocket Hub at 1280 pixels: the status line, the banner saying hardware actions are disabled, one simulated X4 Pro running RC5, the plan form and a journal with one refused erase"><figcaption>Opened from the printed link: status, the banner, one simulated reader. The journal already holds the erase request refused through curl.</figcaption></figure>
+  <figure><img class="phone" src="img/loop-013/hub-start-390.png" alt="The same page at 390 pixels wide"><figcaption>At 390 px.</figcaption></figure>
+</div>
+<figure><img class="wide" src="img/loop-013/hub-dry-run-1280.png" alt="A flash plan for simulated device 2 with five steps, the phrase flash sim-x4pro-2 f762 typed, the dry-run message and a journal of six entries with the chain verified"><figcaption>Planning an app install on the second simulated reader. The first attempt without a backup is refused, then a wrong phrase is refused. With the right phrase, Run answers that hardware actions are disabled; the six journal entries check.</figcaption></figure>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Command</th><th>Result</th><th>Notes</th></tr>
+  <tr><td><code>make hub-test</code> (WSL, Python 3.12)</td><td>passed</td><td>43 tests: operations, server over real HTTP on 127.0.0.1, static safety</td></tr>
+  <tr><td><code>python -m unittest discover -s tests -t .</code> (native Windows, Python 3.13)</td><td>passed</td><td>43 tests, run from <code>cmd.exe</code> in the same folder</td></tr>
+  <tr><td><code>make hub-lint</code>, <code>make hub-format-check</code></td><td>passed</td><td>ruff 0.8.6, mypy 1.14.1 <code>--strict</code>: zero findings</td></tr>
+  <tr><td>Real use on WSL: launch, curl, Chromium (Playwright)</td><td>passed</td><td>Transcript below; screenshots above; the page asked only <code>127.0.0.1</code>; the server log never contains the key</td></tr>
+  <tr><td>Real use on native Windows: launch, PowerShell requests</td><td>passed</td><td>Listening socket <code>127.0.0.1</code> only; no key → 401; key → 200; the printed link opens the page with its banner</td></tr>
+  <tr><td><code>make test</code></td><td>passed</td><td>core 55, MCP 209, memory 229, TLS 27, UI 178 checks, 0 failures under ASan/UBSan; log-secrets check; flashimg 8 tests; pbcard good and bad cards. Unchanged C++ code: run to show nothing regressed.</td></tr>
+  <tr><td><code>make scan</code></td><td>passed</td><td>289 files clean</td></tr>
+  <tr><td>CI job <code>hub</code> on GitHub, run 50127667682 (pull request #9)</td><td>passed</td><td>Ubuntu 24.04 (CPython 3.12.16) and Windows 2025 (CPython 3.12.10): format, ruff, mypy --strict, 43 tests each</td></tr>
+  <tr><td>The rest of that run: host, firmware, CrossPoint, gitleaks</td><td>passed</td><td>6 of 6 jobs green; only a notice that Node.js 20 actions now run on Node.js 24</td></tr>
+</table>
+
+<pre>$ python -m pocket_hub serve --port 0
+Pocket Hub 0.1.0 (simulated devices; hardware actions disabled)
+Open this address in your browser. It holds this session's key: do not share it.
+  http://127.0.0.1:37881/?t=&lt;token&gt;
+
+$ ss -ltn          → LISTEN 127.0.0.1:37881 (python3)
+$ curl /api/status                                   → 401 unauthorized
+$ curl -H "Host: evil.example" … /api/status         → 421 bad_host
+$ curl -X POST -H "Origin: http://evil.example" …    → 403 bad_origin
+$ curl -X POST … {"kind":"erase",…} /api/plans       → 409 unknown_operation:
+  "Only backup, restore and flash_app exist. Erase and eFuse operations are not available in Pocket Hub."
+$ curl -H "Authorization: Bearer &lt;token&gt;" /api/status → 200
+  {"version": "0.1.0", "listening": "127.0.0.1:37881", "hardware_actions": "disabled", "device_source": "simulated", …}
+
+Hosts the page requested: ['127.0.0.1:37881']
+Server log lines: 58; token in log: False</pre>
+
+<h2>What is left</h2>
+<ul>
+  <li>The owner: confirm or change the order of the work (D-034) and the Hub's stack (D-035).</li>
+  <li>Pushed on the owner's go: <a href="https://github.com/sonixz/pocket-brain/pull/9">pull request #9</a>, based on <code>loop-012a</code> because it is stacked on #8, which is still open. Merge #8 first, then retarget #9 to <code>main</code>; neither is merged without the owner's go.</li>
+  <li>Next proposed loop: backup, restore and flash in the Hub against a fake flasher; then a read-only USB listing. A real run on the reader is a separate authorisation.</li>
+  <li>The journal lives in memory; it goes to disk with the real executor.</li>
+  <li>RC5 anomalies (BACKLOG item 16): a firmware loop when the owner picks it. The owner decides what to do with the test entries of 17 December.</li>
+  <li>Not checked: the Hub in Firefox or Safari, and in a browser on Windows itself (the Windows check used PowerShell requests).</li>
+</ul>
+
+<p class="nav">Mission: <code>loops/013-mission.md</code> · Report: <code>loops/013-report.json</code> · Code: <code>hub/</code></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,36 @@
+[project]
+name = "pocket-hub"
+version = "0.2.0"
+description = "Pocket Hub, the Desktop Hub of Pocket Brain: a local page on 127.0.0.1 to see and manage the reader."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "S", "SIM", "RUF", "N", "A", "PL"]
+ignore = ["PLR2004", "PLR0913", "PLR0911", "PLR0912", "PLR0915", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "PLC0415"]
+# These two start a program on purpose: Node for the page's own tests, the Hub itself as its user would.
+"tests/test_web_logic.py" = ["S603"]
+"tests/test_browser.py" = ["S603"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+strict = true
+python_version = "3.10"
+files = ["pocket_hub", "tests"]
+
+# Playwright is optional (tests/test_browser.py skips without it) and is not installed in CI.
+[[tool.mypy.overrides]]
+module = "playwright.*"
+ignore_missing_imports = true

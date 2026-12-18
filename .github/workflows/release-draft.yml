@@ -1,0 +1,95 @@
+# A DRAFT pre-release of the X4 Pro firmware, for the owner to read and publish by hand (D-066).
+#
+# Started by hand only (Actions -> release-draft -> Run workflow), from main only. It builds with
+# firmware/release.sh (manifest pocket-brain-firmware/1 included, checked by Pocket Hub), checks that
+# a second build in another folder gives the same bytes, and creates a GitHub Release marked draft and
+# pre-release with the six files. It never publishes: a draft is invisible to Pocket Hub and to
+# everyone without write access until the owner presses « Publish release ». It never uploads anything
+# to a device.
+name: release-draft
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, for example rc6"
+        required: true
+      upgrade_from:
+        description: "Releases this one may replace, separated by spaces, for example rc5"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-draft
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    name: Draft pre-release (never published here)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+      UPGRADE_FROM: ${{ inputs.upgrade_from }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The inputs have the expected form
+        run: |
+          [[ "$TAG" =~ ^rc[0-9]+(\.[0-9]+)?$ ]] || { echo "tag must look like rc6"; exit 1; }
+          for from in $UPGRADE_FROM; do
+            [[ "$from" =~ ^rc[0-9]+(\.[0-9]+)?$ ]] || { echo "upgrade_from must list tags like rc5"; exit 1; }
+          done
+      - name: No release or tag with this name yet
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "a release $TAG already exists"; exit 1; fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then echo "tag $TAG exists"; exit 1; fi
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+            build/crosspoint/.pio
+            build/crosspoint-b/.pio
+          key: crosspoint-${{ runner.os }}-${{ hashFiles('firmware/crosspoint.lock') }}
+          restore-keys: crosspoint-${{ runner.os }}-
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PlatformIO
+        run: pip install platformio==6.2.0
+      - name: Release folder (build, size gate, source bundle, manifest, SHA256SUMS, Pocket Hub check)
+        env:
+          PB_RELEASE_UPGRADE_FROM: ${{ inputs.upgrade_from }}
+          PB_RELEASE_BUILT_BY: release-draft
+        run: bash firmware/release.sh "$TAG" build/crosspoint
+      - name: Reproducible (second build in another directory, same bytes)
+        run: |
+          bash firmware/build.sh build/crosspoint-b
+          a=$(sha256sum < build/crosspoint/.pio/build/x4pro/firmware.bin)
+          b=$(sha256sum < build/crosspoint-b/.pio/build/x4pro/firmware.bin)
+          echo "first:  $a"; echo "second: $b"
+          [ "$a" = "$b" ]
+      - name: Draft pre-release (the owner publishes it by hand)
+        run: |
+          OUT="build/release/pocket-brain-x4pro-$TAG"
+          {
+            echo "Pocket Brain $TAG for the Xteink X4 Pro. **Draft: read it, then publish it by hand.**"
+            echo
+            echo "- Install: app-only write at 0x10000, through Pocket Hub (\`python -m pocket_hub hardware\`), one phase at a time: docs/x4pro-update-procedure.md."
+            echo "- May replace: $UPGRADE_FROM."
+            echo "- Built from commit $GITHUB_SHA; a second build gave the same bytes."
+            echo
+            echo '```'
+            cat "$OUT/SHA256SUMS"
+            echo '```'
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" \
+            --title "Pocket Brain $TAG (X4 Pro)" --notes-file "$RUNNER_TEMP/notes.md" \
+            "$OUT/firmware.bin" "$OUT/pocket-brain-firmware.json" "$OUT/SHA256SUMS" \
+            "$OUT/build-info.json" "$OUT/firmware.elf" "$OUT/pocket-brain-x4pro-$TAG-source.tar.gz"

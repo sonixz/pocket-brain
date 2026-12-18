@@ -305,6 +305,120 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - **Done the same day:** the five pull requests merged, one merge commit each; the description and the 16 topics applied; GitHub Pages on and the site online and checked ([docs/site.md](docs/site.md)).
   - **Still proposed, not answered:** the neutral habit label on the public pages and images, the website field and the link-preview image of the About box, the line for VISION.md.
 
+## D-034 · Order of the RC6 and Desktop Hub work: the Hub first — order proposed (2026-12-17); « Hub first » and « no hardware action » decided by the owner
+- **Context:** on 2026-12-17 the owner confirmed one repository for the firmware, the RC6 web portal, the Desktop Hub, the site and the documents (Brain note « décision d'architecture RC6 : monorepo et Desktop Hub »). A scoping session proposed eight independent missions (M1 documents, M2 shared core and API on `pbsim`, M3 import and export, M4 the portal's page, M5 the portal in the firmware, built only, M6 the Hub's base, M7 backup, restore and flash in the Hub, M8 the Hub's assistant). The owner then gave his go: « Priorité: première loop de développement du Desktop Hub, limitée à une base exécutable Windows/Linux […] sans flash réel, sans effacement, sans lecture/écriture eFuse, sans élévation de privilèges, sans restauration ni manipulation du périphérique. »
+- **Decided by the owner:** the Hub first; in Loop 013 no action on the device and no executor that could reach it; the portal and the MCP chatbot later; no API key in the page; no merge or publication without a new go.
+- **Proposed order (not confirmed):** Loop 013 = M6 with the groundwork of M7 and the Hub part of M1; then M7 against a fake flasher; a read-only USB listing; M2; M3; M4; M5 (built only); M8 last. The fixes of the open RC5 anomalies (BACKLOG item 16) make a separate firmware loop whenever the owner picks it.
+- **Alternatives:** the portal first (the owner's first RC6 note): it needs firmware space (about 815 KB left after RC5) and a device install to be useful; the Hub's base is useful without touching the reader. The assistant first: it depends on the Hub's server and on a key-handling decision.
+- **Consequences:** every later step that touches the reader (a real backup, restore or flash run from the Hub, the portal on the device) needs its own authorisation for that exact action, as for RC1 to RC5.
+
+## D-035 · Pocket Hub is a Python standard-library server on 127.0.0.1 with a dry-run-only executor — proposed (2026-12-17), built in Loop 013
+- **Context:** the Hub must run on Windows and Linux, be audited easily in a public repository, and later drive esptool, which is a Python program. The owner's rule for Loop 013: no hardware action and no effective hardware trigger.
+- **Choice:**
+  - Python 3.10+, standard library only at run time (`http.server`, `hashlib`, `secrets`); a plain HTML, CSS and JavaScript page with no framework and no request to another host.
+  - The server binds the constant `127.0.0.1`, has no option to listen elsewhere, and on Windows takes the port exclusively.
+  - A random key at every launch, given once in the printed link, then kept in an HttpOnly SameSite=Strict cookie; `Host` and `Origin` checks; JSON only for writes; a strict Content-Security-Policy.
+  - Operations are data: a plan built from a request and a device, its id the SHA-256 of its canonical JSON, a phrase `<verb> <device> <4 hex>` to type, a 5-minute life, one run. Writes need the digest of a backup of the same device under 24 hours old, checked again at the last moment. Only `backup`, `restore` and `flash_app` exist.
+  - A hash-chained journal of every event; in Loop 013 it lives in memory.
+  - One executor, `DryRunExecutor`. A static test fails if the package imports a way to run programs, open a serial port or load native code.
+- **Alternatives:**
+  - Tauri or Electron with a Node or Rust back end: a real desktop window, but a toolchain and dependencies to audit, and esptool would still be called as a Python program.
+  - FastAPI or Flask: comfortable, but dependencies for what the standard library already does on 127.0.0.1.
+  - A command-line tool only: simpler, but the owner asked for a page with detection and status.
+  - Binding `0.0.0.0` to use the Hub from a phone: refused; the reader's own portal (RC6) is the place for that.
+- **Consequences:**
+  - The Hub runs anywhere Python runs, with nothing to install; lint and type tools (`ruff`, `mypy`) are for developers only.
+  - `http.server` is not a production server; it is enough for one person on 127.0.0.1, which is all the Hub is for.
+  - Adding a real executor, a USB listing that opens anything, or the assistant's network calls each changes `test_safety.py` and needs its own decision.
+  - Licences: esptool is GPLv2. Calling it as a separate program keeps the Hub's code MIT; shipping it inside a Hub package is a question for D-002 and D-009 before any release.
+
+## D-036 · Pocket Hub's page is a dashboard with six sections that can say « simulation » or « unknown », never « real » — the sections and the SIMULATION / REAL DEVICE display are the owner's words (2026-12-17); the rest is proposed, built in Loop 015
+- **Context:** the Loop 013 page was one column of plain text and a form. On 2026-12-17 the owner asked for « un dashboard nettement plus riche, distinctif, moderne et clairement marqué Pocket Brain », with « navigation structurée Accueil/Appareil/Firmware/Sauvegardes/Assistant/Paramètres, cartes d'état lisibles, onboarding, états vides et erreurs, accessibilité, affichage très explicite SIMULATION versus APPAREIL RÉEL ». His limits: « ne jamais faire croire que le X4 Pro est détecté quand le simulateur fonctionne », « ne pas inventer d'intégration USB ou IA opérationnelle; boutons non fonctionnels doivent être honnêtement désactivés ou explicitement indiqués à venir ».
+- **Decided by the owner:** the six sections and their names; the explicit SIMULATION versus REAL DEVICE display; no pretended detection; no invented USB or AI integration; disabled or « coming » controls for what does not work.
+- **Choice (proposed):**
+  - Six sections, each with an address after the `#` sign, so Back, a bookmark and a reload work.
+  - A strip that stays at the top of every section: `SIMULATION · Hardware actions are disabled in this version.` and, beside it, `REAL DEVICE · None. This version never looks at USB.`
+  - One function decides the mode (`core.sourceMode`). It answers « simulation » only when the Hub reports a simulated device source **and** disabled hardware actions; anything else is « unknown »: the strip says so, every device is tagged « Unverified », no device name is shown as a fact on Home, and the rehearsals switch off. The page has no word for « real ».
+  - Every value that comes from the simulation carries the tag « Simulated », and its card or drawn reader casts a checkerboard shadow.
+  - What is not built is shown, disabled, with its reason next to it and tied to it for a screen reader: looking for a real reader, choosing a firmware file, the assistant's message box.
+  - The first steps on Home tick from the Hub's journal (a plan made, a phrase confirmed, a dry run), never from a click.
+  - The Hub stays the only judge. The page checks nothing: its hints describe what is typed, its limits come from `GET /api/rules`, and a refusal is shown beside the form with the Hub's own words quoted.
+  - A Hub that stops answering, a key that is no longer valid, and a page opened without its key each have their own words, in view.
+  - The page does not watch the Hub: it asks again on an action, on coming back to the tab, on changing section after five seconds, or on Refresh.
+- **Alternatives:**
+  - A switch « Simulation / Real device » with the second side disabled: it reads as a mode one could turn on. Refused; the real device is a line of text and a dashed card.
+  - Asking the Hub every few seconds: the simulated readers change only when a scenario is chosen, so it would be motion with nothing to show. To revisit with a read-only USB listing.
+  - Checking the digests and sizes in the page before sending: two judges that can disagree. Refused.
+  - One long page with anchors: simpler, but the owner asked for a structured navigation and the rehearsal needs room.
+- **Consequences:**
+  - A later real device source must change `core.sourceMode`, its tests and this decision on purpose; until then a new value from the Hub can only make the page more careful.
+  - The server gained one read-only address, `/api/rules`, a page for the missing key in place of one line of text, and four more files in its exact list; none can reach hardware (`test_safety.py` unchanged in what it forbids, and stricter for the page).
+  - The Hub's sentences (plan steps, journal details, refusals) stay in English inside a French page, marked as English for a screen reader.
+
+## D-037 · The Hub's page has no build step and no dependency, serves its own typeface, keeps its choices in its address, and speaks English and French — proposed (2026-12-17), built in Loop 015; the two languages are an assumption
+- **Context:** D-035 chose a Hub that runs with Python alone and can be read in one sitting. The Loop 013 tests already forbid any reference to another host in the page, any key and any browser storage. The owner speaks French and the repository is in English.
+- **Choice:**
+  - Plain HTML, CSS and JavaScript modules, served as they are. `core.mjs` holds the reasoning and touches neither the page nor the network; `app.js` draws and is the only file that calls the Hub; `strings.mjs` holds French and the sentences built at run time.
+  - The typeface is Ubuntu, served by the Hub from `web/fonts/`: the same file, byte for byte, that `tools/pbmock/fonts/` already holds (Ubuntu Font Licence 1.0, licence beside it). The Content-Security-Policy gains `font-src 'self'` and nothing else.
+  - Language and appearance are read from the browser and the system, can be chosen in Settings, and are kept in the address (`#/home?lang=fr&theme=dark`). Nothing is stored in the browser.
+  - English is the text of `index.html`; French replaces it at run time. A test fails if a sentence exists in one language only, or if a place to fill differs between the two.
+  - Three layers of tests: the page as written (Python), its reasoning and words (Node's built-in runner, started by a Python test), the page running in Chromium (Playwright, optional).
+  - The Hub is version 0.2.0.
+- **Alternatives:**
+  - A framework and a bundler (React, Vue, Svelte): a toolchain and hundreds of packages to audit for one local page, against D-035.
+  - System fonts only: no file to carry, but the page would look different on Windows and Linux and lose the reader's own type.
+  - Browser storage or a second cookie for the choices: forbidden by the existing guard test, and it leaves data behind.
+  - One language: English only leaves the owner reading his own tool in a second language; French only breaks the repository's rule.
+- **Consequences:**
+  - 1 MB more in a checkout, none in the repository's history: git stores the font once.
+  - About 190 sentences to keep in two languages; the tests hold the two lists together.
+  - The reasoning tests need Node.js 20 or newer: skipped without it on a developer's machine, failing in CI. The CI job installs it explicitly.
+  - The browser tests are not run in CI: they need a Chromium of about 150 MB. They ran on the developer's machine for this loop; a regression in what only a browser shows can pass CI.
+  - `index.html` is 45 KB, `app.js` 37 KB, `strings.mjs` 34 KB, `style.css` 27 KB, `core.mjs` 13 KB: all read by hand, none minified.
+
+## D-038 · Pocket Hub's look: the reader's ink and paper, a checkerboard for what is simulated, a dashed line for what is not built — proposed and built in Loop 015; **the style confirmed by the owner on 2026-12-17**, its display still to be worked on; not an official identity beyond what D-033 already decided
+- **Context:** the owner asked for an « identité graphique Pocket Brain (logo/wordmark si assets déjà présents, sinon proposition originale sans prétendre qu'elle est officielle) », « en harmonie avec le site et le produit Pocket Habit ». D-033 gives a mark (the sprout face), five colours with no accent colour, the Ubuntu typeface, a drawn reader and the screen's checkerboard grey. It gives no wordmark and no icons.
+- **Taken from D-033, unchanged:** the mark, with the same numbers as `docs/brand/mark-light.svg` (a test compares them); the colours and their dark counterparts from the site; the typeface; the reader drawn in lines; the voice (short sentences, « you », honest about the state, no hype).
+- **Proposed here, and marked as proposed in [docs/brand.md](docs/brand.md):**
+  - A lockup for the Hub: the mark, « Pocket Hub » in bold, and the line « Pocket Brain, on your computer ». It is set in type, not drawn: it is not a wordmark.
+  - A grammar of three signs, none of them a colour. **Checkerboard = simulated** (the grey an e-ink screen makes from ink and paper, so the sign is the product's own). **Dashed = not built.** **Solid ink = real and working.**
+  - Cards with a 3-pixel ink border and round corners; a simulated card casts a checkerboard shadow, the Hub's own card a solid one.
+  - Twenty line icons drawn for this page, in the stroke of the mark.
+  - The companion's other moods, with the numbers the reader's own code uses (`lib/pb_ui/src/painter.cpp`): asleep for the assistant that is not built, low on the page that has lost its key.
+- **Alternatives:**
+  - Green, amber and red for states: the usual dashboard, but D-033 has no accent colour, it fails for people who do not tell red from green, and the page would stop looking like the reader.
+  - A component kit: fast, generic, and a dependency (D-037).
+  - A photograph or a detailed drawing of the X4 Pro: it would suggest the Hub sees one.
+- **Consequences:**
+  - States are told apart by shape, pattern and words. Text contrast, computed from the colour tokens and measured on every text shown in a browser: at least 6.4 to 1 in the light theme and 6.7 to 1 in the dark one (WCAG AA asks 4.5).
+  - The face is now drawn in three places with the same numbers: the reader's code, `tools/brand/mark.py` and the Hub's page. The page's copy of the mark is checked against the brand's file; the three moods are not.
+  - **Confirmed by the owner (2026-12-17):** « J'aime le style, c'est bon. […] On va travailler un peu son affichage, tout, mais le style est là, tout est là. » A Hub of this branch had been started from his own terminal on Windows a few minutes before (port 8795); he also had the loop's screenshots. What he wants changed in the display is his to say; it can change without touching the logic.
+  - His confirmation is about the Hub's page. It does not turn the lockup into a wordmark or anything here into an official mark: D-033 stays the identity.
+
+## D-039 · Pocket Hub lists the real serial ports read-only, from the Windows registry, apart from the simulated bench — the read-only Windows detection is the owner's request (2026-12-17); the way it is built is proposed, built in Loop 017
+- **Context:** the owner tested and approved the look of Pocket Hub 0.2.0 (D-038) and asked, on 2026-12-17: « détection USB réelle Windows en LECTURE SEULE (ports COM, VID/PID, identification prudente du X4 Pro), distinction claire réel/simulé, tests avec mocks et sans appareil, aucun flash/écriture/effacement ». D-035 kept the Hub on Python's standard library, and its safety test forbade `winreg` with everything else that could reach hardware. D-036 says the page never calls a simulated reader « real ».
+- **Decided by the owner:** a real detection on Windows, read-only; COM ports and USB ids; a careful identification of the X4 Pro; a clear line between real and simulated; tests with stand-ins and no device; no flash, no write, no erase.
+- **Choice (proposed):**
+  - **The registry, read only.** `usb.py` reads `HARDWARE\DEVICEMAP\SERIALCOMM` (the COM ports that exist now, and their driver) and `SYSTEM\CurrentControlSet\Enum\USB\…\Device Parameters\PortName` (the USB ids behind each port), under `HKEY_LOCAL_MACHINE` with `KEY_READ`. `winreg` is now allowed in that one module and only with `OpenKey`, `EnumKey`, `EnumValue`, `QueryValueEx`, `HKEY_LOCAL_MACHINE`, `KEY_READ` and the key type; the safety test fails on anything else, on `open()` in that module and on a `\\.\` device path anywhere.
+  - **No port is opened.** So nothing is sent to the reader, it is not reset (opening the ESP32-S3's USB port can toggle its reset lines), and the firmware and mode are shown as « not read ».
+  - **Careful words.** `303A:1001` gives « Possibly your X4 Pro », never more: every ESP32-S3, C3 or C6 board shows those ids. Other ids give « an Espressif board », « a USB-to-serial adapter » or « another USB serial device »; a port with no USB ids is « Bluetooth », « built into this computer » or « cannot tie to USB ids ». When two different USB ids name the same port the Hub does not guess.
+  - **No identifier kept.** Instance names under `Enum\USB` can be the reader's USB serial number (its MAC address on an ESP32-S3). They are read to walk the registry and never returned, kept, shown or logged; a port is named `usb-com5` from its COM number. Tests use made-up names and check none comes out.
+  - **Apart from the bench.** The list has its own address (`GET /api/usb`), is read only when the owner presses « Look for a reader », and feeds only the « Your reader » card and the strip's REAL DEVICE line. The bench, the scenarios, `core.sourceMode` and the operations are unchanged: plans read the simulated bench only, so a real port is refused as `no_device` and never offered in a planner. Real ports carry the tag « Real · read-only » with an open dot, never the checkerboard.
+  - **Windows only, on by default, `--no-usb` to switch it off.** Elsewhere the button is off and says why. The Hub becomes 0.3.0.
+- **Alternatives:**
+  - `pyserial`'s `list_ports`: well known and cross-platform, but a dependency against D-035, and its Windows part loads `setupapi` through `ctypes`, which the safety test forbids for good reason.
+  - PowerShell `Get-PnpDevice` or WMI through a program: needs `subprocess`, forbidden; slower; and a second process to trust.
+  - `ctypes` and SetupAPI directly: the most complete (it sees devices without a COM port too) but it opens native code to the whole package. Refused while a registry read answers the question.
+  - Mixing real and simulated readers in one list, or one source per launch (`--usb` replacing the bench): both blur the line the owner asked for; the bench stays the place to rehearse.
+  - Polling the list every few seconds: motion with little use, and more reads; the button is enough for now (D-036 kept this open).
+  - Reading Linux's `/sys/class/tty`: simple and read-only, but not asked for in this loop; a later step.
+- **Consequences:**
+  - `test_safety.py` changes on purpose, as D-035 required: `winreg` leaves the forbidden list, with a narrower rule in its place.
+  - What the list can say is limited by design: a reader in download mode and one running its firmware look the same, and a port held by another program is not seen. Knowing more means opening the port, which needs its own decision.
+  - On the owner's computer (2026-12-17) the list showed COM1 (built in) and COM3 to COM6 (Bluetooth); the registry also held an old `303A:1001` entry for COM7, not listed because the reader was not plugged in. **Seen with the reader plugged in by the owner on 2026-12-17: COM7, `303A:1001`, « Possibly your X4 Pro », firmware not read, port closed.** On WSL, a reader attached with `usbipd` leaves Windows's list while attached.
+
+> **Numbering (2026-12-17).** D-040 to D-050 belong to the reader's portal stream (another agent, pull request #10 and its successor). The Desktop Hub stream takes **D-060 to D-069** from Loop 018 on, so the two never collide.
+
 ## D-040 · The web portal is a third door on the reader's own HTTPS server, apart from MCP — confirmed by the owner (2026-12-17), core built and host-tested in Loop 014, not on the reader
 
 D-036 to D-039 are left free for the Desktop Hub work stream, which runs in parallel.
@@ -462,3 +576,158 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
 - **Alternatives:** editing the day note as text only (what Loop 014 allowed; still possible, for what the form does not cover); a writer in the page (a second implementation of the format, to keep in step for ever); routes that write a correction directly (a second way to write, with its own rules).
 - **Costs:** one more request for each correction; sessions cannot be corrected in the form; a day note made in the portal carries `source: device`, the only value the writer has, so it cannot be told from one made on the reader except by its kept versions.
 - **Who decides:** the owner.
+## D-060 · A release of the firmware carries a manifest, `pocket-brain-firmware/1`, made and checked by Pocket Hub — the owner asked for « vérification SHA-256 et compatibilité matérielle » and an evaluation of « comment produire les fichiers firmware release et leur manifeste de compatibilité » (2026-12-17); the format is proposed, built in Loop 018
+- **Context:**
+  - `firmware/release.sh` already made a release folder: `firmware.bin`, `.elf`, `build-info.json`, the source bundle and `SHA256SUMS`.
+  - Nothing in it said, in a form a program can check, which board the image is for, where it goes, or what it may replace.
+  - No GitHub Release exists.
+- **Choice (proposed):**
+  - **The manifest.** A strict JSON manifest (`docs/firmware-releases.md` §2). It holds:
+    - the tag, version and commits;
+    - the image's size, SHA-256 and offset;
+    - the hardware profile (board, chip, flash size, app offset, slot size);
+    - the method, `app-only`, and the regions it keeps;
+    - `upgrade_from`;
+    - the list of files.
+  - **How it is made.** `release.sh` makes it through `python -m pocket_hub release-manifest`, from the folder's own files and the image's own header. Then `SHA256SUMS` covers it, and `verify-release` checks the folder. A dirty trial gets none.
+  - **Compatibility** means eight checks, all reported: board, chip (manifest and image header), flash, offset, fits (the Hub's own limit of 6 553 600 bytes, never the manifest's), method, kept regions. One profile exists, the X4 Pro's.
+- **Alternatives:**
+  - Reading `build-info.json` as it is: no hardware profile, no starting points, free-form install text.
+  - Signatures (minisign, Sigstore): they prove who built the image, which SHA-256 does not. They also need a key to keep and a verifier in the Hub. Left for later: today the trust is in GitHub's HTTPS and in the owner publishing by hand.
+  - ESP-IDF's own OTA image description only: it has no board or starting point.
+- **Consequences:**
+  - The CI job writes the manifest for `rc5` (`PB_RELEASE_UPGRADE_FROM=rc4`).
+  - Checked on 2026-12-17, on a scratch copy of the real RC5 folder: 5 738 624 bytes, ESP32-S3, all checks pass.
+
+## D-061 · Pocket Hub reads published GitHub Releases, read-only, and keeps only releases it verified — the catalogue and the safe download are the owner's request (2026-12-17); the way is proposed, built in Loop 018
+- **Choice (proposed):**
+  - **`releases.py`** is the only module allowed to reach the network. The safety test enforces it. It uses:
+    - `urllib` over HTTPS, GET only, no token;
+    - only `api.github.com`, `github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com`, redirects included;
+    - size caps: list 512 KB, manifest 64 KB, image 6 553 600 bytes.
+  - **Listing** happens on a click and is kept 5 minutes. It reads each release's manifest, never its image.
+  - **Download** takes the manifest, `SHA256SUMS` and `firmware.bin` into a staging folder. It verifies them, then renames the folder into the per-user data folder. A failed release is deleted. Verified releases are checked again each time they are listed.
+  - **Local builds** enter with `import-release` and are labelled « local build ».
+  - **Launch options:** `--offline` shows the local releases only; `--data-dir` chooses the folder. The Hub becomes 0.4.0.
+- **Alternatives:**
+  - Bundling releases in the Hub.
+  - A token, to see drafts: refused, a key the Hub would have to keep.
+  - `requests`: a dependency against D-035.
+- **Consequences:**
+  - A draft release is invisible to the Hub. Publishing stays a human act (`docs/firmware-releases.md` §4).
+  - Rate limit: 60 requests per hour without a token. Shown as a state.
+
+## D-062 · The update assistant checks before it plans, and with a catalogue a `flash_app` plan names only a verified image — the assistant with « précontrôles, plan et confirmations explicites » is the owner's request (2026-12-17); the checks are proposed, built in Loop 018
+- **Choice (proposed):**
+  - **The checks.** `POST /api/update/check` returns eight checks, in a fixed order:
+    - the reader is on the bench;
+    - it runs its firmware;
+    - ESP32-S3 with 16 MB;
+    - the release is verified;
+    - the release is compatible;
+    - the reader's release is in `upgrade_from`;
+    - it is not the same release;
+    - a backup less than 24 hours old.
+  - **The request.** Only when every check passes does it return the `flash_app` request. The page hands that request to the existing rehearsal, which still needs its phrase and runs dry.
+  - **Plans.** With the catalogue on, `POST /api/plans` refuses a `flash_app` image that is not a verified local release (`image_not_verified`). A typed digest is no longer enough.
+  - **A real port** has firmware « not read », so its upgrade path cannot pass: on purpose.
+- **Alternatives:** a wizard that writes, which is out of scope; skipping the checks when the owner insists, refused.
+
+## D-063 · The real RC5 → RC6 procedure through the Hub, in four phases — **approved by the owner on 2026-12-17** (« oui », asked phase by phase); nothing run, each phase still needs its own authorisation when it is run
+- **Choice (proposed), in `docs/x4pro-update-procedure.md`:**
+  - **Phases.** Four phases, each with its own authorisation:
+    1. identify (`flash-id`);
+    2. back up twice and compare, then `flashimg inspect` and `check-app`;
+    3. write at 0x10000 and `verify-flash`;
+    4. the owner looks at the reader.
+  - **Rollbacks.** Two, also authorised one by one: RC5's app at 0x10000, or the full backup at 0x0.
+  - **The executor.** A future `EsptoolExecutor`: fixed argument lists, five commands, one phase per plan and phrase.
+- **Approved by the owner (2026-12-17):** the four phases and the two rollbacks as written. This approves the procedure, not its execution: opening the port, reading, writing or resetting still each need the owner's go for that exact phase, at that moment (CLAUDE.md).
+- **Still open for the owner:**
+  - native Windows esptool or WSL plus usbipd (D-027);
+  - allowing `subprocess` in one module (a change to D-035);
+  - whether to make the *release-draft* workflow.
+
+## D-064 · esptool runs on native Windows for the Hub's real phases — decided by the owner (2026-12-17)
+- **Context:** D-063 left open where esptool runs. Loop 007a (D-027) used WSL with usbipd. The Hub already lists the reader's COM port on Windows (D-039).
+- **Decided by the owner:** native Windows.
+- **Consequences:**
+  - Install once with `py -m pip install esptool==5.3.0` (the version `docs/flash-procedure.md` established).
+  - The Hub starts it as `python -m esptool`, a separate GPLv2 program, not shipped with the Hub.
+  - usbipd is not needed. WSL stays possible by hand, but the Hub does not support it.
+  - **Not yet tested on the owner's Windows**, not even `version`.
+
+## D-065 · `subprocess` is allowed in one module, to run esptool's five commands — decided by the owner (2026-12-17); built in Loop 019
+- **Decided by the owner:** « Oui, un seul module », to build the real executor, tested first against a fake esptool, without touching the reader.
+- **Choice (proposed, built):**
+  - **The module.** `hub/pocket_hub/esptool_exec.py` imports `subprocess` and calls only `subprocess.run` with an argument list and `shell=False`. It uses `flash-id`, `read-flash`, `write-flash`, `verify-flash` and `version`, and nothing typed by a person goes into an argument.
+  - **What the tests forbid:** `subprocess` anywhere else, `shell=True`, `Popen`, and any string naming erase, eFuse, burn, write-mem, load-ram, `--force` or no-stub.
+  - **The phases.** One phase per plan and phrase, from the terminal only:
+    - `python -m pocket_hub hardware identify|backup|flash <tag> --port COMn`;
+    - the port must be listed as « possibly your X4 Pro »;
+    - `identify` is a new operation kind (read-only).
+  - **The page stays a simulation.**
+- **Alternatives:**
+  - The page drives the real phases: more to get right (a real device on the bench, D-036 and D-039), so it is left for later.
+  - Calling esptool as a Python library: it would load its code into the Hub's process, against D-035, and makes a licence question.
+- **Consequences:**
+  - D-035's « dry-run-only executor » becomes « dry run in the page; esptool in the terminal command, behind a typed phrase ».
+  - Restore stays manual.
+
+## D-067 · The page takes backups through the real executor, with a simulated reader and esptool — proposed (2026-12-17); built in Loop 020
+- **Context:** the owner's directive of 2026-12-17: « permettre depuis l'interface Web locale du Hub de lancer un workflow de SAUVEGARDE firmware, avec état, précontrôles, confirmation explicite, journal, gestion des erreurs et fichiers de sortie protégés. Développe d'abord le branchement UI→backend en mode simulation/mocks … sans ouvrir COM ni effectuer de lecture matérielle réelle avant autorisation séparée ».
+- **Choice (proposed):** `hub/pocket_hub/backup_flow.py`.
+  - **Prechecks:** seven, in a fixed order: reader, free port, X4 Pro hardware, esptool, a private writable folder, room for two reads, no other job.
+  - **Plan and phrase:** the same rules as everywhere (`operations.py`).
+  - **The job:** one at a time, in a thread. It has four stages the page follows: flash id, first read, second read, checks.
+  - **The executor:** `EsptoolExecutor`, the same as the terminal command's. Its runner is `SimulatedEsptool`, product code that starts no program and opens no port. It answers like esptool 5.3.0 from a made-up 16 MB flash, and can fail in four named ways so that the page's error handling can be seen.
+  - **Protected files:**
+    - simulated files go to `<data>/simulated/backups`, never `<data>/backups`, where real ones go;
+    - folders are private (0700 where modes exist);
+    - names come from the clock, and nothing is overwritten;
+    - kept files and records are read-only (on Windows, the read-only attribute);
+    - an unfinished read leaves no file;
+    - the page gets records (name, size, SHA-256, checks), never bytes or paths, and no message carries a path.
+  - **The journal is shared** with the page's plans, now behind a lock.
+- **Alternatives:**
+  - A fake in the browser only: it would test nothing of the backend.
+  - A dry run with made-up results: it would not exercise the executor, the checks or the files.
+  - The real reader from the page: it needs the owner's separate go.
+- **Consequences:**
+  - Going real from the page later means swapping two parts: the device source (a listed real port) and the runner (`SubprocessRunner`). A safety test now forbids the page's code from naming the real runner, so that swap must be a visible, reviewed change.
+
+## D-068 · RC6 is not offered until it is a firmware; the page's installs are simulated and always name a kept backup — proposed (2026-12-18); built in Loop 021
+- **Context:** the owner's authorisation of 2026-12-18: « prépare RC6 dans Pocket Hub … (1) auditer les artefacts/builds RC6 réels disponibles, vérifier si RC6 est seulement un portail simulateur ou un firmware ESP32 flashable; ne jamais présenter un simulateur comme firmware installable; (2) préparer pipeline reproductible de build et manifest compatible X4 Pro … (3) intégrer dans l'UI Hub existante la sélection RC6, validation des artefacts et précontrôles, assistant de mise à jour en simulation, avec sauvegarde préalable obligatoire dans le plan ». The audit (`docs/rc6-readiness.md`) found that RC6 is today the web portal: a host-tested core and a page served by the simulator, in no firmware build. No GitHub Release exists.
+- **Choice (proposed):**
+  - **RC6 is not offered.** The Hub keeps offering only releases it verified itself (manifest, SHA-256, image header, eight X4 Pro checks). The Firmware page shows a card « RC6, the web portal · Not a firmware yet », with the reason.
+  - **Made-up releases have made-up names.** In tests and pictures they are called `made-up-rc` (version `0.0.1-test`), never `rc6`.
+  - **The manifest gains an optional `provenance` block,** written by `release.sh` from `build-info.json`: the FreeInk SDK commit, `SOURCE_DATE_EPOCH`, the PlatformIO version, and `built_by` (`release.sh` or `release-draft`). Strict when present; older manifests still read.
+  - **The partition layout is read from the owner's own backup,** not from the manifest (the reader keeps its own table, D-016).
+  - **The page's update assistant becomes a full simulated install.** `backup_flow.py` gains `prepare_update`: twelve prechecks, among them:
+    - a backup this Hub took, kept read-only, less than 24 h old;
+    - passing `check_backup` with the new image's size.
+
+    Then a `flash_app` plan naming that backup, its phrase, and a job of four stages (check again, flash id, write, verify). It runs through `EsptoolExecutor` with `SimulatedEsptool`, whose `write-flash` writes nothing anywhere.
+  - **One job at a time** across backups and installs.
+  - **The typed backup digest and « Use a made-up backup » are removed** from the assistant: a plan can no longer name a backup the Hub did not keep.
+- **Alternatives:**
+  - Building an « RC6 » from the current tree: it would be RC5's bytes under another name.
+  - Listing RC6 as « coming » in the release list: it would sit next to installable releases and could be mistaken for one.
+  - Keeping the typed digest: it lets a plan name a backup nobody checked.
+- **Consequences:**
+  - The way to a real install is now only:
+    - the portal integrated into the firmware (portal stream);
+    - a release folder;
+    - the owner's merge and publication (D-066);
+    - then, on the owner's go for each phase, the swap of the device source and the runner (D-067's consequence) and the real phases of D-063.
+  - The rehearsal planner below the assistant is unchanged and still accepts typed digests, for dry runs only.
+
+## D-066 · A `release-draft` workflow makes draft pre-releases; the owner publishes by hand — decided by the owner (2026-12-17); built in Loop 019, never run
+- **Choice:** `.github/workflows/release-draft.yml`.
+  - **How it starts.** By hand only (`workflow_dispatch`), from `main` only.
+  - **What it checks first.** The inputs' form (tag `rcN`, `upgrade_from`), and that no release or tag with that name exists.
+  - **What it builds.** It runs `release.sh` (manifest and Hub check included), then checks a reproducible second build.
+  - **What it creates.** `gh release create --draft --prerelease` with the six files and their digests in the notes. Its only write permission is `contents: write`, on that job.
+- **Consequences:**
+  - It can be started only once it is on `main`, so nothing runs before the stack is merged.
+  - Publishing stays the owner's click. The Hub sees a release only once it is published (D-061).

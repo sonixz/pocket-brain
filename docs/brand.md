@@ -60,7 +60,7 @@ Write as one person talking to another across a table.
 | Pocket Brain is an open-source firmware project for the Xteink X4 Pro e-ink reader (ESP32-S3), built on top of CrossPoint Reader. | Pocket Brain turns a small e-ink reader into a daily check-in, a habit log and a notebook your AI agents can read. |
 | Notes live as plain Markdown files on the microSD card, organised with the PARA method. | Everything is a Markdown file in folders on the memory card. Pull the card out and read it anywhere. |
 | Each agent has its own revocable token that you approve on the device. | You approve each agent on the device, and you can take its key back there. |
-| The firmware has never been uploaded or run on a device. | Release candidate 5 is on one reader. Its new screens are not checked on the panel yet. |
+| The firmware has never been uploaded or run on a device. | Release candidate 5 is on one reader, and its user says it works well. |
 | Do not flash. | Writing firmware can leave a reader unusable. Make a full backup first and test that you can restore it. |
 
 ## The look
@@ -100,6 +100,30 @@ The Ubuntu typeface, close to what the reader shows. It is in [tools/pbmock/font
 ### The drawn reader
 
 Screens are shown inside a line drawing of a reader: a rounded body, a screen and two side keys. It is a drawing on purpose. It never pretends to be a photo of a device.
+
+## Pocket Hub (proposed, Loop 015)
+
+Pocket Hub is the page on the owner's computer ([hub/README.md](../hub/README.md)). It takes the identity above as it is, and adds what a dashboard needs and the identity did not have. **Everything in this section was proposed in Loop 015 (D-038). The owner confirmed the style on 2026-12-17 (« j'aime le style, c'est bon ») and wants its display worked on further; none of it is an official mark.**
+
+![Pocket Hub's Home section in the light theme](../devlog/img/loop-015/home-1280.png)
+
+| Taken as it is | Where it comes from |
+|---|---|
+| The mark, with the same numbers | `docs/brand/mark-light.svg`; a test compares the page's drawing with it |
+| Ink, paper, page, body and shade, and their dark counterparts | [Colours](#colours) and the site's stylesheet |
+| Ubuntu, served by the Hub itself | [Type](#type); the same file as `tools/pbmock/fonts/` |
+| The reader drawn in lines | [The drawn reader](#the-drawn-reader) |
+| The voice | [Voice](#voice): « you », short sentences, the state said plainly |
+
+| Added for the Hub (D-038) | What it is |
+|---|---|
+| The lockup | The mark, « Pocket Hub » in bold, and « Pocket Brain, on your computer » under it. Set in type: it is not a wordmark, and Pocket Brain still has none. |
+| Three signs, no colour | **Checkerboard = simulated.** **Dashed line = not built.** **Solid ink = real and working.** The checkerboard is the grey an e-ink screen makes out of ink and paper, so the sign for « this is not a real reader » is the reader's own texture. |
+| Cards | A 3-pixel ink border and round corners. A simulated card or reader casts a checkerboard shadow; the Hub's own card casts a solid one. |
+| Twenty line icons | Drawn for this page in the stroke of the mark: home, reader, chip, archive box, speech bubble, sliders and the small signs (check, warning, lock, clock…). |
+| The companion's moods | The same face with the numbers the reader's code uses (`lib/pb_ui/src/painter.cpp`): asleep where the assistant is not built, low on the page that has lost its key. |
+
+What the Hub's page may claim follows the rule of the images below, and goes further: it never says a reader was found, connected or recognised. A test reads every sentence of the page, in both languages, for those words.
 
 ## Images, and what they may claim
 

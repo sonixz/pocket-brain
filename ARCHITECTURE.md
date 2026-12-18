@@ -1,6 +1,6 @@
 # Architecture · Pocket Brain
 
-> Last reviewed: 2026-12-17 (Loop 011) for Pocket Habit on the device: its component rows and its section below. The rest was last reviewed on 2026-12-15 (Loop 004) and does not yet cover Loops 005 to 010; [STATUS.md](STATUS.md) is current. Built: `lib/pb_core` (Loop 001); `lib/pb_mcp`, `tools/pbsim`, the X4 Pro firmware skeleton (Loop 002); `lib/pb_memory` and the CrossPoint-based firmware build in `firmware/` (Loop 003); `lib/pb_tls`, pinned HTTPS, `pb-pair` and the device agent server (Loop 004). Everything marked *proposed* is a plan (see [DECISIONS.md](DECISIONS.md)).
+> Last reviewed: 2026-12-17 (Loops 013, 015, 017 and 018) for the Desktop Hub: its component row and its section below. 2026-12-17 (Loop 011) for Pocket Habit on the device: its component rows and its section below. The rest was last reviewed on 2026-12-15 (Loop 004) and does not yet cover Loops 005 to 010; [STATUS.md](STATUS.md) is current. Built: `lib/pb_core` (Loop 001); `lib/pb_mcp`, `tools/pbsim`, the X4 Pro firmware skeleton (Loop 002); `lib/pb_memory` and the CrossPoint-based firmware build in `firmware/` (Loop 003); `lib/pb_tls`, pinned HTTPS, `pb-pair` and the device agent server (Loop 004). Everything marked *proposed* is a plan (see [DECISIONS.md](DECISIONS.md)).
 
 ## Vision in one paragraph
 
@@ -64,10 +64,11 @@ The diagram shows who can talk to the notebook. Agents on the home network reach
 | `tools/pb-pair.sh` | One-command pairing from the QR text over pinned HTTPS; token saved 0600 | **Built (004)** |
 | Device agent server (`firmware/overlay`) | `esp_https_server` on 8765, mDNS, pairing QR with pin, approve/deny, agent list, NVS persistence | **Compiled (004); never run** |
 | `lib/pb_memory` habits | Check-in, log, journal and config notes under `Areas/Habits/`; the day note and its `NoteReplacer`; history over both; the `pb_habit_*` tools | **Built (008 to 011)**; day note not yet on the device |
-| `lib/pb_ui` | The Pocket Habit screens as portable C++: `HabitApp` draws through a `Canvas` interface, takes taps as coordinates and the time as a value | **Built (011)**; in RC5, installed 2026-12-17, not yet checked on the reader |
+| `lib/pb_ui` | The Pocket Habit screens as portable C++: `HabitApp` draws through a `Canvas` interface, takes taps as coordinates and the time as a value | **Built (011)**; in RC5, installed 2026-12-17; works well according to the owner, item-by-item checks not reported |
 | Pocket Habit activity (`firmware/overlay`) | Thin host: maps `Canvas` to the reader's drawing calls, passes taps and the clock, holds the render lock around state changes | **Compiled (011); never run** |
 | `tools/pbshots` | Draws every Pocket Habit screen to a PNG on a computer with the reader's font tables (GPLv3 label) | **Built (011)** |
 | `tools/brand`, `tools/site`, `site/` | The project's public face: the mark and the composed images, and a static site whose landing page holds the live simulator. No part of the product depends on them ([docs/brand.md](docs/brand.md), [docs/site.md](docs/site.md)) | **Built (012)**; the site is not online |
+| `hub/` Pocket Hub | The Desktop Hub on the owner's computer (Windows, Linux): local page on 127.0.0.1, simulated devices, plans with a typed phrase, hash-chained journal, dry-run executor only. Python standard library | **Built (013)**; firmware catalogue, read-only GitHub access and update assistant (018); no hardware path |
 | V2 index | Compact embeddings index on microSD; PARA classification by remote API / archivist | Proposed (later) |
 
 ## Main flow: pairing, then an authenticated call
@@ -99,7 +100,7 @@ The diagram shows the security promise of V1: no agent gets a token unless the o
 
 ```mermaid
 ---
-title: Pocket Habit, who writes what (scope: built in Loop 011 for RC5, installed 2026-12-17, not yet checked on the reader) · Last reviewed: 2026-12-17
+title: Pocket Habit, who writes what (scope: built in Loop 011 for RC5, installed 2026-12-17) · Last reviewed: 2026-12-17
 ---
 flowchart LR
   owner([Owner: taps on the reader])
@@ -135,6 +136,161 @@ flowchart LR
 - **Not verified:** everything that needs the reader: the look of the greys, touch-target sizes, card and refresh times.
 
 Details: [docs/pocket-habit.md](docs/pocket-habit.md).
+
+## Desktop Hub (Pocket Hub)
+
+Pocket Hub is the part of Pocket Brain that runs on the owner's computer, Windows or Linux, in the same repository (`hub/`, decision of 2026-12-17 recorded in D-035). It will back up the reader, restore it, install a firmware with a human confirmation, and later hold an assistant. **Loop 013 built only its base: the devices are simulated and the only executor is a dry run. Loop 015 rebuilt its page as a dashboard with six sections; it changed nothing in what the Hub can do. Loop 017 added a read-only list of the real serial ports on Windows, read from the registry, kept apart from the simulated bench (D-039). Loop 018 added the firmware catalogue (GitHub Releases, read-only), verified downloads, a release manifest and an update assistant feeding the dry run (D-060 to D-062); the real procedure is written for approval (D-063).**
+
+```mermaid
+---
+title: Pocket Hub, parts and trust boundaries (scope - Loops 013 to 021 as built, dashed = later loops, not built) · Last reviewed 2026-12-18
+---
+flowchart LR
+  owner([Owner])
+  subgraph pc[Trust boundary: the owner's computer, 127.0.0.1 only]
+    page[Page: six sections, no key, nothing stored in the browser]
+    server[server.py: token per launch, Host and Origin checks, CSP]
+    ops[operations.py: plan, phrase, expiry, journal]
+    dry[DryRunExecutor: refuses every hardware action]
+    sim[devices.py: simulated devices, 5 scenarios]
+    real[esptool_exec.py: 5 esptool commands; the real runner from the terminal only]
+    term[hardware command: one phase, a typed phrase]
+    bflow[backup_flow.py: backup and install jobs from the page, simulated reader and esptool]
+    simstore[(simulated/backups: read-only files, never served)]
+    usb[usb.py: read-only list of COM ports, on demand, Windows]
+    registry[(Windows registry, read with KEY_READ)]
+    releases[releases.py: catalogue, verified download, the only network code]
+    firmware[firmware.py and update.py: manifest, image header, 8 checks, prechecks]
+    store[(Hub data folder: verified releases only)]
+    assistant[Assistant: key in the OS keyring, MCP client, stopped]
+  end
+  github([GitHub Releases, public])
+  reader[(X4 Pro reader)]
+  openai([OpenAI API])
+
+  owner -- opens the printed link --> page
+  page -- same-origin JSON, session cookie --> server
+  server --> ops
+  ops --> dry
+  server --> sim
+  owner -- python -m pocket_hub hardware --> term
+  term -- plan, phrase, journal --> ops
+  ops -- only from the terminal command --> real
+  server -- prepare, start, follow, list --> bflow
+  bflow -- same plan, phrase, journal; SimulatedEsptool --> real
+  real -- simulated reads only, from the page --> simstore
+  bflow -- an install names a verified image and a kept backup --> store
+  real -. USB, each phase on the owner's go; identify ran once .-> reader
+  server -- GET /api/usb, on a click --> usb
+  usb -- reads SERIALCOMM and Enum USB --> registry
+  reader -- when plugged in, Windows records its COM port --> registry
+  server -- releases, download, update check, on a click --> releases
+  releases -- HTTPS GET, no token, GitHub hosts only --> github
+  releases --> firmware
+  releases -- kept only once verified --> store
+  server -- a flash_app plan names only a verified image --> store
+  assistant -. MCP over pinned HTTPS .-> reader
+  assistant -. HTTPS, key never in the page .-> openai
+```
+
+The diagram shows what exists and where the lines stop. Solid arrows are built and tested: the page talks only to its own server on 127.0.0.1; the server hands every operation to the operations layer, which hands it to the dry-run executor. Dashed parts are later loops or paths not yet used, each needing its own decision. Since Loop 019 (D-065) one path to the reader is built: the terminal command `hardware`, one phase per plan and typed phrase, through `esptool_exec.py`, the only module that may start a program. Its first phase, identify, ran once on the owner's reader (2026-12-17); backup and write have not. The page's plans keep the dry-run executor. Since Loop 020 (D-067) the page also takes backups through the same executor, but with `SimulatedEsptool`, which starts no program and opens no port; its files go to `simulated/backups`, read-only, apart from real ones, and the page receives records, never files or paths. Since Loop 021 (D-068) the same jobs include an install: it plans only with an image the Hub verified and a backup it kept in `simulated/backups`, and the simulated `write-flash` writes nothing. RC6 is not in the catalogue, because it is not a firmware yet (`docs/rc6-readiness.md`). The only path to the internet is the read-only catalogue described below. It matters because a firmware write is the one action that can brick the reader, so the code that could do it is not written until the owner decides. The read-only list (Loop 017) is the one built part that sees the real world, and it sees it second-hand: it reads what Windows recorded about the ports it created, never the reader itself, and no port is opened. It feeds only the « Your reader » card; the operations layer never reads it, so a real port cannot become the target of a plan. The firmware catalogue (Loop 018, D-060 to D-062) is the one built part that reaches the internet: read-only, GitHub's public releases only, from one module. What it brings is kept only once `firmware.py` has recomputed and checked it, and a plan can name only such an image, still run dry. It leaves out the RC6 web portal on the reader, which is a separate component, and the inside of the page, which is the next diagram.
+
+### The page (Loop 015)
+
+The page is plain HTML, CSS and JavaScript modules served by the Hub: no build step, no dependency, no file from another host, its typeface included (D-037). It has six sections, each with an address after the `#` sign: Home, Device, Firmware, Backups, Assistant, Settings.
+
+```mermaid
+---
+title: The page's parts and who may talk to the Hub (scope - Loop 015 as built) · Last reviewed 2026-12-17
+---
+flowchart TB
+  subgraph tab[Browser tab: one page, no browser storage]
+    html[index.html: six sections, drawings, English text]
+    css[style.css: ink on paper, checkerboard for simulated, dashed for later]
+    app[app.js: asks the Hub, draws, moves focus]
+    core[core.mjs: reasoning only - route, mode, cards, steps, plan request]
+    strings[strings.mjs: French and the sentences built at run time]
+    addr[(Address after the hash sign: section, language, theme)]
+  end
+  server[Hub server on 127.0.0.1]
+  node([Node test runner])
+  chromium([Chromium, optional])
+
+  html --> app
+  css --> html
+  app --> core
+  app --> strings
+  addr --> app
+  app -- same-origin JSON, through one function --> server
+  node -- imports them, no browser --> core
+  node --> strings
+  chromium -- drives the real page against a real Hub --> html
+```
+
+The diagram shows why the page can be tested without a browser and why only one file can reach the Hub. `core.mjs` decides everything that matters (which section an address means, whether the Hub's state is a simulation, what each card says, which first steps are done, what a plan request contains) and touches neither the page nor the network, so Node runs it as it is. `app.js` is the only file that calls the Hub, through a single function, and it draws what `core.mjs` decided. The choices of language and appearance live in the address, so nothing is written to the browser. It matters because the page's main promise is a negative one, never to show a simulation as a real reader, and a promise like that is kept in one small function with its own tests rather than spread over the drawing code. It leaves out the styles' detail and the planner's inner states.
+
+```mermaid
+---
+title: What the page says about the Hub's state (scope - Loop 015 as built) · Last reviewed 2026-12-17
+---
+stateDiagram-v2
+  [*] --> Loading
+  Loading --> Simulation: status says simulated and hardware disabled
+  Loading --> UnknownState: status says anything else
+  Loading --> NotAnswering: no answer
+  Simulation --> NotAnswering: a request gets no answer
+  Simulation --> KeyNoLongerValid: answer 401
+  Simulation --> AnsweredWithError: answer 500 or more
+  UnknownState --> NotAnswering: a request gets no answer
+  NotAnswering --> Simulation: Try again and the Hub answers
+  NotAnswering --> KeyNoLongerValid: the Hub was started again
+  AnsweredWithError --> Simulation: Try again and the Hub answers
+  KeyNoLongerValid --> [*]: open the new address from the terminal
+```
+
+The states are the words the page shows. There is no state called « real »: the page says « Simulation » only when the Hub reports both a simulated device source and disabled hardware actions, and « Unknown state » for anything else, with every device tagged « Unverified » and the rehearsals switched off. When the Hub stops answering, the page keeps what it last received and says so in a bar that stays in view; when the Hub was started again, its key is new and the page cannot be reused. It matters because the owner must never read a made-up reader as his own, and must never act on a page that has lost its Hub without being told. It leaves out the moment between two refreshes: the page does not watch the Hub, it asks again on an action, on coming back to the tab, or on Refresh.
+
+### One operation
+
+```mermaid
+---
+title: One operation, from plan to dry run (scope - Loop 013 as built) · Last reviewed 2026-12-17
+---
+sequenceDiagram
+  actor O as Owner
+  participant P as Page
+  participant S as Hub server
+  participant Ops as Operations
+  participant X as DryRunExecutor
+  O->>P: choose flash_app, device, image and backup digests
+  P->>S: POST /api/plans
+  S->>Ops: build plan from request and device
+  Ops-->>P: plan id, steps, phrase "flash sim-x4pro-2 f762"
+  O->>P: types the phrase
+  P->>S: POST /api/plans/id/confirm
+  Ops-->>P: confirmed, or refused and journaled
+  O->>P: Run
+  P->>S: POST /api/plans/id/execute
+  Ops->>Ops: check expiry, device and backup age again
+  Ops->>X: run plan
+  X-->>P: refused, hardware disabled, steps that would run
+```
+
+The sequence shows the three human moments: choosing, typing the phrase, pressing Run. The plan's id is the SHA-256 of its canonical JSON, so the same request gives the same plan and phrase, and the phrase ends with the first four hex digits of that id: a phrase typed for one plan cannot confirm another. A plan lives five minutes and runs once. A write needs the digest of a backup of that same device taken less than 24 hours earlier, checked again at the last moment. Erase and eFuse operations cannot be expressed. Every step, accepted or refused, is a journal entry whose hash covers the previous one. It leaves out what a real executor will add: the backup itself, digests read back from the device, and the log on disk.
+
+### The rules it keeps
+
+| Rule | Why |
+|---|---|
+| Binds 127.0.0.1 only; no option to change it; SO_EXCLUSIVEADDRUSE on Windows | No other computer, and no other program on the same port, can reach it |
+| A random key per launch, in an HttpOnly SameSite=Strict cookie | A web page open in the same browser cannot call the Hub |
+| `Host` must be the Hub's own (421) and a POST needs its `Origin` (403) and JSON (415) | Against DNS rebinding and cross-site forms |
+| No import that can run a program, open a port or load native code (`test_safety.py`) | The dry run cannot be bypassed by accident; adding a real executor is a visible change |
+| No key in the page | The OpenAI key of the later assistant stays in the operating system's keyring, on the server side |
+| The page's files are an exact list (`server.STATIC`); the policy allows scripts, styles and fonts from the Hub only | No request leaves the computer, and a file dropped in `web/` is not served by accident |
+| The page stores nothing in the browser; language and appearance are in its address | Nothing to clear, nothing left behind, nothing another page could read |
+| The limits the page shows come from `GET /api/rules`, which returns the constants the checks use | The page cannot drift from the Hub, and it validates nothing itself |
+| The page knows « simulation », « unknown » and « loading », and has no word for « real » | A later real device source must change the page on purpose, with its own decision |
 
 ## MCP protocol handling
 

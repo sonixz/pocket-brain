@@ -71,7 +71,8 @@ As of 17 December 2026. The project is pre-alpha and has one user.
 | State | What |
 |---|---|
 | **On a device** | Release candidate 5 is installed on one reader, the Xteink X4 Pro. With release candidate 4 on that reader, agents searched, read and captured notes over MCP on the local Wi-Fi, and pairing and revoking happened on the touch screen. |
-| **Installed, not checked yet** | The screens above: release candidate 5, installed on 17 December 2026. They were checked on a computer by scripted taps and as images. How they look and respond on the panel is not confirmed yet. |
+| **Installed, works well** | The screens above: release candidate 5, installed on 17 December 2026. Its user says it works well; the detailed checks on the panel are not written up yet, and a few small defects are listed in [BACKLOG.md](BACKLOG.md). |
+| **Started** | Pocket Hub, a page on your computer to back up and update the reader. It is a dashboard with six sections that shows simulated readers only and says so everywhere; it cannot touch a reader yet. |
 | **Designed** | The journal, the guide and the dot charts of the simulator. |
 | **Later** | Remote access through an outbound-only tunnel, and search by meaning. See [ROADMAP.md](ROADMAP.md) and [BACKLOG.md](BACKLOG.md). |
 
@@ -111,9 +112,10 @@ make test     # host build with sanitizers, and every unit test
 make e2e      # starts the device simulator and drives it over pinned HTTPS like an agent
 make shots    # draws every Pocket Habit screen to an image with the reader's fonts
 make site     # assembles the project site into build/site
+make hub      # Pocket Hub, the Desktop Hub: a page on 127.0.0.1 (simulated devices, dry run only)
 ```
 
-The portable C++17 libraries are in `lib/` and are tested on a computer. The reader's firmware is in `firmware/`, as a pinned CrossPoint commit plus three small patches and an overlay. [docs/development.md](docs/development.md) has the prerequisites, every command, the repository map, the MCP simulator and the firmware build.
+The portable C++17 libraries are in `lib/` and are tested on a computer. The reader's firmware is in `firmware/`, as a pinned CrossPoint commit plus three small patches and an overlay. The Desktop Hub for Windows and Linux is in `hub/`; this version is a dashboard over simulated readers and cannot touch a real one ([hub/README.md](hub/README.md)). [docs/development.md](docs/development.md) has the prerequisites, every command, the repository map, the MCP simulator and the firmware build.
 
 ## Documents
 
