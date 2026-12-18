@@ -1,0 +1,192 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-022a",
+  "summary": "Loop 022a follows Loop 022 after the owner's message of 2026-12-18. The quiet time after which the reader's server stops is no longer a constant: it is a setting kept on the reader, 15 minutes by default, or 30, 60 or 120 minutes, or none, which is RC5's rule. It is changed only on the reader's screen; no request through /mcp or /portal can change it. The server tells each agent the rule of the moment in the instructions of initialize. The browser's session keeps its own 15 minutes (D-042). The RC6 image was built again from the clean commit ba100ed: firmware 0.7.0, tag rc6, 5,846,832 bytes (+3,840 against Loop 022's), 706,768 under the size gate, SHA-256 c1943c598e3c8dce59559b7487b4b2b52f81660c71ae8cd9ee82f4ed75b9d5b2. A trial build, the release build and a second build in three fresh folders give the same image and the same ELF; CI had not run when this was written. It replaces the Loop 022 image (928d8908…70ac07), which was never published or installed. Approvals actually received: none for D-051, D-052, D-053, D-055 and D-056, which keep their status; for D-054 a direction (configurable, 15 minutes by default, impact on MCP clients documented), whose details are proposed. Nothing was flashed and nothing was sent to a reader; no backup, erase, reset, eFuse or serial port; no GitHub Release, no tag, no merge. RC6 has never run on a reader. The firmware's own wiring of the setting (NVS, menu, screen) was compiled and read, never run. No file under hub/ was changed.",
+  "delivered": [
+    "lib/pb_portal: IdleStop takes a time that can change and can be off (set_timeout_ms, enabled, due never true when off); kIdleStopChoices (15, 30, 60, 120, none), idle_stop_minutes_or_default (anything not offered gives 15), idle_stop_label, idle_stop_instructions; ActivitySink, the only thing the portal's service is handed.",
+    "lib/pb_mcp: McpServer::set_instructions and info(), so the device completes the instructions sent at initialize and at server/discover.",
+    "Firmware overlay: PocketBrainService reads the setting from NVS (namespace pocketbrain, key idle_min) when the screen opens, applies it, tells agents, and saves a change; PocketBrainActivity shows it on the Ready screen, offers « Automatic stop » in the Ready menu with a list of the five choices and a line on what it means for agents, and says « none » on the Web portal screen when there is no stop to count down.",
+    "Patch 0003: three new texts in English and French; the Ready screen's hint is now Pocket Habit's « Tap the screen for the menu », and the hint written in Loop 022 is removed.",
+    "tools/pbsim: --idle-stop-minutes (the reader's setting, through the same rule), the device command idle [minutes], the same sentence in instructions; test/e2e/pbsim_e2e.sh step 3b calls initialize over pinned HTTPS before and after each change.",
+    "Host tests: test_idle_stop_setting, the session test with no automatic stop, the timer attached to every contract replay, two static_assert on what the portal's service may hold, test_server_instructions.",
+    "A release folder made here from the clean commit ba100ed: firmware.bin, firmware.elf, build-info.json, the source bundle, pocket-brain-firmware.json and SHA256SUMS. A local folder: not committed, not published.",
+    "Documents: DECISIONS.md (D-054 rewritten with what is the owner's and what is proposed, a before and after table for agents; dated notes on D-051 and D-053, their status unchanged), docs/rc6-firmware.md (every figure from the new build, a section 6.1 for MCP clients), docs/web-portal.md, docs/web-portal-security.md, docs/development.md, docs/rc6-readiness.md (a dated note; the Hub stream's text unchanged), firmware/README.md, ARCHITECTURE.md, STATUS.md, BACKLOG.md, loops/TRACKER.md, devlog/loop-022a.html."
+  ],
+  "changedFiles": [
+    "ARCHITECTURE.md",
+    "BACKLOG.md",
+    "DECISIONS.md",
+    "STATUS.md",
+    "devlog/index.html",
+    "devlog/loop-022.html",
+    "devlog/loop-022a.html",
+    "docs/development.md",
+    "docs/rc6-firmware.md",
+    "docs/rc6-readiness.md",
+    "docs/web-portal-security.md",
+    "docs/web-portal.md",
+    "firmware/README.md",
+    "firmware/overlay/src/activities/network/PocketBrainActivity.cpp",
+    "firmware/overlay/src/activities/network/PocketBrainActivity.h",
+    "firmware/overlay/src/pocketbrain/PocketBrainService.cpp",
+    "firmware/overlay/src/pocketbrain/PocketBrainService.h",
+    "firmware/patches/0003-i18n-pocket-brain-strings.patch",
+    "lib/pb_mcp/include/pb/mcp/server.hpp",
+    "lib/pb_portal/include/pb/portal/auth.hpp",
+    "lib/pb_portal/include/pb/portal/service.hpp",
+    "lib/pb_portal/src/auth.cpp",
+    "loops/022a-mission.md",
+    "loops/022a-report.json",
+    "loops/TRACKER.md",
+    "test/e2e/pbsim_e2e.sh",
+    "test/host/test_mcp.cpp",
+    "test/host/test_portal.cpp",
+    "tools/pbsim/pbsim.cpp"
+  ],
+  "decisions": [
+    "Approvals checked before anything was recorded (2026-12-18): the Second Brain (every proposal pending), draft pull request #18 (no comment, no review), DECISIONS.md. None received for D-051, D-052, D-053, D-055, D-056: their status is unchanged, and none is marked confirmed.",
+    "D-054, the owner's direction (received 2026-12-18 as relayed text): the idle time is configurable, 15 minutes by default, and the impact on MCP clients is documented.",
+    "D-054, proposed details: five choices (15, 30, 60, 120 minutes, none); nothing shorter than 15; kept in NVS; changed only on the reader's screen; applied at once; shown on the Ready screen; an unknown stored value gives 15; one sentence in MCP's instructions.",
+    "Assumed: the rebuilt image keeps version 0.7.0 and tag rc6, because the Loop 022 image was never published or installed. Two images have therefore carried that tag; the SHA-256 and the commit in the manifest tell them apart.",
+    "Chosen during the build: the browser session's own 15 minutes (D-042, confirmed) are not part of the setting; the portal's API and its page are unchanged.",
+    "Chosen during the build: this loop is a follow-up (022a) on its own branch, started from the head of the Hub stream's Loop 023 so that the shared documents do not conflict; the branch of Loop 022 (draft pull request #18), on which Loop 023 is stacked, was not moved.",
+    "Chosen during the build: the build without the trash (PB_PORTAL_TRASH=0) was not made again; its Loop 022 figures are quoted as such.",
+    "Kept from the directive: no session was started, Agent A's worktree and branches were only read, nothing was published or merged."
+  ],
+  "tests": [
+    {
+      "command": "bash firmware/scripts/check-patches.sh",
+      "result": "passed",
+      "notes": "Every patched file is on the allowed list (5 files). The texts patch was applied to pristine copies of CrossPoint's two files and made again from them: the same lines."
+    },
+    {
+      "command": "bash firmware/build.sh <fresh work folder>, working tree before the commit",
+      "result": "passed",
+      "notes": "Exit 0, no warning, 5,846,832 bytes, SHA-256 c1943c59…b9d5b2: made before the commit, and the same bytes as the release build made after it."
+    },
+    {
+      "command": "PB_RELEASE_UPGRADE_FROM=rc5 bash firmware/release.sh rc6 <fresh work folder>, from the clean commit ba100ed",
+      "result": "passed",
+      "notes": "Exit 0, 5,846,832 bytes under the 6,553,600 gate, SHA-256 c1943c59…b9d5b2; no warning in the log. The script's own verify-release step says « compatible with the X4 Pro »."
+    },
+    {
+      "command": "bash firmware/build.sh <another fresh work folder>",
+      "result": "passed",
+      "notes": "Exit 0, no warning. firmware.bin and firmware.elf (84125f9f…7245c7) have the release build's digests. With the trial build that is three builds of the same sources in three folders, one image."
+    },
+    {
+      "command": "sha256sum -c SHA256SUMS",
+      "result": "passed",
+      "notes": "Five files of five."
+    },
+    {
+      "command": "PYTHONPATH=hub python3 -m pocket_hub verify-release <folder>; import-release --data-dir <scratch> <folder>",
+      "result": "passed",
+      "notes": "verify-release exits 0 and says « compatible with the X4 Pro » with this image's digest; import-release into a scratch data folder says « release rc6 verified and kept as a local build ». Run with the Hub's code as it is on this branch (0.8.0, Loop 023), which refuses a manifest with an unknown field."
+    },
+    {
+      "command": "python3 -I measure_022a.py (a script of this session, not in the repository)",
+      "result": "passed",
+      "notes": "The committed gzip page is in it once, at 0x131568, and unpacks to portal.html. The 24-byte header and the description's text equal RC5's control build and the Loop 022 image; the description's ELF digest equals sha256(firmware.elf) and differs from Loop 022's. « Automatic stop », « Arrêt automatique », the key name idle_min and both sentences for agents are in it, and in neither earlier image; the Ready hint of Loop 022 is gone; 0.7.0 is in it and 0.6.0 is not."
+    },
+    {
+      "command": "xtensa-esp32s3-elf-size -A firmware.elf, for RC5's control build, the Loop 022 build and this one",
+      "result": "passed",
+      "notes": "Against RC5: code +57,580 bytes, read-only data +50,512. Against Loop 022: code +2,700, read-only data +1,024, static RAM 0, code in RAM 0."
+    },
+    {
+      "command": "diff of ls .pio/libdeps/x4pro, control build against this one",
+      "result": "passed",
+      "notes": "The same 32 entries in RC5's control build and in this one: no third-party library added or removed."
+    },
+    {
+      "command": "make test",
+      "result": "passed",
+      "notes": "1,817 checks, 0 failures (test_core 55, test_mcp 215, test_memory 257, test_tls 49, test_ui 178, test_portal 911, test_hal_note_store 152); then 8, 19 and 12 tests of the Python tools and 18 Node tests of the page's logic (Node 20.20.2 here). Loop 022 had 1,749 checks: test_portal gained 62, test_mcp 6. New here: test_idle_stop_setting, the session test with no automatic stop, the timer attached to every contract replay, and test_server_instructions."
+    },
+    {
+      "command": "mut_022a.sh (a script of this session): one fault at a time in a copy of the sources, then the host test",
+      "result": "passed",
+      "notes": "10 faults of 10 make a test fail or stop the build: the default becomes 30 minutes; a stored value that is not offered (45) is accepted; a stored value is cut to 16 bits before it is compared; « none » counts as time run out; a change of the setting is not applied; a change of the setting forgets the quiet time already counted; the sentence for agents says « runs until » when the time is 15 minutes; the sentence drops what to do when the server no longer answers; the screen's label no longer shows hours; the server ignores the completed instructions. The unchanged copy passes. One fault could not be applied at the first run, because make format had moved the line it looked for; it was written again and run alone."
+    },
+    {
+      "command": "make e2e",
+      "result": "passed",
+      "notes": "« E2E PASS » (14 steps; the new step 3b calls initialize over pinned HTTPS and reads the sentence for 15 minutes, 2 hours, a value that is not offered and none) and « PORTAL E2E PASS » (20 steps, unchanged)."
+    },
+    {
+      "command": "make lint tidy format-check scan",
+      "result": "passed",
+      "notes": "All four exit 0: strict compile with no warning, clang-tidy on 33 files with no finding, formatting as clang-format 19 writes it, and the public-safety scan (463 files clean, on the tree with this loop's documents)."
+    },
+    {
+      "command": "make portal-page-firmware; make portal-page (headless Chromium, optional tool)",
+      "result": "passed",
+      "notes": "Headless Chromium: 90 checks with the page as the firmware carries it, 89 with the page from its source file, 0 failures. The page did not change in this loop. Firefox, Safari and a phone were not tried."
+    },
+    {
+      "command": "make site",
+      "result": "passed",
+      "notes": "Exit 0, 94 files; the new devlog page is in it."
+    },
+    {
+      "command": "make hub-test",
+      "result": "passed",
+      "notes": "make hub-test on this branch's tree: 216 tests pass, 3 skipped; git diff on hub/ against the Hub stream's head (8a59d78) is empty."
+    },
+    {
+      "command": "make sim SIM_ARGS=\"--idle-stop-minutes 15\", then idle, pair, tools/pb-pair.sh, idle 60, idle 0, idle 45",
+      "result": "passed",
+      "notes": "The simulator, started with the documented command, says « automatic stop: 15 min ». An agent paired with tools/pb-pair.sh reads the 15-minute sentence at initialize; after idle 60 it reads 60 minutes; after idle 0, the « runs until » sentence; idle 45, which is not offered, gives 15 minutes. The token is not in the simulator's log. The trial agent was revoked at the end."
+    },
+    {
+      "command": "GitHub Actions on the draft pull request",
+      "result": "not_run",
+      "notes": "Not run yet when this was written."
+    },
+    {
+      "command": "The firmware's reading and writing of NVS, the menu, the list and the two screen lines",
+      "result": "not_run",
+      "notes": "Compiled for the reader with no warning, and read. No test on a computer: PocketBrainService and PocketBrainActivity need the reader's NVS, HTTPS server and panel. The rule they call is the library's, which is tested, and the simulator runs the same calls in the same order."
+    },
+    {
+      "command": "An MCP client (Claude Code or another) connected to the simulator",
+      "result": "not_run",
+      "notes": "curl made the initialize calls, as in the end-to-end script. No agent program was connected, so how a given client shows instructions to its model was not seen."
+    },
+    {
+      "command": "Any action on the reader",
+      "result": "not_run",
+      "notes": "Forbidden in this mission. RC6 never started on a reader; section 10 of docs/rc6-firmware.md lists what only a reader can show."
+    }
+  ],
+  "blockers": [
+    "No blocker stopped this loop.",
+    "The owner's answers on D-051 to D-056 did not arrive in this session; the firmware is built with them as proposed or assumed.",
+    "RC6 cannot be shown to work without a reader: every action on the reader needs the owner's separate go."
+  ],
+  "remainingWork": [
+    "Owner: confirm or change D-054's details (the five choices, « none », where the setting is kept, the sentence for agents), and answer D-051, D-052, D-053, D-055, D-056 and D-046 to D-050.",
+    "On a reader, each step with the owner's go for that exact action (docs/rc6-firmware.md section 10): that RC6 starts; the « Automatic stop » row, its list and the Ready line on the panel in both languages; that a choice holds after the screen is closed and opened again; the stop itself with the default and with « none »; what a real agent reads.",
+    "The firmware's wiring (PocketBrainService, PocketBrainActivity) has no test on a computer.",
+    "A real MCP client program was not connected to see how it shows the instructions to its model.",
+    "The setting cannot be reached on a board with keys (no menu there); no such board is built today.",
+    "Pocket Hub stream: its Loop 023 documents name the Loop 022 image; a Hub that kept that folder must import the new one.",
+    "Carried over, unchanged: the server's wiring and the Web portal screen untested on a computer; only headless Chromium tried; the RC5 anomalies of BACKLOG item 16."
+  ],
+  "recommendedNextSteps": [
+    "Owner: read devlog/loop-022a.html, then say whether the five choices and « none » are what he wants for D-054.",
+    "Owner: answer the other decisions in one message, naming each one, so they can be recorded as confirmed.",
+    "Owner: decide the order: merge the stacked pull requests (#18, #19, then this one), or plan a first RC6 start on the reader, each step with its own go."
+  ],
+  "reportedAt": "2026-12-18T15:20:00-05:00",
+  "submittedBy": "Claude Code (Fable 5.2), session Pocket Brain — RC6 Portail ESP32 — Agent B AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  },
+  "notes": "What « received » means here. The owner's message of 2026-12-18 reached this session as pasted text written in the third person; it was treated as his request. It announces that his recommendations on D-051 to D-056 are being sent and asks not to presume them: only its sentence on D-054 says what to do, so only that was built. What « installable » means is unchanged from Loop 022: a verified image for the right hardware and slot under the release contract; whether RC6 starts and works on the owner's reader is unknown. Figures in this report come from the release folder read by a script, not from memory."
+}

@@ -5,6 +5,8 @@ Loop 021 (2026-12-18). An audit made from the repository, its branches, its pull
 Each claim is marked **Established** (seen in a file, a command or a CI run, cited), **Hypothesis** or **Missing**.
 
 > **Update, Loop 022 (2026-12-18, portal stream).** Steps 1, 2, 3 and 5 of section 4 are done on the branch `am/pocket-brain-rc6-firmware-loop-022`: RC6 is a firmware there (version 0.7.0), its release folder passes `verify-release`, and CI builds it. Sections 1 to 3 below describe the state **before** that branch and stay true wherever it is not merged. Step 4 (measurements on the reader) and steps 6 to 8 are not done: **RC6 was never run on a reader**. The answer to section 7, item by item, is in [rc6-firmware.md](rc6-firmware.md) §8. The rest of this file is the Hub stream's text, unchanged.
+>
+> **Update, Loop 022a (2026-12-18, portal stream).** The RC6 image was built again: the server's idle stop became a setting on the reader (D-054). The image that section 8 names, `928d8908…70ac07`, is the Loop 022 build and **is replaced**; the new digest is in [rc6-firmware.md](rc6-firmware.md) §7. Same tag `rc6`, same version `0.7.0`, same release contract. Section 8 stays as the Hub stream wrote it: it is true of the folder it checked.
 
 ## 1. The answer in one paragraph
 
