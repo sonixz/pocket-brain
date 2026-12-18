@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 022 — RC6 becomes a firmware · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.45;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+figure{margin:18px 0}figure img{max-width:100%;width:560px;height:auto;border-radius:8px;border:1px solid var(--line);display:block}figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+figure.meter svg{width:100%;height:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}.m-base{fill:#257de0}.m-added{fill:#f47230}.m-free{fill:#e6e8e3}.m-label{fill:var(--muted);font-size:13px}.m-value{fill:var(--fg);font-size:15px;font-weight:600}.m-axis{fill:var(--muted);font-size:12px}.m-lead{fill:none;stroke:var(--muted);stroke-width:1}@media(prefers-color-scheme:dark){.m-base{fill:#338ced}.m-added{fill:#e76624}.m-free{fill:#2d332e}}h3{font-size:17px;margin:26px 0 6px}td.r{white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 022 — RC6 becomes a firmware</h1>
+<p class="lead">2026-12-18 · The web portal of Loops 014 and 016 is now inside the X4 Pro image: firmware 0.7.0, tag <code>rc6</code>, built twice to the same bytes and packed as a release folder that Pocket Hub's own checker accepts. <strong>Nothing was flashed. No part of this firmware has run on a reader.</strong></p>
+
+<h2>Why</h2>
+<blockquote>« Intègre le portail Web RC6 déjà livré au vrai firmware ESP32 X4 Pro (base RC5), audite les dépendances/partitionnement/contraintes flash et construis un artefact firmware RC6 installable et reproductible, avec manifeste de compatibilité, offsets, SHA-256 et documentation pour Pocket Hub. […] Ne prétends pas que RC6 est installable tant que build et contrôles ne le prouvent. STRICTEMENT AUCUN flash […] »<br>— the owner, 2026-12-18</blockquote>
+<p>Until this loop the portal lived on a computer only: a library, a page and a simulator. The Hub stream's audit of the same morning said so in its title: RC6 was « not a firmware yet ». This loop makes it one, and says exactly how far the proof goes.</p>
+
+<h2>The answer</h2>
+<table>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>Does it compile and fit?</td><td><strong>Yes.</strong> 5,842,992 bytes, 710,608 under the gate.</td></tr>
+  <tr><td>Is the build reproducible?</td><td><strong>Yes</strong> on this computer: two builds in two folders, the same image and the same ELF file. not run yet when this was written</td></tr>
+  <tr><td>Is the page in the image the page of the repository?</td><td><strong>Yes.</strong> The image holds the committed gzip file once, and it unpacks to <code>portal.html</code> byte for byte.</td></tr>
+  <tr><td>Is the release folder valid for Pocket Hub?</td><td><strong>Yes.</strong> <code>verify-release</code> accepts it: ESP32-S3, X4 Pro, app image for <code>0x10000</code>, may replace <code>rc5</code>. <code>import-release</code> lists it.</td></tr>
+  <tr><td>Does the portal's code work?</td><td><strong>On a computer.</strong> The same library and the same page bytes pass the host tests, the simulator's curl script and a browser test.</td></tr>
+  <tr><td>Does RC6 start on the reader? Does the portal work there?</td><td><strong>Not known.</strong> Nothing was tried on a reader.</td></tr>
+</table>
+<p>So RC6 is installable in the sense of the release contract: a verified image for the right hardware and the right slot. It is not known to work. The server's wiring and the new screen were compiled and read, never run.</p>
+
+<h2>What it costs in flash</h2>
+<figure class="meter">
+<svg viewBox="0 0 760 128" role="img" aria-labelledby="meter-t meter-d">
+<title id="meter-t">The app slot of the reader: RC5, what RC6 adds, and what is left</title>
+<desc id="meter-d">Of the 6,553,600 bytes the build allows, RC5 uses 5,738,624, RC6 adds 104,368, and 710,608 stay free.</desc>
+<rect class="m-base" x="10" y="58" width="648.0" height="30" rx="4"><title>RC5: 5,738,624 bytes</title></rect>
+<rect class="m-added" x="660.0" y="58" width="11.8" height="30"><title>Added by RC6: 104,368 bytes</title></rect>
+<rect class="m-free" x="673.8" y="58" width="76.2" height="30" rx="4"><title>Free under the gate: 710,608 bytes</title></rect>
+<text class="m-label" x="10" y="22">RC5 as installed</text>
+<text class="m-value" x="10" y="42">5,738,624 bytes</text>
+<text class="m-label" x="750" y="22" text-anchor="end">Free under the 6,553,600-byte gate</text>
+<text class="m-value" x="750" y="42" text-anchor="end">710,608 bytes</text>
+<path class="m-lead" d="M665.9 90 v9"/>
+<text x="669.9" y="115" text-anchor="end"><tspan class="m-label">Added by RC6 </tspan><tspan class="m-value">104,368 bytes (+1.8 %)</tspan></text>
+<text class="m-axis" x="10" y="115">0</text>
+<text class="m-axis" x="750" y="115" text-anchor="end">6,553,600</text>
+</svg>
+<figcaption>The app slot, to scale. The portal, its page and its screen add 104,368 bytes to RC5's 5,738,624; 710,608 bytes stay free under the gate (10.8 % of it). Measured on the two images built in this session.</figcaption>
+</figure>
+
+<table>
+  <tr><th></th><th>RC5 (control build)</th><th>RC6</th><th>Difference</th></tr>
+  <tr><td><code>firmware.bin</code></td><td>5,738,624</td><td>5,842,992</td><td>+104,368</td></tr>
+  <tr><td>Code</td><td>3,160,056</td><td>3,214,936</td><td>+54,880</td></tr>
+  <tr><td>Read-only data</td><td>2,434,368</td><td>2,483,856</td><td>+49,488, of which the page is 42,742</td></tr>
+  <tr><td>Static RAM</td><td>114,227</td><td>114,227</td><td>0</td></tr>
+</table>
+<p>The control build was made first, from the unchanged sources, and gave RC5's own digest: the comparison starts from the firmware on the owner's reader. Partitions, offsets and the way to install are RC5's: one write of the image at <code>0x10000</code>, everything else kept. No third-party library was added, and no SDK setting changed.</p>
+
+<h2>What was built</h2>
+<ul>
+  <li><strong>The portal in the server.</strong> <code>PocketBrainService</code> now has two doors on one HTTPS server: <code>/mcp</code> for agents and <code>/portal</code> for the owner's browser, each with its own body limit. Neither door's key opens the other.</li>
+  <li><strong>The page in the image.</strong> The page is committed as a gzip file of 42,742 bytes. A tool unpacks it, compares it with <code>portal.html</code>, computes the two hashes of its security policy and writes a source file; a stale gzip file stops every build. Nothing is compressed at build time, so the image is the same bytes on every computer.</li>
+  <li><strong>A Web portal screen</strong> in the Pocket Brain menu: the one-time code in large type, the address, a QR code, « not for a public Wi-Fi », the certificate's fingerprint to compare with the browser's, who is signed in, the minutes left, New code and Disconnect. Leaving the screen signs the browser out. Ten new texts in English and French.</li>
+  <li><strong>The idle stop.</strong> After 15 quiet minutes the server stops and the screen closes, as the owner asked in Loop 014.</li>
+  <li><strong>The search index follows the portal.</strong> A note written or removed in the browser is found, or no longer found, by an agent's next search, without re-reading the card.</li>
+  <li><strong>The card store</strong> can remove a note, and puts back a note that a power cut left under its temporary name.</li>
+  <li><strong>The release</strong>: version 0.7.0, tag <code>rc6</code>, <code>upgrade_from: ["rc5"]</code>. CI now builds the RC6 folder and uploads it as a workflow artifact. No GitHub Release, no tag.</li>
+  <li><strong>The documents</strong>: <a href="../docs/rc6-firmware.md">docs/rc6-firmware.md</a>, written for the Pocket Hub stream as much as for the owner; six decisions, D-051 to D-056, proposed in <a href="../DECISIONS.md">DECISIONS.md</a>.</li>
+</ul>
+
+<h2>What the work found</h2>
+<ul>
+  <li><strong>The image already says which build it is.</strong> The Hub stream asked for the version in the image's app description. That structure is read by the bootloader before the application starts, and nothing here could be tried on a reader, so it was left alone. But it holds the SHA-256 of the build's ELF file, 32 bytes at offset 176, and that digest is in each release's manifest. A backup's first bytes are enough to tell RC5 from RC6, with no change to the firmware.</li>
+  <li><strong>The card store could be tested after all.</strong> It is firmware code, and the first draft of this report said it had no test. It now compiles on a computer against a stand-in for the card that cuts the power after each step of a write, and that can be full. After every cut the note is whole: the old text or the new one.</li>
+  <li><strong>That test was checked by breaking the store on purpose</strong>, eight ways, one at a time. The first version of the test missed two of them: a short write taken for a whole one, and a removal that says done when it failed. A full card is not a power cut; the stand-in learned to be full, and all eight are caught.</li>
+  <li><strong>The first build missed two rules the owner had confirmed.</strong> Going back from the Web portal screen left a signed-in browser signed in, where D-042 says a session ends « when the owner leaves the portal on the reader ». And the screen showed no certificate fingerprint, where D-041 says it does, « for those who want to compare ». Both showed when the confirmed decisions were read against the firmware line by line, after a first release folder had already been made and verified. Back now signs the browser out, the screen shows the fingerprint, and the release was built again from the corrected sources. The first folder's digest is not RC6's.</li>
+  <li><strong>The fingerprint on the screen is the one a browser shows.</strong> The same function runs in the simulator: its value equals the one OpenSSL prints for the certificate, and the one OpenSSL reads from the certificate the simulator serves.</li>
+  <li><strong>The idle stop changes RC5's behaviour for agents.</strong> An agent that calls less often than every 15 minutes will find the server gone. It follows from the owner's answer in Loop 014, and it is his to confirm (D-054).</li>
+  <li><strong>The QR code carries the reader's IP address</strong>, because phones often do not resolve <code>pocketbrain.local</code>. The browser's certificate warning will therefore also say the name does not match.</li>
+  <li><strong>A stalled request could hold the only connection for ever</strong>: the server waited without end for a body that stopped arriving. It now gives up after three silent waits. This also applies to agents.</li>
+</ul>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
+  <tr><td>Control build of the unchanged sources, `firmware/build.sh`</td><td class="r">passed</td><td>5,738,624 bytes, SHA-256 `38d2d568…6cac26`: RC5's own digest, so the comparison starts from the firmware on the owner's reader.</td></tr>
+  <tr><td>`PB_RELEASE_UPGRADE_FROM=rc5 firmware/release.sh rc6` from the clean commit `840350b`</td><td class="r">passed</td><td>Exit 0, 5,842,992 bytes under the 6,553,600 gate, SHA-256 `928d8908…70ac07`, no compiler warning line in the log and no object taken from a cache; the script's own `verify-release` step says « compatible with the X4 Pro ».</td></tr>
+  <tr><td>A second build in another folder, `firmware/build.sh`</td><td class="r">passed</td><td>The same `firmware.bin` and the same `firmware.elf` (`e825bb3f…16d60e`), built in a fresh folder with no object cache, from a tree whose documents had changed since the commit.</td></tr>
+  <tr><td>A build with `-DPB_PORTAL_TRASH=0`</td><td class="r">passed</td><td>Exit 0 in a fresh folder; 5,842,976 bytes, 12 bytes less code than the release, SHA-256 1be87cdc2f60b820a21367f2653259a2a736015c1a2cf93821689d0712c88396. It is not the release. That a portal without a remover offers no delete is shown by test_portal (a service with no remover lists four features).</td></tr>
+  <tr><td>`sha256sum -c SHA256SUMS` in the release folder</td><td class="r">passed</td><td>Five files of five.</td></tr>
+  <tr><td>`python -m pocket_hub verify-release`, by hand</td><td class="r">passed</td><td>Board, chip, flash size, offset, size, method, kept regions and the image's own chip id: all « ok ».</td></tr>
+  <tr><td>`python -m pocket_hub import-release` into a scratch data folder</td><td class="r">passed</td><td>« release rc6 verified and kept as a local build »; the folder is listed under `firmware/rc6`.</td></tr>
+  <tr><td>The image read with a script</td><td class="r">passed</td><td>The committed gzip file is in it once, at `0x131bcc`, and unpacks to `portal.html`; both policy hashes and the page's SHA-256 are in it and not in the control image; `0.7.0` is in it and `0.6.0` is not; the 24-byte header and the description's text equal the control build's; the description's ELF digest equals `sha256(firmware.elf)` in both builds.</td></tr>
+  <tr><td>Sections of both ELF files, `xtensa-esp32s3-elf-size -A`</td><td class="r">passed</td><td>Code +54,880 bytes, read-only data +49,488, RAM-resident code and static RAM unchanged.</td></tr>
+  <tr><td>Third-party libraries of both builds, `ls .pio/libdeps/x4pro` compared</td><td class="r">passed</td><td>32 entries, identical.</td></tr>
+  <tr><td>`firmware/scripts/check-patches.sh`</td><td class="r">passed</td><td>Every patched file is on the allowed list (5 files); the regenerated texts patch applies to a pristine CrossPoint copy.</td></tr>
+  <tr><td>`make test` (g++ 13, C++17, ASan and UBSan)</td><td class="r">passed</td><td>1,749 checks, 0 failures (test_core 55, test_mcp 209, test_memory 257, test_tls 49, test_ui 178, test_portal 849, test_hal_note_store 152); `test_portal` replays 8 contract files (126 exchanges) and now checks the embedded page and the index after each portal write; then 8 tests of the flash-image tool, 19 of the exchange tool, 12 of the page-embedding tool and 18 Node tests of the page's logic (Node 20.20.2).</td></tr>
+  <tr><td>The store test checked by breaking the store on purpose</td><td class="r">passed</td><td>Eight faults put into copies of `HalNoteStore.cpp`, one at a time: all eight make the test fail. The first version of the test missed two (a short write accepted, a removal reported done when it failed); it was strengthened with a full card.</td></tr>
+  <tr><td>`make e2e`</td><td class="r">passed</td><td>The agent script unchanged, and 20 portal steps with curl over pinned HTTPS. Step 19 starts the simulator on the embedded page: 42,742 bytes sent with `Content-Encoding: gzip`, 151,888 after unpacking, the same policy as the text page. Step 20: the certificate fingerprint the device shows is the one OpenSSL reads from the served certificate.</td></tr>
+  <tr><td>`make portal-page-firmware` and `make portal-page`</td><td class="r">passed</td><td>Headless Chromium 159 against the final simulator: 90 checks with the embedded page, 89 with the text page, 0 failures. Optional tool, not in CI.</td></tr>
+  <tr><td>`make lint`, `make tidy`, `make format-check`, `make scan`</td><td class="r">passed</td><td>Strict compile of every file including the store test, clang-tidy 19, clang-format 19.1.7, the public-safety scan (453 files clean).</td></tr>
+  <tr><td>`make site`</td><td class="r">passed</td><td>`make site` builds the devlog site with the Loop 022 page and its picture: 89 files. An earlier run in this loop failed because the index linked a page that did not exist yet.</td></tr>
+  <tr><td>Pocket Hub's own tests, `make hub-test`</td><td class="r">passed</td><td>202 tests, 2 skipped, as on the Hub stream's branch. `git diff` against that branch's commit (`b8f16b6`) on `hub/`: empty.</td></tr>
+  <tr><td>GitHub Actions on the pull request</td><td class="r">not_run</td><td>Not run yet when this was written: the branch is pushed after this commit.</td></tr>
+  <tr><td>The firmware's server wiring and the Web portal screen</td><td class="r">not_run</td><td>Compiled for the reader and read. No test on a computer: they need the reader's HTTPS server, Wi-Fi and panel.</td></tr>
+  <tr><td>Firefox, Safari, a real phone</td><td class="r">not_run</td><td>Only headless Chromium is available here.</td></tr>
+  <tr><td>Anything on a reader</td><td class="r">not_run</td><td>Forbidden in this mission. RC6 never started on a reader; section 10 lists what only a reader can show.</td></tr>
+</table>
+
+<h2>Tried as the owner would</h2>
+<p>Nothing can be tried on the reader, so the two things a person can do today were done exactly as the documents say them.</p>
+<h3>The release folder, made and verified</h3>
+<pre>$ PB_RELEASE_UPGRADE_FROM=rc5 firmware/release.sh rc6 &lt;a work folder&gt;
+[... fetch, patch, compile ...]
+release rc6 (version 0.7.0): firmware.bin 5842992 bytes, SHA-256 928d8908938c22b7c1136427d6cb0ff5cc0d9f4bc1154a89772dc4f56770ac07, equal to the manifest and to SHA256SUMS
+image header: chip esp32s3, IDF v5.5.5
+  ok  board      expected xteink-x4pro, found xteink-x4pro
+  ok  chip       expected esp32s3, found esp32s3
+  ok  flash      expected 16777216, found 16777216
+  ok  offset     expected 0x10000, found 0x10000
+  ok  fits       expected at most 6553600 bytes, found 5842992
+  ok  method     expected app-only, found app-only
+  ok  keeps      expected bootloader, nvs, otadata, partition-table, found bootloader, partition-table, nvs, otadata, littlefs
+  ok  image_chip expected esp32s3, found esp32s3
+compatible with the X4 Pro
+release: build/release/pocket-brain-x4pro-rc6
+928d8908938c22b7c1136427d6cb0ff5cc0d9f4bc1154a89772dc4f56770ac07  firmware.bin
+e825bb3f2f64916a1124b3414feabe6d1a3728eda573b10083e398cc8416d60e  firmware.elf
+4f8aba5e7a3f0a42af30b949c4dbefe977e334720323d9fcfc8d4eb9404fc04b  build-info.json
+e198693672df2f9f1485c1f8a3e603b46bbf8e7d92bb5d0d55c974441f12b8e2  pocket-brain-x4pro-rc6-source.tar.gz
+badf69eb7c23bed13277b44813c27fdddd474cfacc59d2061665d092f89f074c  pocket-brain-firmware.json
+
+$ cd build/release/pocket-brain-x4pro-rc6 &amp;&amp; sha256sum -c SHA256SUMS
+firmware.bin: OK
+firmware.elf: OK
+build-info.json: OK
+pocket-brain-x4pro-rc6-source.tar.gz: OK
+pocket-brain-firmware.json: OK
+
+$ PYTHONPATH=hub python3 -m pocket_hub import-release --data-dir &lt;a scratch folder&gt; build/release/pocket-brain-x4pro-rc6
+pocket-hub: release rc6 verified and kept as a local build</pre>
+<h3>The page that is in the image, opened in a browser</h3>
+<pre>make sim SIM_ARGS="--portal-page @firmware"
+# typed in the simulator's terminal:  portal
+# then the printed link was opened in headless Chromium</pre>
+<figure>
+  <img src="img/loop-022/embedded-page.png" alt="The portal's page in a browser, signed in. Header: Pocket Brain, Firmware pbsim, Session 15 min, a language button and Sign out. Five tabs: Notes, Pocket Habit, Import, Export, Kept versions. On the left two notes, hello.md in Inbox and trial.md in Projects. On the right Projects/trial.md open in the editor with its size and version, and the buttons Save, Undo my changes, Download, Kept versions and Move to the trash.">
+  <figcaption>The page served by the simulator from the same gzip bytes the firmware image holds: document status 200, <code>Content-Encoding: gzip</code>, 151,888 bytes once unpacked, signed in from the link, the code gone from the address bar. The notes are made up for the trial. « Firmware pbsim » is the simulator's name; a reader would say 0.7.0. This is a computer, not the reader.</figcaption>
+</figure>
+
+<h2>For Pocket Hub</h2>
+<ul>
+  <li>The release contract is honoured as it stands: <code>firmware/release.sh rc6</code> from a clean commit, manifest <code>pocket-brain-firmware/1</code>, <code>SHA256SUMS</code>, provenance. Only the script's default tag changed.</li>
+  <li>The Firmware page's card « RC6: Not a firmware yet » is true on the Hub's branch and stops being true where this loop is merged.</li>
+  <li>No file under <code>hub/</code> was changed. 202 tests, 2 skipped, as on the Hub stream's branch</li>
+  <li>Section 8 of <a href="../docs/rc6-firmware.md">docs/rc6-firmware.md</a> answers the Hub stream's list item by item.</li>
+</ul>
+
+<h2>What is left</h2>
+<ul>
+  <li><strong>The owner's answers</strong>: D-046 to D-050 from Loop 016, D-051 to D-056 from this loop. D-054 first: may the server stop under a quiet agent?</li>
+  <li><strong>Everything a reader can show</strong>, each step with the owner's go: that RC6 starts, the screen's layout, signing in from a phone, memory during a write, time per page, the card after a cut. The list is section 10 of the document.</li>
+  <li>Whether the RC5 anomalies of <a href="../BACKLOG.md">BACKLOG.md</a> item 16 go into RC6 before it is installed, or after.</li>
+  <li>The page in Firefox and Safari; a way to see and empty the trash and the kept versions.</li>
+</ul>
+
+<p class="nav">Mission: <code>loops/022-mission.md</code> · Report: <code>loops/022-report.json</code></p>
+</main>
+</body>
+</html>

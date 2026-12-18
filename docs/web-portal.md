@@ -195,7 +195,7 @@ Loop 022, 2026-12-18, on a computer only: the portal inside the firmware image. 
 
 - The image compiles, fits under the size gate and is the same bytes from two builds.
 - The page bytes inside the image are the committed gzip file, which unpacks to `portal.html`.
-- The same library and the same page bytes pass `make test`, `make e2e` (19 portal steps, the last one on the embedded page) and the browser test (`make portal-page-firmware`, 90 checks).
+- The same library and the same page bytes pass `make test`, `make e2e` (20 portal steps: step 19 on the embedded page, step 20 on the certificate's fingerprint) and the browser test (`make portal-page-firmware`, 90 checks).
 - The firmware's card store passes a host test with simulated power cuts.
 - **Nothing ran on a reader.** The server's wiring and the reader's screen were compiled and read.
 

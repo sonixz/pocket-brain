@@ -1,7 +1,7 @@
 # Web portal: security architecture
 
 > Loops 014 and 016 · Last reviewed: 2026-12-17
-> How the portal keeps the notes to their owner. The controls in sections 3 to 9 are built in `lib/pb_portal` and tested on the host; **none of this runs on the reader yet**.
+> How the portal keeps the notes to their owner. The controls in sections 3 to 9 are built in `lib/pb_portal` and tested on the host. Since Loop 022 they are compiled into the RC6 firmware image ([rc6-firmware.md](rc6-firmware.md)); **none of this has run on a reader yet**.
 > Each claim is marked **Established** (tested or read in the code, with its source), **Decided** (a design choice the owner confirmed on 2026-12-17, D-040 to D-045 in [DECISIONS.md](../DECISIONS.md); it may not be built yet), **Proposed** (waiting for the owner: D-046 to D-050, built on the host in Loop 016), **Hypothesis** (believed, not checked) or **Risk** (known and not removed).
 > No independent security review was made. The tests are unit tests under ASan and UBSan, curl against the simulator and one headless browser (Chromium); there was no fuzzing beyond cut and flipped archives, no other browser, and no test on the reader.
 
@@ -187,7 +187,7 @@ The portal has one level: signed in is the owner. **Proposed** and not built: a 
 | Logs | method, path and status only. Paths of notes travel in bodies and are never logged; codes, tokens and note text never reach a print statement | **Established**: `tools/check-log-secrets.sh` covers `lib/pb_portal`; curl e2e checks the simulator's log for tokens, the CSRF token and note paths |
 | Bodies | at most 132,096 bytes, checked before parsing; notes at most 65,536 bytes | **Established** |
 | One connection | the server's own limit; a slow client is cut by its timeouts | **Established** in the firmware today; the portal adds nothing |
-| Idle stop | only a sign-in or a request of a valid session keeps the server up. Anonymous traffic does not | **Established** `test_service_session` (`IdleStop`), simulator e2e step 15; wiring in the firmware **Proposed** |
+| Idle stop | only a sign-in or a request of a valid session keeps the server up. Anonymous traffic does not | **Established** `test_service_session` (`IdleStop`), simulator e2e step 15; wired into the firmware in Loop 022 (D-054: an agent's valid call and a key press count too), **never run on a reader** |
 
 ## 10. Risks that remain
 
