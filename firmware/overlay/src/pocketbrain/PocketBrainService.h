@@ -82,9 +82,8 @@ class PocketBrainService {
   // The web portal, device side (UI thread). The portal answers only while the server runs.
   // Opens a sign-in window and returns its one-time code (8 characters, two minutes).
   std::string openPortal();
-  // The code stops working; a browser that is already signed in stays signed in.
-  void cancelPortalCode();
-  // "Disconnect": closes the sign-in window and ends the browser's session.
+  // "Disconnect", and leaving the portal's screen: closes the sign-in window and ends
+  // the browser's session.
   void closePortal();
   PortalState portalState();
   // https://<IP>:8765/portal (the address a phone can open without mDNS).

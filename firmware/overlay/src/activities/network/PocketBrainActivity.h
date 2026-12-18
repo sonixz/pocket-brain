@@ -27,7 +27,7 @@ enum class PocketBrainState { PREPARING, WIFI, STARTING, READY, PAIRING, AGENTS,
  *   one-time code in large type, the address, and a QR code of the address with
  *   the code after '#'; once a browser is signed in, says so and shows the time
  *   left before the idle stop. Confirm = new code, Right = disconnect, Back =
- *   READY (the code is closed, a signed-in browser stays signed in).
+ *   READY: leaving this screen closes the code and signs the browser out (D-042).
  *
  * The server stops by itself after 15 minutes in which nobody proved who they
  * are and no key was pressed (D-042): the screen then closes exactly as when

@@ -287,9 +287,9 @@ void PocketBrainActivity::openPortal() {
 }
 
 void PocketBrainActivity::leavePortal() {
-  // Nobody can read the code once the screen has changed: it stops working. A browser
-  // that is signed in stays signed in; "Disconnect" is the way to end that.
-  service->cancelPortalCode();
+  // Leaving the portal on the reader ends it (D-042): the code stops working and a
+  // browser that is signed in is signed out.
+  service->closePortal();
   portalCode.clear();
   state = PocketBrainState::READY;
   requestUpdate();
@@ -426,10 +426,6 @@ void PocketBrainActivity::renderReady(int top) {
   std::snprintf(text, sizeof text, "%s: %u", tr(STR_PB_AGENTS), static_cast<unsigned>(service->tokens().size()));
   renderer.drawText(UI_12_FONT_ID, x, y, text);
   y += line;
-  if (service->portalState().signedIn) {
-    renderer.drawText(UI_12_FONT_ID, x, y, tr(STR_PB_PORTAL_SIGNED_IN));
-    y += line;
-  }
   // The largest internal block matters most: a TLS handshake needs about 45 KB of it.
   std::snprintf(text, sizeof text, "%s: %u KB (max %u) + PSRAM %u KB", tr(STR_PB_MEMORY),
                 static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),

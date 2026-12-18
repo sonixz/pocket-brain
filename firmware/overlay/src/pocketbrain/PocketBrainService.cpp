@@ -411,11 +411,6 @@ std::string PocketBrainService::openPortal() {
   return impl_->portalAuth.open_login().code;
 }
 
-void PocketBrainService::cancelPortalCode() {
-  std::lock_guard<std::mutex> guard(impl_->mutex);
-  impl_->portalAuth.close_login();
-}
-
 void PocketBrainService::closePortal() {
   std::lock_guard<std::mutex> guard(impl_->mutex);
   impl_->portalAuth.close_login();
