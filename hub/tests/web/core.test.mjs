@@ -386,20 +386,59 @@ test("the made-up example uses a verified image when there is one", () => {
   assert.equal(core.exampleValues("restore", rules, hex, [PUBLISHED]).image_size, "16777216");
 });
 
-test("the update check request and its verdict", () => {
-  const body = core.updateRequest("sim-x4pro-1", "rc6", ` ${SHA_A.toUpperCase()} `, "1", 3_600_000 * 10);
-  assert.deepEqual(body, { device_id: "sim-x4pro-1", tag: "rc6", backup_sha256: SHA_A, backup_taken_at: 9 * 3600 });
+test("the update request names a kept backup by file and its verdict comes with a plan", () => {
+  const body = core.updateRequest("sim-x4pro-1", "rc6", "x4pro-20270115-080000-a.bin", "verify_fails");
+  assert.deepEqual(body, { device_id: "sim-x4pro-1", tag: "rc6", backup: "x4pro-20270115-080000-a.bin", outcome: "verify_fails" });
+  assert.equal(core.updateRequest("d", "t", "b", "erase").outcome, "works", "an unknown outcome is never sent");
   const checks = core.UPDATE_CHECKS.map((id) => ({ id, ok: true, found: "x" }));
-  const ready = core.updateView({ checks, ready: true, from: "rc5", to: "rc6", request: { kind: "flash_app" } });
+  const plan = { id: "c".repeat(64), phrase: "flash sim-x4pro-1 cccc", steps: ["check the backup"] };
+  const ready = core.updateView({ checks, ready: true, from: "rc5", to: "rc6", plan, expires_at: 9 });
   assert.equal(ready.ready, true);
+  assert.equal(ready.plan.phrase, plan.phrase);
+  assert.equal(ready.expiresAt, 9);
   assert.equal(ready.verdict, "upd.verdict.ready");
+  assert.deepEqual(ready.params, { n: 0, from: "rc5", to: "rc6" });
   const one = core.updateView({ checks: [...checks.slice(1), { id: "device", ok: false }], ready: false });
   assert.equal(one.verdict, "upd.verdict.one");
-  // The page never believes « ready » without every check and a request.
-  assert.equal(core.updateView({ checks: [{ id: "backup", ok: false }], ready: true, request: {} }).ready, false);
+  assert.equal(one.plan, null);
+  // The page never believes « ready » without every check and a plan.
+  assert.equal(core.updateView({ checks: [{ id: "backup_passes", ok: false }], ready: true, plan }).ready, false);
   assert.equal(core.updateView({ checks, ready: true }).ready, false);
   assert.equal(core.updateView({ checks: [{ id: "<script>", ok: true }] }).checks[0].id, "unknown");
   assert.equal(core.updateView(null), null);
+});
+
+test("backupChoices: only kept, read-only backups that passed, newest first", () => {
+  const record = (file, takenAt, ok, readOnly) => ({ file, sha256: "d".repeat(64), taken_at: takenAt, ok, read_only: readOnly, checks: [] });
+  const choices = core.backupChoices([
+    record("old.bin", 1, true, true),
+    record("failed.bin", 5, false, true),
+    record("writable.bin", 6, true, false),
+    record("new.bin", 3, true, true),
+    { file: "no-digest.bin" },
+  ]);
+  assert.deepEqual(choices.map((c) => c.file), ["new.bin", "old.bin"]);
+  assert.deepEqual(core.backupChoices(null), []);
+});
+
+test("jobView: an install job has its own stages and words", () => {
+  const job = {
+    id: "j1",
+    kind: "flash_app",
+    state: "failed",
+    stages: [{ id: "recheck", state: "done" }, { id: "flash_id", state: "done" }, { id: "write", state: "failed" }, { id: "read_1", state: "done" }],
+    result: { code: "write_failed", message: "write-flash did not confirm its hash", record: { sha256: "e".repeat(64) } },
+  };
+  const view = core.jobView(job);
+  assert.equal(view.install, true);
+  assert.deepEqual(view.stages.map((s) => s.id), core.UPDATE_STAGES);
+  assert.deepEqual(view.stages.map((s) => s.state), ["done", "done", "failed", "waiting"]);
+  assert.equal(view.stagePrefix, "upd.stage");
+  assert.equal(view.resultKey, "upd.result.write_failed");
+  assert.equal(view.record, null, "an install never shows a backup record as its result");
+  assert.equal(core.jobView({ ...job, state: "done", result: { code: "flashed" } }).ok, true);
+  assert.equal(core.jobView({ ...job, result: { code: "erased" } }).resultKey, "upd.result.other");
+  assert.equal(core.jobView({ ...job, kind: "backup" }).stagePrefix, "take.stage");
 });
 
 test("backupCheckView: a plan only when every check passed", () => {

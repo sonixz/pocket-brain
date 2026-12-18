@@ -64,6 +64,7 @@ REFUSAL_STATUS = {
     "plan_expired": HTTPStatus.GONE,
     "unknown_job": HTTPStatus.NOT_FOUND,
     "backups_off": HTTPStatus.NOT_FOUND,
+    "releases_off": HTTPStatus.NOT_FOUND,
 }
 
 
@@ -249,7 +250,7 @@ class HubHandler(BaseHTTPRequestHandler):
         elif url.path == "/api/backups":
             flow = self.server.backups
             self._json(200, flow.listing() if flow else {"simulated": True, "records": [], "state": "off"})
-        elif url.path.startswith("/api/backup/jobs/"):
+        elif url.path.startswith(("/api/backup/jobs/", "/api/jobs/")):
             try:
                 self._json(200, {"job": self._flow().job_json(url.path.rsplit("/", 1)[1])})
             except Refused as err:
@@ -304,7 +305,18 @@ class HubHandler(BaseHTTPRequestHandler):
                 if not isinstance(device_id, str) or not isinstance(outcome, str):
                     raise Refused("bad_request", "device_id and outcome must be strings.")
                 self._json(200, self._flow().prepare(device_id, outcome))
-            elif path == "/api/backup/start":
+            elif path == "/api/update/prepare":
+                fields = {k: data.get(k) for k in ("device_id", "tag", "backup")}
+                outcome = data.get("outcome", "works")
+                if not all(isinstance(v, str) for v in (*fields.values(), outcome)):
+                    raise Refused("bad_request", "device_id, tag, backup and outcome must be strings.")
+                self._json(
+                    200,
+                    self._flow().prepare_update(
+                        str(fields["device_id"]), str(fields["tag"]), str(fields["backup"]), str(outcome)
+                    ),
+                )
+            elif path in {"/api/backup/start", "/api/update/start"}:
                 plan_id, phrase = data.get("plan_id"), data.get("phrase")
                 if not isinstance(plan_id, str) or not isinstance(phrase, str):
                     raise Refused("bad_request", "plan_id and phrase must be strings.")
@@ -379,6 +391,9 @@ class HubHandler(BaseHTTPRequestHandler):
             "device_count": len(self.server.source.devices()),
             "usb_listing": self.server.usb.state,
             "backup": "off" if self.server.backups is None else "simulated",
+            "update": "simulated"
+            if self.server.backups is not None and self.server.backups.catalogue is not None
+            else "off",
             "releases": "off"
             if self.server.catalogue is None
             else ("github" if self.server.catalogue.online else "local-only"),

@@ -157,6 +157,9 @@ h3 { font-size: 19px; line-height: 1.25; }
 .panel > * + * { margin-top: 12px; }
 .panel > .sub { margin-top: 6px; }
 .later-card, .later-panel { border-style: dashed; background: transparent; }
+.note-card { margin-top: 14px; padding: 14px 16px; }
+.note-card h3 { margin-top: 6px; }
+.note-card p:last-child { margin-top: 4px; }
 .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .stack { display: grid; gap: 24px; }
 

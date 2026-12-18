@@ -311,12 +311,17 @@
             <h3 class="rel-sub" data-i18n="rel.local.title">On this computer</h3>
             <p class="hint" id="rel-local-note"></p>
             <ul class="rel-list" id="rel-local"></ul>
+            <div class="card later-card note-card" id="rel-rc6">
+              <p class="tag later" data-i18n="rel.rc6.tag">Not a firmware yet</p>
+              <h3 data-i18n="rel.rc6.title">RC6, the web portal</h3>
+              <p data-i18n="rel.rc6.note">RC6 runs today only on a computer: its core is tested there and its page is served by the simulator. No firmware holds it yet, so there is nothing to install. The Hub lists RC6 here once a release folder with its manifest exists.</p>
+            </div>
           </section>
         </div>
 
         <section class="panel" id="update" aria-labelledby="h-fw-update">
-          <div class="panel-head"><h2 id="h-fw-update" data-i18n="upd.title">Update assistant</h2><p class="tag" data-i18n="tag.dryrun">Dry run only</p></div>
-          <p class="sub" data-i18n="upd.sub">From the firmware a reader runs to a release verified on this computer. The Hub names every check; when all pass, it fills the rehearsal below.</p>
+          <div class="panel-head"><h2 id="h-fw-update" data-i18n="upd.title">Update assistant</h2><p class="tag sim"><span data-i18n="upd.tag">Simulated reader · nothing written</span></p></div>
+          <p class="sub" data-i18n="upd.sub">From the firmware a reader runs to a release verified on this computer, always after a backup the Hub took itself. The Hub names every check, shows the plan, and starts only after you type its phrase. In this version the reader and esptool are simulated: nothing is written to any reader.</p>
           <form class="upd-form" id="upd-form" novalidate>
             <div class="field">
               <label for="upd-device" data-i18n="upd.device">Reader</label>
@@ -328,22 +333,51 @@
               <p class="hint" id="upd-release-hint"></p>
             </div>
             <div class="field">
-              <label for="upd-backup" data-i18n="upd.backup">Backup SHA-256</label>
-              <input id="upd-backup" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="upd-backup-hint">
-              <p class="hint" id="upd-backup-hint" data-i18n="upd.backup.hint">The digest of a full backup of this reader, taken less than 24 hours ago. The Hub cannot take one in this version.</p>
+              <label for="upd-backup" data-i18n="upd.backup">Backup taken first</label>
+              <select id="upd-backup" aria-describedby="upd-backup-hint"></select>
+              <p class="hint" id="upd-backup-hint"></p>
             </div>
             <div class="field">
-              <label for="upd-age" data-i18n="upd.age">Backup taken, hours ago</label>
-              <input id="upd-age" autocomplete="off" inputmode="decimal" value="1">
+              <label for="upd-outcome" data-i18n="upd.outcome">What the simulated reader does</label>
+              <select id="upd-outcome" aria-describedby="upd-outcome-hint">
+                <option value="works" data-i18n="upd.outcome.works">Works</option>
+                <option value="unplugged" data-i18n="upd.outcome.unplugged">Is unplugged during the write</option>
+                <option value="verify_fails" data-i18n="upd.outcome.verify_fails">Does not match the image after the write</option>
+                <option value="wrong_flash" data-i18n="upd.outcome.wrong_flash">Has another flash chip</option>
+              </select>
+              <p class="hint" id="upd-outcome-hint" data-i18n="take.outcome.hint">To see how the Hub handles each problem.</p>
             </div>
             <div class="actions">
-              <button type="button" class="btn small" id="upd-example" data-i18n="upd.example">Use a made-up backup</button>
+              <a class="btn small" href="#/backups" data-route="backups" id="upd-take" data-i18n="upd.take">Take a backup first</a>
               <button type="submit" class="btn" id="upd-check"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="upd.check">Run the checks</span></button>
             </div>
           </form>
+          <div class="refusal" id="upd-error" role="alert" hidden></div>
           <p class="upd-verdict" id="upd-verdict" hidden></p>
           <ul class="checks" id="upd-checks"></ul>
-          <button type="button" class="btn" id="upd-rehearse" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg><span data-i18n="upd.rehearse">Rehearse this install</span></button>
+          <form class="take-confirm" id="upd-confirm" novalidate hidden>
+            <h3 data-i18n="take.plan.title">The plan</h3>
+            <p class="plan-meta"><span data-i18n="plan.id">Plan</span> <code id="upd-plan-id"></code><span class="expiry"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg><span id="upd-expiry"></span></span></p>
+            <ol class="plan-steps" id="upd-steps" lang="en"></ol>
+            <p class="phrase-ask"><span data-i18n="take.phrase.ask">To start, type this phrase:</span> <strong><code id="upd-phrase"></code></strong></p>
+            <div class="field">
+              <label for="upd-typed" data-i18n="plan.phrase">Confirmation phrase</label>
+              <input id="upd-typed" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn main" id="upd-start"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="upd.start">Start the simulated install</span></button>
+              <button type="button" class="btn small" id="upd-cancel" data-i18n="take.cancel">Cancel</button>
+            </div>
+          </form>
+          <div class="take-job" id="upd-job" tabindex="-1" hidden>
+            <h3 data-i18n="take.job.title">Progress</h3>
+            <ol class="checks stages" id="upd-stages"></ol>
+            <div class="result" id="upd-result" hidden>
+              <p class="result-title"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg><span id="upd-result-title"></span></p>
+              <p class="check-found" id="upd-result-message" lang="en"></p>
+            </div>
+            <button type="button" class="btn" id="upd-again" hidden data-i18n="upd.again">Start over</button>
+          </div>
         </section>
 
         <section class="panel" aria-labelledby="h-fw-plan">

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Brain · Loop 021 — RC6 in Pocket Hub: audit, provenance, a simulated install with a mandatory backup</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+figure{margin:18px 0}figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+.pair{display:flex;flex-wrap:wrap;gap:14px;margin:18px 0}.pair figure{margin:0;flex:1 1 300px;min-width:0}.pair figure.narrow{flex:0 1 230px}
+img.wide{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+img.phone{width:230px;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block}
+.signs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}.signs div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.signs strong{display:block}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:13px;line-height:1.45}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 021 — RC6 in Pocket Hub: audit, provenance, a simulated install with a mandatory backup</h1>
+<p class="lead">2026-12-18 · The first question was whether RC6 can be installed. <strong>It cannot:</strong> RC6 is the web portal, and today it runs only on a computer. So the Hub does not offer it, and says why. What the Hub can do now is run a whole install in simulation: a verified release, a backup it took itself, twelve checks, the plan and its phrase, four stages, a plain result. <strong>No port was opened and nothing was written to anything.</strong></p>
+
+<h2>Why</h2>
+<blockquote lang="fr">« prépare RC6 dans Pocket Hub dès maintenant … SANS toucher physiquement à la liseuse : (1) auditer les artefacts/builds RC6 réels disponibles, vérifier si RC6 est seulement un portail simulateur ou un firmware ESP32 flashable; ne jamais présenter un simulateur comme firmware installable; (2) préparer pipeline reproductible de build et manifest compatible X4 Pro … (3) intégrer dans l'UI Hub existante la sélection RC6, validation des artefacts et précontrôles, assistant de mise à jour en simulation, avec sauvegarde préalable obligatoire dans le plan … »</blockquote>
+
+<h2>The audit: what RC6 is today</h2>
+<table>
+<tr><th>Looked at</th><th>Found</th></tr>
+<tr><td>GitHub Releases</td><td>None.</td></tr>
+<tr><td>The RC6 portal (draft pull requests #10 and #13, the portal stream)</td><td>A C++ core tested on a computer and a page served by the simulator <code>pbsim</code>. <code>firmware/build.sh</code> does not copy it, and no firmware file names it.</td></tr>
+<tr><td>CI's release folder for pull request #16</td><td>RC5: 5 738 624 bytes, SHA-256 <code>38d2d568…6cac26</code>. These are the bytes installed on the reader on 2026-12-17, rebuilt from a later commit.</td></tr>
+</table>
+<p>The verdict and the eight steps still missing are in <a href="https://github.com/sonixz/pocket-brain/blob/am/pocket-brain-hub-rc-update/docs/rc6-readiness.md"><code>docs/rc6-readiness.md</code></a>. The file ends with a note for the portal stream. Nothing was started in that stream, and none of its files was changed.</p>
+
+<figure><img class="wide" src="img/loop-021/firmware-releases-1280.png" alt="The Firmware page with a made-up published release, the release on this computer, and a dashed card RC6, the web portal, Not a firmware yet"><figcaption>The card under « On this computer » says that RC6 is not a firmware yet. In pictures and tests, the made-up release is called <code>made-up-rc</code>, version <code>0.0.1-test</code>, so that no one takes it for RC6.</figcaption></figure>
+
+<h2>The manifest knows where its bytes come from</h2>
+<p><code>release.sh</code> now writes a <code>provenance</code> block. It holds the FreeInk SDK commit, <code>SOURCE_DATE_EPOCH</code>, the PlatformIO version, and who built it (<code>release.sh</code> or the <code>release-draft</code> workflow). With the two commits that were already required, it is what someone needs to rebuild the same bytes. When the block is there, the Hub checks every field. When it is absent, older manifests still read.</p>
+<p>The partition layout is not trusted from a manifest. It is read from the owner's own backup:</p>
+<ul>
+<li>the table and its MD5;</li>
+<li>the slot at 0x10000, the one the reader starts;</li>
+<li>an ESP32-S3 image in that slot;</li>
+<li>room in it for the new image.</li>
+</ul>
+<p>Checked on CI's RC5 folder: its manifest, rebuilt with provenance, passed all eight checks. On the simulated reader that runs RC5, the assistant then refused <code>rc5 → rc5</code>, as it must.</p>
+
+<h2>The install, in simulation</h2>
+<div class="signs">
+<div><strong>A backup first</strong>The assistant no longer takes a typed digest. It offers only the backups the Hub took that are read-only and passed every check. With none, three checks fail and « Take a backup first » leads to Backups.</div>
+<div><strong>Twelve checks</strong>The reader, the release, the upgrade path, the backup kept, fresh and passing, esptool, no other job. The plan names the backup's SHA-256.</div>
+<div><strong>Four stages</strong>Check the image and the backup again, flash id, write at 0x10000, verify and restart. It runs through the real executor, with the simulated esptool, which writes nothing.</div>
+<div><strong>Every failure</strong>The reader unplugged during the write, a verify that does not match, another flash chip, an image changed on disk. Each has its own words, and says what to do with a real reader.</div>
+</div>
+<div class="pair">
+<figure><img class="wide" src="img/loop-021/firmware-install-1280.png" alt="The update assistant with twelve passed checks and four done stages, and the result Simulated install finished, written and verified, nothing was written to any reader"><figcaption>An install that works, start to finish.</figcaption></figure>
+<figure class="narrow"><img class="phone" src="img/loop-021/firmware-install-failed-390-dark-fr.png" alt="The update assistant on a phone, in French, dark: the write stopped, and La liseuse a cessé de répondre pendant l'écriture, avec une vraie liseuse, ne la débranche pas, et restaure la sauvegarde nommée dans le plan"><figcaption>390 px, French, dark: unplugged during the write.</figcaption></figure>
+</div>
+
+<h2>Real use, on Windows</h2>
+<p>The steps on native Windows:</p>
+<ol>
+<li>The made-up release went in with the README's <code>python -m pocket_hub import-release</code>.</li>
+<li>The Hub was started with <code>python -m pocket_hub serve --offline</code>.</li>
+<li>Chromium went through the steps in French:
+  <ul>
+  <li>Run the checks: three failed;</li>
+  <li>Take a backup first: the backup was kept;</li>
+  <li>back to Firmware: all twelve checks passed;</li>
+  <li>the phrase, then Start: the simulated install finished.</li>
+  </ul></li>
+</ol>
+<p>Afterwards, the release's image was unchanged, and no folder for real backups existed.</p>
+<figure><img class="wide" src="img/loop-021/windows-firmware-install-fr.png" alt="The Firmware section on native Windows in French after a simulated install"><figcaption>Native Windows, Python 3.13, Chromium, French.</figcaption></figure>
+
+<h2>Checks</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>WSL: hub tests with Chromium</td><td>221 passed (2 skipped: the real registry, and screenshots unless asked)</td></tr>
+<tr><td>Node logic and strings, on Node 20 and Node 24</td><td>41 passed on each</td></tr>
+<tr><td>Native Windows, Python 3.13</td><td>221 passed (2 skipped)</td></tr>
+<tr><td>ruff, format, mypy, <code>make scan</code>, diagram lint</td><td>Clean</td></tr>
+<tr><td>Safety tests: the page may not name the real runner; network in one module</td><td>Passed, unchanged</td></tr>
+<tr><td>A real install, or RC6 on the reader</td><td><strong>Not run, and not possible:</strong> RC6 is not a firmware, and any real phase needs the owner's go.</td></tr>
+</table>
+
+<h2>What is left</h2>
+<ul>
+<li>The portal stream integrates RC6 into the firmware. Then a release folder <code>rc6</code> is made, with <code>upgrade_from: rc5</code> (<code>docs/rc6-readiness.md</code> §4).</li>
+<li>The owner merges, runs <code>release-draft</code>, and publishes by hand. Then, on the owner's go for each phase: the real backup and the real write.</li>
+<li>Carried over:
+  <ul>
+  <li>the server's « found » words, still in English in the French page;</li>
+  <li>the read-only USB list on Linux.</li>
+  </ul></li>
+<li>D-068 is proposed. The loop is not accepted until the owner says so. Nothing is merged or published.</li>
+</ul>
+</main>
+</body>
+</html>

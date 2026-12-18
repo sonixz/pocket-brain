@@ -96,8 +96,16 @@ class Manifest:
     keeps: tuple[str, ...]
     upgrade_from: tuple[str, ...]
     files: tuple[tuple[str, int, str], ...]  # (name, bytes, sha256)
+    # Optional, written by release.sh since Loop 021: how to rebuild the same bytes.
+    provenance: tuple[tuple[str, str | int], ...] = ()
 
     def to_json(self) -> dict[str, Any]:
+        out = self._json()
+        if self.provenance:
+            out["provenance"] = dict(self.provenance)
+        return out
+
+    def _json(self) -> dict[str, Any]:
         return {
             "format": MANIFEST_FORMAT,
             "tag": self.tag,
@@ -155,6 +163,28 @@ def _str(data: Mapping[str, Any], key: str, where: str, pattern: re.Pattern[str]
             f"does not have the expected form ({value!r})",
         )
     return value
+
+
+_PIO = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.\-]*")
+PROVENANCE_BUILDERS = ("release.sh", "release-draft")
+
+
+def _provenance(data: Mapping[str, Any]) -> tuple[tuple[str, str | int], ...]:
+    """The optional ``provenance`` object: every field required once it is there, nothing else."""
+    if "provenance" not in data:
+        return ()
+    prov = _obj(data, "provenance")
+    allowed = {"freeink_sdk_commit", "source_date_epoch", "platformio_core", "built_by"}
+    _need(set(prov) <= allowed, "provenance", "only " + ", ".join(sorted(allowed)))
+    built_by = _str(prov, "built_by", "provenance.")
+    _need(built_by in PROVENANCE_BUILDERS, "provenance.built_by", " or ".join(PROVENANCE_BUILDERS))
+    epoch = _int(prov, "source_date_epoch", "provenance")
+    return (
+        ("freeink_sdk_commit", _str(prov, "freeink_sdk_commit", "provenance.", _HEX40)),
+        ("source_date_epoch", epoch),
+        ("platformio_core", _str(prov, "platformio_core", "provenance.", _PIO)),
+        ("built_by", built_by),
+    )
 
 
 def _offset(text: str, field: str) -> int:
@@ -221,6 +251,7 @@ def parse_manifest(raw: bytes) -> Manifest:
         keeps=tuple(str(k) for k in keeps),
         upgrade_from=tuple(str(t) for t in upgrade),
         files=tuple(files),
+        provenance=_provenance(data),
     )
     listed = {name: (size, digest) for name, size, digest in manifest.files}
     _need(
@@ -360,6 +391,9 @@ class Verified:
             "checks": list(self.checks),
             "compatible": is_compatible(list(self.checks)),
             "upgrade_from": list(self.manifest.upgrade_from),
+            "pocket_brain_commit": self.manifest.pocket_brain_commit,
+            "crosspoint_commit": self.manifest.crosspoint_commit,
+            "provenance": dict(self.manifest.provenance),
         }
 
 
@@ -401,7 +435,13 @@ def verify_folder(folder: Path) -> Verified:
 MAX_RELEASE_FILE_BYTES = 512 * 1024 * 1024
 
 
-def build_manifest(folder: Path, tag: str, version: str, upgrade_from: tuple[str, ...] = ()) -> Manifest:
+def build_manifest(
+    folder: Path,
+    tag: str,
+    version: str,
+    upgrade_from: tuple[str, ...] = (),
+    built_by: str = "release.sh",
+) -> Manifest:
     """The manifest of a release folder made by ``firmware/release.sh``, from its own files.
 
     Commits come from ``build-info.json``; sizes and digests are computed here; the chip comes from
@@ -452,6 +492,13 @@ def build_manifest(folder: Path, tag: str, version: str, upgrade_from: tuple[str
         "upgrade_from": list(upgrade_from),
         "files": files,
     }
+    if info.get("freeink_sdk_commit") and "source_date_epoch" in info and info.get("platformio_core"):
+        draft["provenance"] = {
+            "freeink_sdk_commit": info["freeink_sdk_commit"],
+            "source_date_epoch": info["source_date_epoch"],
+            "platformio_core": info["platformio_core"],
+            "built_by": built_by,
+        }
     manifest = parse_manifest(json.dumps(draft).encode("utf-8"))
     checks = compatibility(manifest, header)
     if not is_compatible(checks):

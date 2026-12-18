@@ -11,6 +11,7 @@
 # Usage: firmware/release.sh [tag] [work-dir]   (defaults: rc5, build/release-work)
 #   PB_RELEASE_VERSION      firmware version for the manifest (default: the one in pb_mcp's server.hpp)
 #   PB_RELEASE_UPGRADE_FROM releases this one may replace, space-separated (for example "rc5")
+#   PB_RELEASE_BUILT_BY     release.sh (default) or release-draft (the workflow); goes in the manifest
 # Refuses a dirty Git tree unless PB_RELEASE_ALLOW_DIRTY=1 (then marked dirty).
 # Never uploads, never opens a serial port: it only compiles and packs.
 set -euo pipefail
@@ -144,7 +145,8 @@ if [ "$DIRTY" = false ]; then
   VERSION=${PB_RELEASE_VERSION:-$(sed -n 's/.*std::string version = "\([0-9][^"]*\)".*/\1/p' "$ROOT/lib/pb_mcp/include/pb/mcp/server.hpp" | head -n 1)}
   UPGRADE=()
   for from in ${PB_RELEASE_UPGRADE_FROM:-}; do UPGRADE+=(--upgrade-from "$from"); done
-  PYTHONPATH="$ROOT/hub" python3 -m pocket_hub release-manifest "$OUT" --tag "$TAG" --version "$VERSION" "${UPGRADE[@]}"
+  PYTHONPATH="$ROOT/hub" python3 -m pocket_hub release-manifest "$OUT" --tag "$TAG" --version "$VERSION" "${UPGRADE[@]}" \
+    --built-by "${PB_RELEASE_BUILT_BY:-release.sh}"
   FILES+=(pocket-brain-firmware.json)
 else
   echo "release: dirty trial, no manifest" >&2
