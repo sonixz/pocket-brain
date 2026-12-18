@@ -128,9 +128,11 @@ test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tl
 	$(abspath $(BUILD))/test_memory
 	$(abspath $(BUILD))/test_tls
 	$(abspath $(BUILD))/test_ui
-	$(abspath $(BUILD))/test_portal test/fixtures/portal-api
+	$(abspath $(BUILD))/test_portal test/fixtures/portal-api test/fixtures/exchange
 	bash tools/check-log-secrets.sh
 	python3 -I test/tools/test_flashimg.py
+	python3 -I test/tools/test_pbexchange.py
+	bash test/web/run.sh
 	$(abspath $(BUILD))/pbcard check test/fixtures/card-good
 	! $(abspath $(BUILD))/pbcard check test/fixtures/card-bad > /dev/null
 
@@ -160,8 +162,16 @@ PYTHON ?= python3
 portal-probe: $(BUILD)/pbsim
 	$(PYTHON) test/e2e/portal_browser_probe.py $(BUILD)/pbsim
 
+# Optional too: the portal's own page driven in that browser, as a person would
+# (sign in, edit, conflict, trash, Pocket Habit correction, export, import).
+# PB_PAGE_SHOTS=<folder> keeps pictures of each screen.
+.PHONY: portal-page
+portal-page: $(BUILD)/pbsim
+	$(PYTHON) test/e2e/portal_page_test.py $(BUILD)/pbsim
+
 # Run the simulator interactively (https://127.0.0.1:8765, data in build/pbsim/).
-# SIM_ARGS adds options, for example SIM_ARGS="--portal-page test/e2e/portal_probe.html".
+# SIM_ARGS adds options, for example SIM_ARGS="--portal-page lib/pb_portal/web/portal.html"
+# to serve the portal's page: type `portal` in the simulator to get a sign-in code.
 SIM_ARGS ?=
 sim: $(BUILD)/pbsim
 	@mkdir -p build/pbsim

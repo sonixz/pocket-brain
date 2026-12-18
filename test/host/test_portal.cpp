@@ -26,6 +26,7 @@
 #include "pb/mcp/tokens.hpp"
 #include "pb/memory/engine.hpp"
 #include "pb/memory/habits.hpp"
+#include "pb/note_path.hpp"
 #include "pb/portal/auth.hpp"
 #include "pb/portal/guard.hpp"
 #include "pb/portal/note_check.hpp"
@@ -1836,6 +1837,32 @@ void test_contract_fixtures(const std::string& folder) {
 
 }  // namespace
 
+// The exchange format's path table (test/fixtures/exchange/paths.json) is what
+// the page and the reference tool are tested against; the reader's own rule,
+// pb::validate_note_path, has to agree with every line of it.
+void test_exchange_paths(const std::string& folder) {
+  std::ifstream in(folder + "/paths.json", std::ios::binary);
+  CHECK(in.good());
+  std::stringstream buffer;
+  buffer << in.rdbuf();
+  JsonDocument doc;
+  CHECK(!deserializeJson(doc, buffer.str()));
+  int paths = 0;
+  for (JsonVariantConst line : doc["paths"].as<JsonArrayConst>()) {
+    const std::string path = line["path"].as<std::string>();
+    const bool accepted = pb::validate_note_path(path).ok();
+    if (accepted != line["ok"].as<bool>()) {
+      std::printf("paths.json: \"%s\" is %s by the reader\n", path.c_str(),
+                  accepted ? "accepted" : "refused");
+    }
+    CHECK(accepted == line["ok"].as<bool>());
+    ++paths;
+  }
+  CHECK(paths >= 30);
+  std::printf("test_portal: %d paths of the exchange format checked against the reader's rule\n",
+              paths);
+}
+
 int main(int argc, char** argv) {
   test_auth();
   test_guard();
@@ -1849,6 +1876,7 @@ int main(int argc, char** argv) {
   test_service_delete_and_history();
   test_new_routes_are_guarded();
   test_contract_fixtures(argc > 1 ? argv[1] : "test/fixtures/portal-api");
+  test_exchange_paths(argc > 2 ? argv[2] : "test/fixtures/exchange");
   std::printf("test_portal: %d checks, %d failures\n", g_checks, g_failures);
   return g_failures == 0 ? 0 : 1;
 }

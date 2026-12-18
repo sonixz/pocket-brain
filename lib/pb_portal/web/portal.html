@@ -1,0 +1,2355 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT
+     Pocket Brain: the reader's own web page (docs/web-portal.md).
+     One file, written by hand, no build step. The reader serves it with a policy
+     that names this script and this style by their SHA-256, so:
+       - exactly one script element and one style element, both without attributes;
+       - no style attribute and no event attribute anywhere in the markup;
+       - nothing is fetched from anywhere but the reader.
+     The first half of the script (PB) is plain logic with no page in it; Node runs
+     it from this very file in test/web/portal_logic.test.js. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pocket Brain</title>
+<style>
+:root {
+  --ink: #202020; --paper: #dedede; --page: #efeeea; --body: #f7f7f5; --shade: #bcbbb6; --soft: #5f5e5a;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #efeeea; --paper: #3b3b39; --page: #202020; --body: #2b2b2a; --shade: #5d5c58; --soft: #b1b0ab; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+h1, h2, h3 { margin: 0; line-height: 1.2; }
+h2 { font-size: 1.15rem; }
+h3 { font-size: 1rem; }
+p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { min-height: 44px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--body); cursor: pointer; }
+button.main { background: var(--ink); color: var(--page); font-weight: 600; }
+button.quiet { border-color: var(--shade); }
+button.link { min-height: 0; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+button:disabled { opacity: .45; cursor: default; }
+button[aria-pressed=true] { background: var(--ink); color: var(--page); border-color: var(--ink); font-weight: 600; }
+input[type=text], input[type=number], input[type=date], select, textarea { width: 100%; min-height: 44px; padding: 8px 10px; border: 1.5px solid var(--shade); border-radius: 10px; background: var(--body); }
+input[type=checkbox], input[type=radio] { width: 22px; height: 22px; margin: 0; accent-color: var(--ink); flex: none; }
+input[type=file] { width: 100%; padding: 10px; border: 1.5px dashed var(--ink); border-radius: 10px; background: var(--body); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+label { display: block; font-size: .9rem; color: var(--soft); }
+label > input, label > select { margin-top: 4px; color: var(--ink); }
+label.tick { display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: 1rem; color: var(--ink); }
+pre { margin: 0; padding: 12px; border: 1.5px solid var(--shade); border-radius: 10px; background: var(--body); font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; max-height: 60vh; overflow: auto; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+#top { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1.5px solid var(--shade); background: var(--body); }
+#top .mark { width: 40px; height: 40px; flex: none; }
+#top .who { flex: 1; min-width: 0; line-height: 1.2; }
+#top .who strong, #top .who span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#top .who span { font-size: .8rem; color: var(--soft); }
+#top .who #dev-session { display: none; }
+@media (max-width: 559px) {
+  #session-left, #dev-sub { display: none !important; }
+  #top .who #dev-session { display: block; }
+}
+#top button { min-height: 40px; padding: 0 10px; }
+.chip { display: inline-block; padding: 2px 8px; border: 1.5px solid var(--shade); border-radius: 999px; font-size: .8rem; white-space: nowrap; }
+.chip.strong { border-color: var(--ink); font-weight: 600; }
+main { max-width: 1040px; margin: 0 auto; padding: 14px; }
+.stack { display: grid; gap: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row > .grow { flex: 1 1 160px; min-width: 0; }
+.card { padding: 14px; border: 1.5px solid var(--shade); border-radius: 14px; background: var(--body); }
+.note { padding: 10px 12px; border: 1.5px solid var(--ink); border-left-width: 6px; border-radius: 10px; background: var(--body); }
+.note.calm { border-color: var(--shade); }
+.soft { color: var(--soft); font-size: .9rem; }
+#banners { max-width: 1040px; margin: 0 auto; padding: 0 14px; }
+#banners > * { margin-top: 12px; }
+#tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; }
+#tabs button { flex: none; border-color: var(--shade); }
+#tabs button[aria-selected=true] { background: var(--ink); color: var(--page); border-color: var(--ink); font-weight: 600; }
+#v-signin { max-width: 440px; margin: 6vh auto 0; }
+#code { font: 600 1.6rem/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .12em; text-align: center; text-transform: uppercase; }
+.list { display: grid; gap: 0; border: 1.5px solid var(--shade); border-radius: 12px; overflow: hidden; background: var(--body); }
+.list > * { border-bottom: 1px solid var(--shade); }
+.list > *:last-child { border-bottom: 0; }
+.item { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 0; background: none; text-align: left; }
+button.item:hover, button.item[aria-current=true] { background: var(--paper); }
+.item .grow { flex: 1; min-width: 0; }
+.item .where { display: block; font-size: .8rem; color: var(--soft); }
+.item .side { flex: none; font-size: .8rem; color: var(--soft); text-align: right; }
+.split { display: grid; gap: 14px; }
+@media (min-width: 860px) {
+  .split { grid-template-columns: 340px 1fr; align-items: start; }
+}
+@media (max-width: 859px) {
+  .split.open > .pick { display: none; }
+  .split:not(.open) > .work { display: none; }
+}
+#editor { min-height: 46vh; font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical; }
+.fields { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.bar { height: 8px; border: 1.5px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--ink); }
+.chart { max-width: 100%; height: auto; display: block; }
+.chart .mark { fill: var(--ink); pointer-events: none; }
+.chart .hit { fill: transparent; cursor: pointer; }
+.chart .hit:hover, .chart .hit:focus { fill: var(--paper); outline: none; }
+.chart .axis { stroke: var(--shade); stroke-width: 1; }
+.chart text { fill: var(--soft); font-size: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--shade); text-align: left; vertical-align: top; }
+th { font-weight: 600; color: var(--soft); font-size: .8rem; }
+.scroll { overflow-x: auto; }
+progress { width: 100%; height: 12px; accent-color: var(--ink); }
+summary { cursor: pointer; min-height: 32px; }
+@media (min-width: 860px) { .back { display: none; } }
+#toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: calc(100vw - 28px); padding: 10px 14px; border-radius: 10px; background: var(--ink); color: var(--page); font-weight: 600; }
+#toast:empty { display: none; }
+dialog { width: min(440px, calc(100vw - 28px)); padding: 16px; border: 1.5px solid var(--ink); border-radius: 14px; background: var(--body); color: var(--ink); }
+dialog::backdrop { background: rgba(32, 32, 32, .55); }
+</style>
+</head>
+<body>
+<noscript><p>Pocket Brain's page needs JavaScript. Nothing is loaded from outside the reader.</p></noscript>
+<header id="top">
+  <svg class="mark" viewBox="0 0 320 320" role="img" aria-label="Pocket Brain"><rect width="320" height="320" rx="64" fill="#dedede"/><g transform="translate(40 14)"><line x1="120" y1="80.165" x2="120" y2="50" stroke="#202020" stroke-width="8.33" stroke-linecap="round"/><ellipse cx="144.76" cy="33.06" rx="30" ry="13" fill="#202020" transform="rotate(-34.38 144.76 33.06)"/><ellipse cx="95.24" cy="33.06" rx="30" ry="13" fill="#202020" transform="rotate(34.38 95.24 33.06)"/><circle cx="120" cy="176" r="95.835" fill="#f7f7f5" stroke="#202020" stroke-width="8.33"/><circle cx="156" cy="166" r="9" fill="#202020"/><circle cx="84" cy="166" r="9" fill="#202020"/><path d="M86 206 Q120 236 154 206" fill="none" stroke="#202020" stroke-width="8.33" stroke-linecap="round"/></g></svg>
+  <div class="who"><strong id="dev-name">Pocket Brain</strong><span id="dev-sub"></span><span id="dev-session" hidden></span></div>
+  <span id="session-left" class="chip" hidden></span>
+  <button id="lang" class="quiet" type="button"></button>
+  <button id="signout" class="quiet" type="button" hidden></button>
+</header>
+<div id="banners"></div>
+<main>
+  <section id="v-wait" class="soft"></section>
+  <section id="v-signin" class="stack" hidden></section>
+  <section id="v-app" hidden>
+    <nav id="tabs" role="tablist"></nav>
+    <div id="panel" class="stack"></div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="ask"></dialog>
+<script>
+'use strict';
+// ---- PB: logic with no page in it -------------------------------------------
+// The exchange format (docs/exchange-format.md), the checks made before anything
+// is sent to the reader, and the texts in both languages. Everything here takes
+// values and returns values; test/web/portal_logic.test.js runs it under Node.
+const PB = (() => {
+  const FORMAT = 'pocket-brain-export/1';
+  const MANIFEST = 'pocket-brain-export.json';
+  const FOLDERS = ['Inbox', 'Projects', 'Areas', 'Resources', 'Archives'];
+  const HABITS = 'Areas/Habits/';
+  const MAX = {note: 262144, notes: 4000, entries: 10000, manifest: 2 * 1024 * 1024};
+
+  // ---- text and bytes ---------------------------------------------------------
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true});
+  const utf8 = (text) => encoder.encode(text);
+  // The text of UTF-8 bytes, byte for byte (a leading BOM stays), or null.
+  const text = (bytes) => {
+    try {
+      return decoder.decode(bytes);
+    } catch (error) {
+      return null;
+    }
+  };
+  // A string a JSON file can carry that is not text: a half of a surrogate pair.
+  const wellFormed = (value) => {
+    for (let i = 0; i < value.length; i++) {
+      const unit = value.charCodeAt(i);
+      if (unit >= 0xd800 && unit <= 0xdbff) {
+        const next = value.charCodeAt(i + 1);
+        if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
+        i++;
+      } else if (unit >= 0xdc00 && unit <= 0xdfff) {
+        return false;
+      }
+    }
+    return true;
+  };
+  const hex = (words) => Array.from(words, (word) => (word >>> 0).toString(16).padStart(8, '0')).join('');
+
+  const K = Uint32Array.from(
+    ('428a2f98 71374491 b5c0fbcf e9b5dba5 3956c25b 59f111f1 923f82a4 ab1c5ed5 d807aa98 12835b01 243185be 550c7dc3 72be5d74 80deb1fe 9bdc06a7 c19bf174 ' +
+      'e49b69c1 efbe4786 0fc19dc6 240ca1cc 2de92c6f 4a7484aa 5cb0a9dc 76f988da 983e5152 a831c66d b00327c8 bf597fc7 c6e00bf3 d5a79147 06ca6351 14292967 ' +
+      '27b70a85 2e1b2138 4d2c6dfc 53380d13 650a7354 766a0abb 81c2c92e 92722c85 a2bfe8a1 a81a664b c24b8b70 c76c51a3 d192e819 d6990624 f40e3585 106aa070 ' +
+      '19a4c116 1e376c08 2748774c 34b0bcb5 391c0cb3 4ed8aa4a 5b9cca4f 682e6ff3 748f82ee 78a5636f 84c87814 8cc70208 90befffa a4506ceb bef9a3f7 c67178f2').split(' '),
+    (word) => parseInt(word, 16));
+
+  // SHA-256 of bytes, as 64 lowercase hexadecimal characters: a note's revision.
+  const sha256 = (bytes) => {
+    const state = Uint32Array.of(0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19);
+    const total = ((bytes.length + 9 + 63) >> 6) << 6;
+    const block = new Uint8Array(total);
+    block.set(bytes);
+    block[bytes.length] = 0x80;
+    const view = new DataView(block.buffer);
+    view.setUint32(total - 8, Math.floor(bytes.length / 0x20000000));
+    view.setUint32(total - 4, (bytes.length << 3) >>> 0);
+    const w = new Uint32Array(64);
+    for (let at = 0; at < total; at += 64) {
+      for (let i = 0; i < 16; i++) w[i] = view.getUint32(at + i * 4);
+      for (let i = 16; i < 64; i++) {
+        const x = w[i - 15];
+        const y = w[i - 2];
+        const s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);
+        const s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      }
+      let [a, b, c, d, e, f, g, h] = state;
+      for (let i = 0; i < 64; i++) {
+        const s1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        const t1 = (h + s1 + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+        const s0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+        const t2 = (s0 + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g;
+        g = f;
+        f = e;
+        e = (d + t1) | 0;
+        d = c;
+        c = b;
+        b = a;
+        a = (t1 + t2) | 0;
+      }
+      state[0] += a;
+      state[1] += b;
+      state[2] += c;
+      state[3] += d;
+      state[4] += e;
+      state[5] += f;
+      state[6] += g;
+      state[7] += h;
+    }
+    return hex(state);
+  };
+
+  const CRC = Uint32Array.from({length: 256}, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc32 = (bytes) => {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+
+  // ---- paths: the reader's rule (pb::validate_note_path), told as a reason ------
+  const pathError = (path) => {
+    if (path === '') return 'empty';
+    if (utf8(path).length > 240) return 'long';
+    if (path.startsWith('/')) return 'absolute';
+    if (path.includes('\\')) return 'backslash';
+    const names = path.split('/');
+    for (let depth = 0; depth < names.length; depth++) {
+      const name = names[depth];
+      if (name === '') return 'empty_name';
+      if (name === '.' || name === '..') return 'dots';
+      if (name.startsWith('.')) return 'hidden';
+      if (utf8(name).length > 64) return 'long_name';
+      for (const ch of name) {
+        const code = ch.codePointAt(0);
+        if (code < 0x20 || code === 0x7f || '<>:"|?*'.includes(ch)) return 'character';
+      }
+      if (name.endsWith('.') || name.endsWith(' ')) return 'ending';
+      if (depth + 1 > 6) return 'deep';
+    }
+    if (!FOLDERS.includes(names[0]) || names.length < 2) return 'folder';
+    const last = names[names.length - 1];
+    if (!last.endsWith('.md') && !last.endsWith('.json')) return 'type';
+    return '';
+  };
+  const looksLikeNote = (name) => name.endsWith('.md') || name.endsWith('.json');
+  // Two paths that differ only by ASCII case are one file on the reader's card.
+  const fold = (path) => path.replace(/[A-Z]/g, (ch) => ch.toLowerCase());
+  // Paths in code point order, the order every writer of the format uses.
+  const byPath = (a, b) => {
+    const x = Array.from(a);
+    const y = Array.from(b);
+    for (let i = 0; i < x.length && i < y.length; i++) {
+      const d = x[i].codePointAt(0) - y[i].codePointAt(0);
+      if (d !== 0) return d;
+    }
+    return x.length - y.length;
+  };
+  const isHabitPath = (path) => path.startsWith(HABITS);
+
+  // ---- inflate (RFC 1951), with a ceiling on what it will unpack -----------------
+  const LBASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+  const LEXT = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+  const DBASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+  const DEXT = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+  const ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+  const BAD = {status: 'damaged'};
+  const BIG = {status: 'too_large'};
+  // A Huffman code from its lengths. `left` < 0: over-subscribed; > 0: incomplete.
+  const huffman = (lengths) => {
+    const count = new Uint16Array(16);
+    const symbol = new Uint16Array(lengths.length);
+    for (const length of lengths) count[length]++;
+    let left = 1;
+    if (count[0] === lengths.length) return {count, symbol, left: 0};
+    for (let len = 1; len <= 15; len++) {
+      left = left * 2 - count[len];
+      if (left < 0) return {count, symbol, left};
+    }
+    const offset = new Uint16Array(16);
+    for (let len = 1; len < 15; len++) offset[len + 1] = offset[len] + count[len];
+    lengths.forEach((length, value) => {
+      if (length !== 0) symbol[offset[length]++] = value;
+    });
+    return {count, symbol, left};
+  };
+  let fixed = null;
+  // Unpacks a raw deflate stream. {status: 'ok', data, used} or 'damaged', or
+  // 'too_large' as soon as the output would pass `limit` bytes.
+  const inflate = (src, limit) => {
+    let pos = 0;
+    let hold = 0;
+    let have = 0;
+    let n = 0;
+    let out = new Uint8Array(Math.min(limit + 1, Math.max(1024, src.length * 3)));
+    const room = (more) => {
+      if (n + more > limit) throw BIG;
+      if (n + more > out.length) {
+        const next = new Uint8Array(Math.min(limit + 1, Math.max(out.length * 2, n + more)));
+        next.set(out.subarray(0, n));
+        out = next;
+      }
+    };
+    const bits = (count) => {
+      while (have < count) {
+        if (pos >= src.length) throw BAD;
+        hold |= src[pos++] << have;
+        have += 8;
+      }
+      const value = hold & ((1 << count) - 1);
+      hold >>>= count;
+      have -= count;
+      return value;
+    };
+    const decode = (code) => {
+      let value = 0;
+      let first = 0;
+      let index = 0;
+      for (let len = 1; len <= 15; len++) {
+        value |= bits(1);
+        const count = code.count[len];
+        if (value - count < first) return code.symbol[index + (value - first)];
+        index += count;
+        first = (first + count) << 1;
+        value <<= 1;
+      }
+      throw BAD;
+    };
+    const codes = (lit, dist) => {
+      for (;;) {
+        let value = decode(lit);
+        if (value === 256) return;
+        if (value < 256) {
+          room(1);
+          out[n++] = value;
+          continue;
+        }
+        value -= 257;
+        if (value >= 29) throw BAD;
+        const length = LBASE[value] + bits(LEXT[value]);
+        const far = decode(dist);
+        if (far >= 30) throw BAD;
+        const back = DBASE[far] + bits(DEXT[far]);
+        if (back > n) throw BAD;
+        room(length);
+        for (let i = 0; i < length; i++, n++) out[n] = out[n - back];
+      }
+    };
+    try {
+      let last = 0;
+      do {
+        last = bits(1);
+        const type = bits(2);
+        if (type === 0) {
+          hold = 0;
+          have = 0;
+          if (pos + 4 > src.length) throw BAD;
+          const length = src[pos] | (src[pos + 1] << 8);
+          if ((length ^ 0xffff) !== (src[pos + 2] | (src[pos + 3] << 8))) throw BAD;
+          pos += 4;
+          const there = Math.min(length, src.length - pos);
+          room(there);
+          out.set(src.subarray(pos, pos + there), n);
+          n += there;
+          pos += there;
+          if (there < length) throw BAD;
+        } else if (type === 1) {
+          if (!fixed) {
+            const lengths = new Array(288).fill(8, 0, 144).fill(9, 144, 256).fill(7, 256, 280).fill(8, 280, 288);
+            fixed = {lit: huffman(lengths), dist: huffman(new Array(30).fill(5))};
+          }
+          codes(fixed.lit, fixed.dist);
+        } else if (type === 2) {
+          const nlen = bits(5) + 257;
+          const ndist = bits(5) + 1;
+          const ncode = bits(4) + 4;
+          if (nlen > 286 || ndist > 30) throw BAD;
+          const lengths = new Array(nlen + ndist).fill(0);
+          const first = new Array(19).fill(0);
+          for (let i = 0; i < ncode; i++) first[ORDER[i]] = bits(3);
+          const lencode = huffman(first);
+          if (lencode.left !== 0) throw BAD;
+          for (let i = 0; i < nlen + ndist; ) {
+            const value = decode(lencode);
+            if (value < 16) {
+              lengths[i++] = value;
+              continue;
+            }
+            let length = 0;
+            let repeat = 0;
+            if (value === 16) {
+              if (i === 0) throw BAD;
+              length = lengths[i - 1];
+              repeat = 3 + bits(2);
+            } else {
+              repeat = value === 17 ? 3 + bits(3) : 11 + bits(7);
+            }
+            if (i + repeat > nlen + ndist) throw BAD;
+            while (repeat--) lengths[i++] = length;
+          }
+          if (lengths[256] === 0) throw BAD;
+          const lit = huffman(lengths.slice(0, nlen));
+          if (lit.left !== 0 && (lit.left < 0 || nlen !== lit.count[0] + lit.count[1])) throw BAD;
+          const dist = huffman(lengths.slice(nlen));
+          if (dist.left !== 0 && (dist.left < 0 || ndist !== dist.count[0] + dist.count[1])) throw BAD;
+          codes(lit, dist);
+        } else {
+          throw BAD;
+        }
+      } while (!last);
+    } catch (error) {
+      if (error === BAD || error === BIG) return error;
+      throw error;
+    }
+    return {status: 'ok', data: out.subarray(0, n), used: pos};
+  };
+
+  // ---- ZIP: read with the rules of the format and nothing more -----------------
+  class ArchiveError extends Error {
+    constructor(code, message) {
+      super(message);
+      this.code = code;
+    }
+  }
+  const same4 = (data, at, a, b, c, d) => data[at] === a && data[at + 1] === b && data[at + 2] === c && data[at + 3] === d;
+  const zipEntries = (data) => {
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    let at = -1;
+    for (let i = data.length - 4; i >= Math.max(0, data.length - 65557); i--) {
+      if (same4(data, i, 0x50, 0x4b, 5, 6)) {
+        at = i;
+        break;
+      }
+    }
+    if (at < 0 || at + 22 > data.length) throw new ArchiveError('not_an_archive', 'no ZIP directory was found');
+    const total = view.getUint16(at + 10, true);
+    const size = view.getUint32(at + 12, true);
+    const start = view.getUint32(at + 16, true);
+    if (view.getUint16(at + 4, true) !== 0 || view.getUint16(at + 6, true) !== 0 || view.getUint16(at + 8, true) !== total) {
+      throw new ArchiveError('unsupported_archive', 'the ZIP spans several disks');
+    }
+    if (total === 0xffff || size === 0xffffffff || start === 0xffffffff) throw new ArchiveError('unsupported_archive', 'ZIP64 archives are not supported');
+    if (total > MAX.entries) throw new ArchiveError('too_many_entries', 'too many files');
+    if (start + size > at) throw new ArchiveError('not_an_archive', 'the ZIP directory is cut');
+    const entries = [];
+    let pos = start;
+    for (let i = 0; i < total; i++) {
+      if (pos + 46 > at || !same4(data, pos, 0x50, 0x4b, 1, 2)) throw new ArchiveError('not_an_archive', 'the ZIP directory is damaged');
+      const nameLength = view.getUint16(pos + 28, true);
+      const raw = data.subarray(pos + 46, pos + 46 + nameLength);
+      if (raw.length !== nameLength) throw new ArchiveError('not_an_archive', 'the ZIP directory is damaged');
+      const entry = {
+        flags: view.getUint16(pos + 8, true),
+        method: view.getUint16(pos + 10, true),
+        crc: view.getUint32(pos + 16, true),
+        packed: view.getUint32(pos + 20, true),
+        size: view.getUint32(pos + 24, true),
+        offset: view.getUint32(pos + 42, true),
+        // Names are UTF-8. A name that is not becomes one no note path can equal.
+        name: text(raw) === null ? Array.from(raw, (byte) => String.fromCharCode(byte)).join('') + '\u0000' : text(raw),
+      };
+      if (entry.packed === 0xffffffff || entry.size === 0xffffffff || entry.offset === 0xffffffff) {
+        throw new ArchiveError('unsupported_archive', 'ZIP64 archives are not supported');
+      }
+      entries.push(entry);
+      pos += 46 + nameLength + view.getUint16(pos + 30, true) + view.getUint16(pos + 32, true);
+    }
+    return entries;
+  };
+  // ['ok', bytes] or [verdict] for one file of the ZIP; never unpacks past `limit`.
+  const zipRead = (data, entry, limit) => {
+    if (entry.flags & 1) return ['unsupported'];
+    if (entry.method !== 0 && entry.method !== 8) return ['unsupported'];
+    if (entry.size > limit) return ['too_large'];
+    const pos = entry.offset;
+    if (pos + 30 > data.length || !same4(data, pos, 0x50, 0x4b, 3, 4)) return ['damaged'];
+    const start = pos + 30 + (data[pos + 26] | (data[pos + 27] << 8)) + (data[pos + 28] | (data[pos + 29] << 8));
+    const packed = data.subarray(start, start + entry.packed);
+    if (packed.length !== entry.packed) return ['damaged'];
+    let content = packed;
+    if (entry.method === 8) {
+      const result = inflate(packed, limit);
+      if (result.status !== 'ok') return [result.status];
+      if (result.used !== packed.length) return ['damaged'];
+      content = result.data;
+    }
+    if (content.length !== entry.size || crc32(content) !== entry.crc) return ['damaged'];
+    return ['ok', content];
+  };
+
+  // ---- reading an archive: a ZIP file or a JSON bundle ---------------------------
+  const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+  const parseManifest = (bytes) => {
+    if (bytes.length > MAX.manifest) throw new ArchiveError('bad_manifest', 'the manifest is too large');
+    let manifest = null;
+    try {
+      manifest = JSON.parse(text(bytes));
+    } catch (error) {
+      throw new ArchiveError('bad_manifest', 'the manifest is not JSON');
+    }
+    if (!isObject(manifest) || manifest.format !== FORMAT) throw new ArchiveError('bad_manifest', 'the manifest does not say "format": "' + FORMAT + '"');
+    if (!Array.isArray(manifest.notes) || typeof manifest.complete !== 'boolean') throw new ArchiveError('bad_manifest', 'the manifest needs "complete" and a "notes" list');
+    if (manifest.notes.length > MAX.notes) throw new ArchiveError('too_many_entries', 'too many notes');
+    for (const note of manifest.notes) {
+      if (!isObject(note) || typeof note.path !== 'string' || !Number.isInteger(note.size) || typeof note.sha256 !== 'string' ||
+          ('content' in note && typeof note.content !== 'string')) {
+        throw new ArchiveError('bad_manifest', 'every note needs a path, a size and a sha256');
+      }
+    }
+    return manifest;
+  };
+  // One line of the report. `size` and `hash` are what the manifest says, or null.
+  const judge = (path, size, hash, verdict, content) => {
+    const note = {path, verdict};
+    if (verdict === 'ok') {
+      const digest = sha256(content);
+      if (text(content) === null) note.verdict = 'not_text';
+      else if (size !== null && size !== content.length) note.verdict = 'size_mismatch';
+      else if (hash !== null && hash !== digest) note.verdict = 'hash_mismatch';
+      if (note.verdict === 'ok') {
+        note.size = content.length;
+        note.sha256 = digest;
+      }
+    }
+    return note;
+  };
+  const zipNote = (data, path, size, hash, byName, seen, contents) => {
+    const why = pathError(path);
+    if (why) return {path, verdict: 'bad_path', message: why};
+    if (seen.has(fold(path))) return {path, verdict: 'duplicate_path'};
+    seen.add(fold(path));
+    const found = byName.get(path);
+    if (!found) return {path, verdict: 'missing'};
+    if (found.length > 1) return {path, verdict: 'duplicate_path'};
+    const [verdict, content] = zipRead(data, found[0], MAX.note);
+    const note = judge(path, size, hash, verdict, content);
+    if (note.verdict === 'ok') contents.set(path, content);
+    return note;
+  };
+  const readZip = (data, report, contents) => {
+    const entries = zipEntries(data).filter((entry) => !entry.name.endsWith('/'));
+    const byName = new Map();
+    for (const entry of entries) byName.set(entry.name, (byName.get(entry.name) || []).concat([entry]));
+    const listed = byName.get(MANIFEST);
+    const seen = new Set();
+    if (!listed) {
+      // A plain ZIP of a card: every note-like file is judged alone; nothing vouches for it.
+      for (const entry of entries) {
+        if (looksLikeNote(entry.name)) report.notes.push(zipNote(data, entry.name, null, null, byName, seen, contents));
+        else report.ignored.push(entry.name);
+      }
+      if (report.notes.length > MAX.notes) throw new ArchiveError('too_many_entries', 'too many notes');
+      return;
+    }
+    if (listed.length !== 1) throw new ArchiveError('bad_manifest', 'the archive holds more than one manifest');
+    const [verdict, bytes] = zipRead(data, listed[0], MAX.manifest);
+    if (verdict !== 'ok') throw new ArchiveError('bad_manifest', 'the manifest cannot be read');
+    const manifest = parseManifest(bytes);
+    report.manifest = true;
+    report.complete = manifest.complete;
+    const wanted = new Set();
+    for (const note of manifest.notes) {
+      wanted.add(note.path);
+      report.notes.push(zipNote(data, note.path, note.size, note.sha256, byName, seen, contents));
+    }
+    report.ignored = entries.filter((entry) => entry.name !== MANIFEST && !wanted.has(entry.name)).map((entry) => entry.name);
+  };
+  const readBundle = (data, report, contents) => {
+    const manifest = parseManifest(data);
+    report.manifest = true;
+    report.complete = manifest.complete;
+    const seen = new Set();
+    for (const item of manifest.notes) {
+      const path = item.path;
+      const why = pathError(path);
+      if (why) report.notes.push({path, verdict: 'bad_path', message: why});
+      else if (seen.has(fold(path))) report.notes.push({path, verdict: 'duplicate_path'});
+      else {
+        seen.add(fold(path));
+        if (!('content' in item)) report.notes.push({path, verdict: 'missing'});
+        else if (!wellFormed(item.content)) report.notes.push({path, verdict: 'not_text'});
+        else {
+          const content = utf8(item.content);
+          const note = judge(path, item.size, item.sha256, content.length > MAX.note ? 'too_large' : 'ok', content);
+          if (note.verdict === 'ok') contents.set(path, content);
+          report.notes.push(note);
+        }
+      }
+    }
+  };
+  // The report on an archive, and the bytes of every note whose verdict is 'ok'.
+  const readArchive = (data) => {
+    const report = {archive: 'ok', container: '', manifest: false, complete: false, notes: [], ignored: []};
+    const contents = new Map();
+    try {
+      let at = 0;
+      while (at < data.length && [0x20, 0x09, 0x0a, 0x0b, 0x0c, 0x0d].includes(data[at])) at++;
+      if (data[0] === 0x50 && data[1] === 0x4b) {
+        report.container = 'zip';
+        readZip(data, report, contents);
+      } else if (data[at] === 0x7b) {
+        report.container = 'json';
+        readBundle(data, report, contents);
+      } else {
+        throw new ArchiveError('not_an_archive', 'neither a ZIP file nor a JSON bundle');
+      }
+    } catch (error) {
+      if (!(error instanceof ArchiveError)) throw error;
+      return {report: {archive: error.code, message: error.message, container: report.container}, contents: new Map()};
+    }
+    return {report, contents};
+  };
+  // Is this chosen file an archive, or one loose note? A .json note is a bundle
+  // only when it says so.
+  const isArchive = (name, data) => {
+    if (data[0] === 0x50 && data[1] === 0x4b) return true;
+    if (!name.toLowerCase().endsWith('.json')) return false;
+    try {
+      const value = JSON.parse(text(data));
+      return isObject(value) && typeof value.format === 'string' && value.format.startsWith('pocket-brain-export/');
+    } catch (error) {
+      return false;
+    }
+  };
+  // Loose files, each with the path it would get: the same report as an archive.
+  const readLoose = (files) => {
+    const report = {archive: 'ok', container: 'files', manifest: false, complete: false, notes: [], ignored: []};
+    const contents = new Map();
+    const seen = new Set();
+    for (const {path, bytes} of files) {
+      const why = pathError(path);
+      let note = null;
+      if (why) note = {path, verdict: 'bad_path', message: why};
+      else if (seen.has(fold(path))) note = {path, verdict: 'duplicate_path'};
+      else {
+        seen.add(fold(path));
+        note = judge(path, null, null, bytes.length > MAX.note ? 'too_large' : 'ok', bytes);
+        if (note.verdict === 'ok') contents.set(path, bytes);
+      }
+      report.notes.push(note);
+    }
+    return {report, contents};
+  };
+
+  // ---- writing an archive --------------------------------------------------------
+  // `notes` is a Map of path to bytes. Optional fields appear only when given.
+  const buildManifest = (notes, skipped, about) => {
+    const manifest = {format: FORMAT, exported_at: about.exportedAt || '', generator: about.generator || 'pocket-brain-portal'};
+    if (about.device) manifest.device = about.device;
+    if (about.scope) manifest.scope = about.scope;
+    manifest.complete = skipped.length === 0 && !about.partial;
+    manifest.notes = Array.from(notes.keys()).sort(byPath).map((path) => ({path, size: notes.get(path).length, sha256: sha256(notes.get(path))}));
+    manifest.skipped = skipped;
+    return manifest;
+  };
+  const dosStamp = (stamp) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(stamp || '');
+    if (!m || +m[1] < 1980 || +m[1] > 2107 || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31 || +m[4] > 23 || +m[5] > 59) return [0, (1 << 5) | 1];
+    return [(+m[4] << 11) | (+m[5] << 5), ((+m[1] - 1980) << 9) | (+m[2] << 5) | +m[3]];
+  };
+  // A ZIP of [name, bytes] pairs, stored: UTF-8 names, no extra field, one date.
+  const writeZip = (files, stamp) => {
+    const [time, date] = dosStamp(stamp);
+    const names = files.map(([name]) => utf8(name));
+    const bodySize = files.reduce((sum, [, bytes], i) => sum + 30 + names[i].length + bytes.length, 0);
+    const centralSize = names.reduce((sum, name) => sum + 46 + name.length, 0);
+    const out = new Uint8Array(bodySize + centralSize + 22);
+    const view = new DataView(out.buffer);
+    let at = 0;
+    let central = bodySize;
+    files.forEach(([, bytes], i) => {
+      const name = names[i];
+      const head = (pos) => {
+        view.setUint16(pos, 20, true);
+        view.setUint16(pos + 2, name.some((byte) => byte > 0x7f) ? 0x0800 : 0, true);
+        view.setUint16(pos + 4, 0, true);
+        view.setUint16(pos + 6, time, true);
+        view.setUint16(pos + 8, date, true);
+        view.setUint32(pos + 10, crc32(bytes), true);
+        view.setUint32(pos + 14, bytes.length, true);
+        view.setUint32(pos + 18, bytes.length, true);
+        view.setUint16(pos + 22, name.length, true);
+      };
+      view.setUint32(central, 0x02014b50, true);
+      view.setUint16(central + 4, 20, true);
+      head(central + 6);
+      view.setUint32(central + 42, at, true);
+      out.set(name, central + 46);
+      central += 46 + name.length;
+      view.setUint32(at, 0x04034b50, true);
+      head(at + 4);
+      out.set(name, at + 30);
+      out.set(bytes, at + 30 + name.length);
+      at += 30 + name.length + bytes.length;
+    });
+    view.setUint32(central, 0x06054b50, true);
+    view.setUint16(central + 8, files.length, true);
+    view.setUint16(central + 10, files.length, true);
+    view.setUint32(central + 12, centralSize, true);
+    view.setUint32(central + 16, bodySize, true);
+    return out;
+  };
+  const writeArchive = (notes, skipped, about) => {
+    const manifest = buildManifest(notes, skipped, about);
+    const files = [[MANIFEST, utf8(JSON.stringify(manifest, null, 2) + '\n')]];
+    for (const note of manifest.notes) files.push([note.path, notes.get(note.path)]);
+    return writeZip(files, about.exportedAt);
+  };
+  const writeBundle = (notes, skipped, about) => {
+    const manifest = buildManifest(notes, skipped, about);
+    for (const note of manifest.notes) note.content = text(notes.get(note.path));
+    return utf8(JSON.stringify(manifest, null, 2) + '\n');
+  };
+
+  // ---- import: what the preview shows, and what is then written ------------------
+  // One row per note of a report. `checks` maps a path to the reader's answer to
+  // import/check. A row's state: refused, same, new, differs, or unchecked.
+  const planRows = (report, checks) => report.notes.map((note) => {
+    const row = {path: note.path, habit: isHabitPath(note.path), state: 'refused', reason: note.verdict, message: note.message || '', warnings: [], kind: '', base: null};
+    if (note.verdict !== 'ok') return row;
+    const check = checks.get(note.path);
+    row.reason = '';
+    if (!check) row.state = 'unchecked';
+    else if (!check.ok) {
+      row.reason = check.code || 'invalid_note';
+      row.message = check.message || '';
+    } else {
+      row.state = check.same ? 'same' : check.exists ? 'differs' : 'new';
+      row.kind = check.kind || '';
+      row.warnings = check.warnings || [];
+      row.base = check.exists ? check.current_revision : null;
+    }
+    return row;
+  });
+  // The ticks a preview starts with: new notes yes, notes that would replace no.
+  const defaultTicks = (rows) => new Set(rows.filter((row) => row.state === 'new').map((row) => row.path));
+  // What would be written: ticked rows, and Pocket Habit notes only when included.
+  const planWrites = (rows, ticks, withHabits) => rows.filter((row) => (row.state === 'new' || row.state === 'differs') && ticks.has(row.path) && (withHabits || !row.habit));
+  const countRows = (rows) => {
+    const counts = {new: 0, same: 0, differs: 0, refused: 0, unchecked: 0, habit: 0};
+    for (const row of rows) {
+      counts[row.state]++;
+      if (row.habit && (row.state === 'new' || row.state === 'differs')) counts.habit++;
+    }
+    return counts;
+  };
+
+  // ---- the editor's text ---------------------------------------------------------
+  // A text area gives line ends as \n. A note that used \r\n keeps them.
+  const fromEditor = (value, original) => {
+    const plain = value.replace(/\r\n?/g, '\n');
+    return original.includes('\r\n') ? plain.replace(/\n/g, '\r\n') : plain;
+  };
+  const sameText = (value, original) => value.replace(/\r\n?/g, '\n') === original.replace(/\r\n?/g, '\n');
+  // A path next to `path` for "keep my text as another note".
+  const copyPath = (path, tag) => {
+    const cut = path.lastIndexOf('/') + 1;
+    const dot = path.lastIndexOf('.');
+    const tail = '-copy-' + tag + path.slice(dot);
+    let stem = Array.from(path.slice(cut, dot));
+    while (stem.length > 1 && utf8(stem.join('') + tail).length > 64) stem = stem.slice(0, -1);
+    return path.slice(0, cut) + stem.join('').replace(/[. ]+$/, '') + tail;
+  };
+  const filterNotes = (notes, query, folder) => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return notes.filter((note) => (!folder || note.path.startsWith(folder + '/')) && words.every((word) => note.path.toLowerCase().includes(word)));
+  };
+
+  // ---- sign-in, clock and names ----------------------------------------------------
+  const formatCode = (value) => {
+    const plain = value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    return plain.length > 4 ? plain.slice(0, 4) + '-' + plain.slice(4) : plain;
+  };
+  const codeFromHash = (hash) => {
+    const m = /^#code=([A-Za-z0-9-]{8,9})$/.exec(hash || '');
+    return m ? formatCode(m[1]) : '';
+  };
+  const two = (n) => String(n).padStart(2, '0');
+  // "2026-12-17T09:05:00-05:00" for a moment, in the browser's own time zone.
+  const localStamp = (moment) => {
+    const shift = -moment.getTimezoneOffset();
+    const sign = shift < 0 ? '-' : '+';
+    return moment.getFullYear() + '-' + two(moment.getMonth() + 1) + '-' + two(moment.getDate()) + 'T' + two(moment.getHours()) + ':' + two(moment.getMinutes()) + ':' + two(moment.getSeconds()) +
+      sign + two(Math.floor(Math.abs(shift) / 60)) + ':' + two(Math.abs(shift) % 60);
+  };
+  // Minutes the reader's clock ("2026-12-17T09:05", local) is ahead of the browser's.
+  const clockDrift = (deviceTime, moment) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(deviceTime || '');
+    if (!m) return null;
+    const there = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    const here = Date.UTC(moment.getFullYear(), moment.getMonth(), moment.getDate(), moment.getHours(), moment.getMinutes());
+    return Math.round((there - here) / 60000);
+  };
+  const exportName = (what, stamp, ext) => 'pocket-brain-' + what + '-' + stamp.slice(0, 10).replace(/-/g, '') + '-' + stamp.slice(11, 16).replace(':', '') + '.' + ext;
+  const addDays = (date, days) => new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10) + days)).toISOString().slice(0, 10);
+  const sizeText = (bytes) => (bytes < 1024 ? bytes + ' B' : bytes < 1048576 ? (bytes / 1024).toFixed(bytes < 10240 ? 1 : 0) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB');
+
+  // ---- Pocket Habit: series, tables, forms -----------------------------------------
+  // What the history can chart: [id, kind, key]. Answers first, then gauges, then habits.
+  const metrics = (summary) => {
+    const list = [['readiness', 'answer', 'readiness'], ['sleep_hours', 'answer', 'sleep_hours'], ['day_rating', 'answer', 'day_rating'], ['pain', 'answer', 'pain']];
+    for (const gauge of summary.gauges || []) list.push(['gauge:' + gauge, 'gauge', gauge]);
+    for (const habit of summary.habits || []) list.push(['habit:' + habit.key, 'habit', habit.key]);
+    return list;
+  };
+  // One value a day for a metric; null where the day has none (never a made-up zero).
+  const series = (summary, id) => {
+    const key = id.replace(/^(gauge|habit):/, '');
+    return summary.days.map((day) => {
+      const value = id.startsWith('habit:') ? (day.habits || {})[key] : day[key];
+      return {date: day.date, value: typeof value === 'number' ? value : null};
+    });
+  };
+  // The top of a chart's scale: fixed for answers, round for what a habit adds up to.
+  const scaleTop = (id, unit, most) => (id === 'readiness' ? 100 : unit === 'yes/no' ? 1 : id.startsWith('habit:') ? niceMax(most) : 10);
+  const niceMax = (value) => {
+    if (value <= 10) return 10;
+    const step = Math.pow(10, Math.floor(Math.log10(value)));
+    return [1, 2, 5, 10].map((k) => k * step).find((top) => top >= value);
+  };
+  const csvCell = (value) => {
+    if (value === null || value === undefined) return '';
+    let cell = String(value);
+    if (typeof value === 'string' && /^[=+\-@\t\r]/.test(cell)) cell = "'" + cell;  // never a formula in a spreadsheet
+    return /[",\r\n]/.test(cell) ? '"' + cell.replace(/"/g, '""') + '"' : cell;
+  };
+  // The history as CSV: one line a day, one column a number. Empty where nothing was noted.
+  const habitsCsv = (summary) => {
+    const gauges = summary.gauges || [];
+    const habits = (summary.habits || []).map((habit) => habit.key);
+    const timed = habits.filter((key) => summary.days.some((day) => day.sessions && day.sessions[key]));
+    const head = ['date', 'checkins', 'readiness'].concat(gauges, ['sleep_hours', 'pain_place', 'pain', 'priority', 'priority_kept', 'day_rating'], habits,
+      timed.flatMap((key) => [key + '_sessions', key + '_satisfying']));
+    const lines = [head.map(csvCell).join(',')];
+    for (const day of summary.days) {
+      const cells = [day.date, day.checkins, day.readiness].concat(gauges.map((key) => day[key]), [day.sleep_hours, day.pain_place, day.pain, day.priority, day.priority_kept, day.day_rating],
+        habits.map((key) => (day.habits || {})[key]), timed.flatMap((key) => {
+          const sessions = (day.sessions || {})[key];
+          return sessions ? [sessions.count, sessions.satisfying] : [null, null];
+        }));
+      lines.push(cells.map(csvCell).join(','));
+    }
+    return lines.join('\r\n') + '\r\n';
+  };
+  const HABIT_MAX = {minutes: 1440, count: 99, 'yes/no': 1};
+  // The fields the correction form sends, from what a person typed. Empty means "not noted".
+  // Returns {fields} or {error: [key, name]}.
+  const dayFields = (form, habits) => {
+    const number = (raw, low, high) => {
+      const value = String(raw === undefined || raw === null ? '' : raw).trim();
+      if (value === '') return null;
+      if (!/^\d{1,4}$/.test(value) || +value < low || +value > high) return undefined;
+      return +value;
+    };
+    const fields = {values: {}};
+    for (const [key, raw] of Object.entries(form.values || {})) {
+      const habit = habits.find((item) => item.key === key);
+      const value = number(raw, 0, habit ? HABIT_MAX[habit.unit] || 1440 : 1440);
+      if (value === undefined) return {error: ['value', habit ? habit.label : key]};
+      if (value !== null) fields.values[key] = value;
+    }
+    for (const [key, low, high] of [['sleep_hours', 5, 9], ['pain', 0, 10], ['kept', 0, 2], ['day', 1, 10]]) {
+      const value = number(form[key], low, high);
+      if (value === undefined) return {error: ['answer', key]};
+      if (value !== null) fields[key] = value;
+    }
+    if (form.pain_place) fields.pain_place = form.pain_place;
+    if (form.priority) fields.priority = form.priority;
+    fields.evening = !!form.evening;
+    return {fields};
+  };
+  // What a correction changes, for the preview: [key, before, after] where they differ.
+  const dayChanges = (before, after) => {
+    const changes = [];
+    const show = (value) => (value === null || value === undefined || value === '' ? null : value);
+    const keys = Array.from(new Set(Object.keys((before && before.values) || {}).concat(Object.keys(after.values || {}))));
+    for (const key of keys) {
+      const was = show(before && before.values ? before.values[key] : null);
+      const now = show(after.values[key]);
+      if (was !== now) changes.push(['habit:' + key, was, now]);
+    }
+    for (const key of ['sleep_hours', 'pain_place', 'pain', 'priority', 'kept', 'day']) {
+      const was = show(before ? before[key] : null);
+      const now = show(after[key]);
+      if (was !== now) changes.push([key, was, now]);
+    }
+    const evening = !!(before && before.evening);
+    if (evening !== !!after.evening) changes.push(['evening', evening, !!after.evening]);
+    return changes;
+  };
+
+  // ---- texts ---------------------------------------------------------------------
+  const STR = {
+    en: {
+      'c.cancel': "Cancel", 'c.yes': "Yes", 'c.no': "No", 'c.wait': "One moment…", 'c.refresh': "Refresh", 'c.download': "Download", 'c.close': "Close", 'c.signout': "Sign out",
+      'c.progress': "{done} of {total}", 'c.stop': "Stop",
+      'chrome.portal': "Web portal", 'chrome.sub': "Firmware {firmware}", 'lang.switch': "Passer au français",
+      'session.left': "Session: {min} min", 'session.ending': "Session ends in {min} min",
+      'clock.notSet': "The reader's clock is not set. Pocket Habit puts each entry on a day: set the clock on the reader before you rely on the history.",
+      'clock.drift': "The reader's clock says {reader}; this browser says {here}. A wrong clock or time zone on the reader puts Pocket Habit entries on the wrong day.",
+      'signin.title': "Sign in to this Pocket Brain", 'signin.how': "Open the web portal screen on the reader: it shows a code of 8 characters for two minutes. Type it here.",
+      'signin.code': "Code shown on the reader", 'signin.go': "Sign in", 'signin.short': "The code has 8 characters.", 'signin.wait': "Checking the code…",
+      'signin.open': "The reader is showing a code now.", 'signin.closed': "The reader is not showing a code at the moment.",
+      'signin.one': "One session at a time: signing in here ends any other. The session ends by itself after 15 minutes without activity.",
+      'signin.bye': "Signed out.", 'signin.unreachable': "The reader does not answer. Check that it is on, on the same network, and that its portal is open.", 'signin.retry': "Try again",
+      'tab.notes': "Notes", 'tab.habits': "Pocket Habit", 'tab.import': "Import", 'tab.export': "Export", 'tab.history': "Kept versions",
+      'notes.all': "All folders", 'notes.folder': "Folder", 'notes.filter': "Filter by name", 'notes.new': "New note", 'notes.count': "{n} of {total} notes",
+      'notes.more': "More notes, not shown: {n}. Refine the filter to see them.", 'notes.none': "No note matches.", 'notes.empty': "No note on the reader yet.",
+      'notes.truncated': "The card holds more notes than the reader lists at once: the list is not complete.", 'notes.choose': "Choose a note in the list, or create one.",
+      'note.back': "‹ Notes", 'note.text': "Text of the note", 'note.save': "Save", 'note.create': "Create the note", 'note.revert': "Undo my changes", 'note.versions': "Kept versions",
+      'note.delete': "Move to the trash", 'note.isNew': "New note, not on the reader yet.", 'note.meta': "{size} · version {revision}", 'note.habit': "This is a Pocket Habit note: the reader checks its form when you save.",
+      'note.readOnly': "This note is larger than what the portal writes (64 KB). You can read and download it, not save it from here.",
+      'note.saved': "Saved.", 'note.savedKept': "Saved. The version that was on the reader is kept.", 'note.created': "Created.", 'note.unchanged': "The reader already has exactly this text.",
+      'note.discard': "Your changes to {path} are not saved. Leave them?", 'note.discardYes': "Leave my changes",
+      'note.askDelete': "Move {path} to the trash? The reader keeps it: you can bring it back from Kept versions. Text you have not saved is lost.", 'note.deleted': "Moved to the trash. Kept versions can bring it back.",
+      'new.folder': "Folder", 'new.name': "Name", 'new.placeholder': "name.md, or subfolder/name.md", 'new.rules': "Notes end with .md or .json. No name starts with a dot.", 'new.go': "Start writing", 'new.exists': "A note with this name already exists.",
+      'conflict.changed': "This note changed on the reader after you opened it. Nothing was written, and your text is still here.",
+      'conflict.exists': "A note with this name appeared on the reader. Nothing was written, and your text is still here.",
+      'conflict.gone': "This note is no longer on the reader. Nothing was written, and your text is still here.",
+      'conflict.see': "Show the reader's version", 'conflict.copy': "Keep my text as another note", 'conflict.replace': "Replace the reader's version with mine", 'conflict.recreate': "Create the note again with my text",
+      'conflict.drop': "Drop my text, load the reader's", 'conflict.askReplace': "Replace the reader's version with your text? The reader keeps the version it has now.",
+      'conflict.askDrop': "Drop your text and load the reader's version?", 'conflict.copied': "Your text is saved as {path}.",
+      'path.empty': "Give the note a name.", 'path.long': "The path is too long (240 bytes at most).", 'path.absolute': "The path starts at one of the five folders, without a leading slash.", 'path.backslash': "Use / between folders.",
+      'path.empty_name': "A folder name is empty.", 'path.dots': "A path cannot contain . or .. as a name.", 'path.hidden': "A name cannot start with a dot.", 'path.long_name': "A name is too long (64 bytes at most).",
+      'path.character': "A name holds a character the card cannot store.", 'path.ending': "A name cannot end with a dot or a space.", 'path.deep': "Too many folder levels (6 at most).",
+      'path.folder': "A note lives in Inbox, Projects, Areas, Resources or Archives.", 'path.type': "Notes end with .md or .json.",
+      'habits.days': "{n} days", 'habits.metric': "What to chart", 'habits.nothing': "nothing noted", 'habits.checkins': "{n} check-ins", 'habits.checkin1': "1 check-in", 'habits.quiet': "Days with nothing noted, not listed: {n}.", 'habits.showAll': "List every day", 'habits.showSome': "List only the days with something", 'habits.range': "{from} to {to} · days with a value: {n} of {total}",
+      'habits.open': "Open this day", 'habits.noClock': "The reader's clock is not set: the history ends on this browser's date.", 'habits.none': "No Pocket Habit note in this period.",
+      'habits.hint': "One bar a day. A day with nothing noted has no bar; a short stub is a zero that was noted.",
+      'day.title': "{date}", 'day.prev': "‹ Day before", 'day.next': "Day after ›", 'day.history': "‹ History", 'day.entries': "What was noted that day", 'day.noEntries': "Nothing was noted that day.",
+      'day.unreadable': "Pocket Habit cannot read this note.", 'day.open': "Open", 'day.below': "the day's totals and answers, below", 'day.correct': "Correct the day", 'day.createNote': "This day has no day note yet. Saving creates one.",
+      'day.broken': "Pocket Habit cannot read this day note, so this form cannot rewrite it. Open it as a note to repair or remove it.",
+      'day.how': "Change what is wrong, look at the result, then save. The reader itself writes the note from these fields; the version it replaces is kept.",
+      'day.sessions': "Timed sessions that day ({n}) stay as they are.", 'day.running': "A timed session is running on the reader for that day; it stays as it is.",
+      'day.preview': "See the corrected note", 'day.changes': "What changes", 'day.noChange': "Nothing would change: the note already says this.", 'day.willSave': "The note as the reader will write it",
+      'day.save': "Save the correction", 'day.saved': "Day note created.", 'day.savedKept': "Correction saved. The version that was on the reader is kept.", 'day.changed': "The day changed on the reader meanwhile; it was loaded again.",
+      'day.field': "Field", 'day.before': "Before", 'day.after': "After",
+      'form.blank': "not noted", 'form.nothing': "—", 'form.old': "(no longer tracked)", 'form.badValue': "{name}: not a value this habit can hold.", 'form.badAnswer': "{name}: out of range.", 'form.noPriority': "no priority",
+      'f.readiness': "Readiness", 'f.sleep_hours': "Sleep", 'f.day_rating': "Day rating", 'f.pain': "Pain", 'f.pain_place': "Where it hurts", 'f.priority': "Priority of the day", 'f.kept': "Priority kept",
+      'f.day': "Day rating (1 to 10)", 'f.evening': "Evening review done", 'f.recovery': "Recovery", 'f.energy': "Energy", 'f.mood': "Mood", 'f.comfort': "Comfort", 'f.calm': "Calm", 'f.motivation': "Motivation",
+      'f.painInput': "Pain (0 to 10)", 'f.sleepInput': "Sleep last night",
+      'place.none': "no pain", 'place.head': "head", 'place.back': "back", 'place.neck': "neck", 'place.joints': "joints", 'place.other': "elsewhere",
+      'pk.0': "no", 'pk.1': "partly", 'pk.2': "yes", 'sleep.under': "under 6 h", 'sleep.over': "9 h or more", 'sleep.hours': "{n} h",
+      'unit.minutes': "minutes", 'unit.count': "times", 'unit.yes/no': "yes or no", 'unit.min': "{n} min",
+      'kind.markdown': "Markdown note", 'kind.json': "JSON note", 'kind.habit-checkin': "Check-in", 'kind.habit-day': "Day note", 'kind.habit-log': "Habit log", 'kind.habit-config': "Habit list",
+      'state.new': "New", 'state.same': "Already there", 'state.differs': "Would replace", 'state.refused': "Refused", 'state.unchecked': "Not checked",
+      'v.bad_path': "the path is not one the reader accepts", 'v.duplicate_path': "the same path appears twice (the card does not tell capitals apart)", 'v.missing': "listed, and not in the archive",
+      'v.size_mismatch': "not the size the archive's list says", 'v.hash_mismatch': "not the bytes the archive's list vouches for", 'v.not_text': "not UTF-8 text", 'v.too_large': "too large for the reader",
+      'v.unsupported': "encrypted, or packed in a way the format does not use", 'v.damaged': "damaged in the archive", 'v.not_an_archive': "This file is neither a ZIP archive nor a JSON bundle.",
+      'v.bad_manifest': "This archive's list of notes (pocket-brain-export.json) cannot be used: it is not version 1 of the format, or it is damaged.", 'v.too_many_entries': "This archive holds more files than the reader can take.",
+      'v.unsupported_archive': "This kind of ZIP (ZIP64, or split in several parts) is not supported.", 'v.bad_utf8': "not UTF-8 text", 'v.control_character': "holds a control character",
+      'v.bad_front_matter': "its front matter cannot be read", 'v.bad_json': "not valid JSON", 'v.bad_habit_path': "its name is not one a Pocket Habit note can have", 'v.bad_habit_note': "not the Pocket Habit note its name says",
+      'v.invalid_note': "refused by the reader",
+      'import.title': "Import notes", 'import.how': "Markdown or JSON notes, a ZIP archive, or a JSON bundle (format pocket-brain-export/1). The reader checks every note, and nothing is written before you have seen the list.",
+      'import.files': "Files to import", 'import.dest': "Loose notes go to", 'import.sub': "Subfolder (optional)", 'import.oneArchive': "Choose one archive, or loose notes: not both, and one archive at a time.",
+      'import.tooBig': "These files are too large to check in the browser (64 MB at most).", 'import.checking': "The reader is checking each note; nothing is written.",
+      'import.check': "Check before importing", 'import.fromZip': "{name}: ZIP archive. Notes listed: {n}.", 'import.fromJson': "{name}: JSON bundle. Notes listed: {n}.", 'import.fromFiles': "Loose files: {n}, into {folder}.",
+      'import.verified': "Every accepted note is, byte for byte, the one the archive's own list vouches for.", 'import.unverified': "This archive has no list of its notes: nothing vouches for these files, they are taken as they are.",
+      'import.incomplete': "The export that made this archive said it was incomplete: some notes were left out of it.", 'import.ignored': "Files of the archive that are not listed notes, ignored: {n}",
+      'import.habits': "Also import the Pocket Habit notes ({n}). They change the history the reader shows.", 'import.tickAll': "Tick every note that would replace one", 'import.untickAll': "Untick them",
+      'import.go': "Import {n} notes", 'import.go1': "Import 1 note", 'import.rule': "A note is replaced only if you ticked it and it is still the version this list was made from. The reader keeps every version it replaces.",
+      'import.hidden': "Lines not shown (notes already there, or new): {n}.", 'import.writing': "Writing the notes, one at a time…", 'import.done': "Import finished",
+      'import.created': "Created: {n}", 'import.replaced': "Replaced: {n} (the versions replaced are kept)", 'import.unchangedN': "Already there: {n}", 'import.changedN': "Left alone, because they changed on the reader after the list was made: {n}",
+      'import.failedN': "Not written: {n}", 'import.stopped': "Stopped. Notes not sent: {n}.", 'import.again': "Import something else", 'import.nothing': "Nothing to import in what you chose.",
+      'import.warn': "remark: {text}", 'import.skipHabit': "Pocket Habit note: not imported unless you tick the box above",
+      'export.title': "Export and backup", 'export.how': "The browser reads the notes one by one from the reader and builds the file here. Each note is checked against the SHA-256 the reader gives, and travels byte for byte.",
+      'export.scope': "What to export", 'export.all': "Everything (a full backup)", 'export.habitsOnly': "Pocket Habit notes only", 'export.noHabits': "Everything except the Pocket Habit notes", 'export.format': "File format",
+      'export.zip': "ZIP archive: opens anywhere, notes at their own paths", 'export.json': "JSON bundle: one text file", 'export.go': "Export", 'export.listing': "Listing the notes…", 'export.reading': "Reading the notes…",
+      'export.done': "{name} · notes: {n} · {size}", 'export.complete': "Complete: every note of this selection is in the file.", 'export.partial': "Not complete. Notes missing from the file: {n}. The file says so itself.",
+      'export.skipped': "Left out", 'export.stopped': "Export stopped. No file was made.", 'export.empty': "No note in this selection.", 'export.checked': "The file was read back and checked before the download.",
+      'export.selfCheck': "The file built here did not pass its own check. Nothing was downloaded; try again.",
+      'export.skip.too_large': "too large to read through the portal", 'export.skip.not_text': "not UTF-8 text", 'export.skip.not_found': "removed while the export ran", 'export.skip.changed': "did not match the version the reader announced",
+      'export.skip.read_error': "the reader could not read it", 'export.skip.not_listed': "the reader lists only its first 4,000 notes",
+      'export.habits': "Pocket Habit history as a table", 'export.habitsHow': "One line a day: check-ins, answers and each habit. For a spreadsheet (CSV) or a program (JSON). This is a report, not a backup: it cannot be imported back.",
+      'export.period': "Period", 'export.table': "Format", 'export.csv': "CSV, for a spreadsheet", 'export.tableJson': "JSON", 'export.habitsGo': "Export the history",
+      'hist.title': "Kept versions", 'hist.how': "Each time the portal replaces a note or moves one to the trash, the reader first keeps the version that was there. The portal never erases any of them.",
+      'hist.filter': "Filter by name", 'hist.none': "Nothing was set aside yet.", 'hist.noMatch': "No kept version matches.", 'hist.count': "Kept versions: {n}", 'hist.truncated': "Only the first 1,000 are listed.",
+      'hist.replaced': "replaced", 'hist.deleted': "moved to the trash", 'hist.view': "View", 'hist.restore': "Restore", 'hist.meta': "{origin} · version {revision} · {size}",
+      'hist.changed': "This kept file was changed since it was set aside: it is no longer the version its name says.", 'hist.already': "The note on the reader is already this version.",
+      'hist.askReplace': "Restore this version of {path}? The version on the reader now is kept too.", 'hist.askCreate': "Bring {path} back with this version?", 'hist.restored': "Restored. The kept version stays in the list.",
+      'err.network': "The reader did not answer.", 'err.cookie': "The browser did not keep the session cookie, so the portal cannot work. Allow cookies for this address.", 'err.unauthorized': "Not signed in.",
+      'err.session_expired': "The session ended. Sign in again; text you were writing is still here.", 'err.wrong_code': "Wrong code. Tries left: {n}.", 'err.login_closed': "The reader is not showing a code. Open its web portal screen first.",
+      'err.code_expired': "This code is too old. Ask the reader for a new one.", 'err.too_many_attempts': "Too many wrong codes from this device. Wait a little, then ask the reader for a new code.",
+      'err.not_found': "Not on the reader (any more).", 'err.too_large': "Too large for the reader.", 'err.not_text': "This file is not UTF-8 text.", 'err.exists': "A note with this name already exists.",
+      'err.revision_mismatch': "The note changed on the reader meanwhile.", 'err.storage_error': "The reader could not write to its card. Nothing was changed.", 'err.internal_error': "The reader hit a fault of its own. Nothing was changed.",
+      'err.clock_not_set': "The reader's clock is not set.", 'err.not_supported': "This reader cannot do that yet.", 'err.bad_id': "Not a kept version.", 'err.invalid_note': "The reader refused this note: {why}.",
+      'err.bad_request': "The reader did not understand the request.", 'err.bad_path': "The reader refuses this path.", 'err.forbidden_origin': "The reader refused this page's request.", 'err.wrong_host': "Open the portal by the reader's own address.",
+      'err.bad_csrf': "The session's check did not pass. Reload the page.", 'err.other': "The reader answered {status} ({code}).", 'err.unknown': "Something went wrong in the page: {detail}",
+    },
+    fr: {
+      'c.cancel': "Annuler", 'c.yes': "Oui", 'c.no': "Non", 'c.wait': "Un instant…", 'c.refresh': "Actualiser", 'c.download': "Télécharger", 'c.close': "Fermer", 'c.signout': "Se déconnecter",
+      'c.progress': "{done} sur {total}", 'c.stop': "Arrêter",
+      'chrome.portal': "Portail Web", 'chrome.sub': "Micrologiciel {firmware}", 'lang.switch': "Switch to English",
+      'session.left': "Session : {min} min", 'session.ending': "La session se termine dans {min} min",
+      'clock.notSet': "L'horloge de la liseuse n'est pas réglée. Pocket Habit range chaque entrée dans une journée : réglez l'horloge sur la liseuse avant de vous fier à l'historique.",
+      'clock.drift': "L'horloge de la liseuse indique {reader}; ce navigateur indique {here}. Une horloge ou un fuseau horaire erroné sur la liseuse place les entrées Pocket Habit dans la mauvaise journée.",
+      'signin.title': "Connexion à ce Pocket Brain", 'signin.how': "Ouvrez l'écran du portail Web sur la liseuse : elle affiche un code de 8 caractères pendant deux minutes. Tapez-le ici.",
+      'signin.code': "Code affiché sur la liseuse", 'signin.go': "Se connecter", 'signin.short': "Le code compte 8 caractères.", 'signin.wait': "Vérification du code…",
+      'signin.open': "La liseuse affiche un code en ce moment.", 'signin.closed': "La liseuse n'affiche pas de code en ce moment.",
+      'signin.one': "Une seule session à la fois : se connecter ici met fin à toute autre. La session se termine d'elle-même après 15 minutes sans activité.",
+      'signin.bye': "Déconnecté.", 'signin.unreachable': "La liseuse ne répond pas. Vérifiez qu'elle est allumée, sur le même réseau, et que son portail est ouvert.", 'signin.retry': "Réessayer",
+      'tab.notes': "Notes", 'tab.habits': "Pocket Habit", 'tab.import': "Importer", 'tab.export': "Exporter", 'tab.history': "Versions conservées",
+      'notes.all': "Tous les dossiers", 'notes.folder': "Dossier", 'notes.filter': "Filtrer par nom", 'notes.new': "Nouvelle note", 'notes.count': "{n} notes sur {total}",
+      'notes.more': "Autres notes, non affichées : {n}. Précisez le filtre pour les voir.", 'notes.none': "Aucune note ne correspond.", 'notes.empty': "Aucune note sur la liseuse pour l'instant.",
+      'notes.truncated': "La carte contient plus de notes que la liseuse n'en liste d'un coup : la liste est incomplète.", 'notes.choose': "Choisissez une note dans la liste, ou créez-en une.",
+      'note.back': "‹ Notes", 'note.text': "Texte de la note", 'note.save': "Enregistrer", 'note.create': "Créer la note", 'note.revert': "Annuler mes modifications", 'note.versions': "Versions conservées",
+      'note.delete': "Mettre à la corbeille", 'note.isNew': "Nouvelle note, pas encore sur la liseuse.", 'note.meta': "{size} · version {revision}", 'note.habit': "C'est une note Pocket Habit : la liseuse vérifie sa forme à l'enregistrement.",
+      'note.readOnly': "Cette note dépasse ce que le portail écrit (64 Ko). Vous pouvez la lire et la télécharger, pas l'enregistrer d'ici.",
+      'note.saved': "Enregistré.", 'note.savedKept': "Enregistré. La version qui était sur la liseuse est conservée.", 'note.created': "Créée.", 'note.unchanged': "La liseuse a déjà exactement ce texte.",
+      'note.discard': "Vos modifications à {path} ne sont pas enregistrées. Les abandonner?", 'note.discardYes': "Abandonner mes modifications",
+      'note.askDelete': "Mettre {path} à la corbeille? La liseuse la conserve : vous pourrez la récupérer dans Versions conservées. Le texte non enregistré est perdu.", 'note.deleted': "Mise à la corbeille. Les versions conservées permettent de la récupérer.",
+      'new.folder': "Dossier", 'new.name': "Nom", 'new.placeholder': "nom.md, ou sous-dossier/nom.md", 'new.rules': "Une note se termine par .md ou .json. Aucun nom ne commence par un point.", 'new.go': "Commencer à écrire", 'new.exists': "Une note porte déjà ce nom.",
+      'conflict.changed': "Cette note a changé sur la liseuse après son ouverture ici. Rien n'a été écrit, et votre texte est toujours là.",
+      'conflict.exists': "Une note de ce nom est apparue sur la liseuse. Rien n'a été écrit, et votre texte est toujours là.",
+      'conflict.gone': "Cette note n'est plus sur la liseuse. Rien n'a été écrit, et votre texte est toujours là.",
+      'conflict.see': "Voir la version de la liseuse", 'conflict.copy': "Garder mon texte dans une autre note", 'conflict.replace': "Remplacer la version de la liseuse par la mienne", 'conflict.recreate': "Recréer la note avec mon texte",
+      'conflict.drop': "Abandonner mon texte, charger celui de la liseuse", 'conflict.askReplace': "Remplacer la version de la liseuse par votre texte? La liseuse conserve la version qu'elle a maintenant.",
+      'conflict.askDrop': "Abandonner votre texte et charger la version de la liseuse?", 'conflict.copied': "Votre texte est enregistré sous {path}.",
+      'path.empty': "Donnez un nom à la note.", 'path.long': "Le chemin est trop long (240 octets au plus).", 'path.absolute': "Le chemin part de l'un des cinq dossiers, sans barre oblique au début.", 'path.backslash': "Utilisez / entre les dossiers.",
+      'path.empty_name': "Un nom de dossier est vide.", 'path.dots': "Un chemin ne peut pas contenir . ou .. comme nom.", 'path.hidden': "Un nom ne peut pas commencer par un point.", 'path.long_name': "Un nom est trop long (64 octets au plus).",
+      'path.character': "Un nom contient un caractère que la carte ne peut pas stocker.", 'path.ending': "Un nom ne peut pas finir par un point ou une espace.", 'path.deep': "Trop de niveaux de dossiers (6 au plus).",
+      'path.folder': "Une note se range dans Inbox, Projects, Areas, Resources ou Archives.", 'path.type': "Une note se termine par .md ou .json.",
+      'habits.days': "{n} jours", 'habits.metric': "Quoi tracer", 'habits.nothing': "rien de noté", 'habits.checkins': "{n} bilans", 'habits.checkin1': "1 bilan", 'habits.quiet': "Jours sans rien de noté, non listés : {n}.", 'habits.showAll': "Lister tous les jours", 'habits.showSome': "Ne lister que les jours avec quelque chose", 'habits.range': "{from} au {to} · jours avec une valeur : {n} sur {total}",
+      'habits.open': "Ouvrir cette journée", 'habits.noClock': "L'horloge de la liseuse n'est pas réglée : l'historique s'arrête à la date de ce navigateur.", 'habits.none': "Aucune note Pocket Habit dans cette période.",
+      'habits.hint': "Une barre par jour. Un jour sans rien de noté n'a pas de barre; un petit trait est un zéro qui a été noté.",
+      'day.title': "Journée du {date}", 'day.prev': "‹ Jour précédent", 'day.next': "Jour suivant ›", 'day.history': "‹ Historique", 'day.entries': "Ce qui a été noté ce jour-là", 'day.noEntries': "Rien n'a été noté ce jour-là.",
+      'day.unreadable': "Pocket Habit ne peut pas lire cette note.", 'day.open': "Ouvrir", 'day.below': "les totaux et réponses du jour, ci-dessous", 'day.correct': "Corriger la journée", 'day.createNote': "Cette journée n'a pas encore de note du jour. L'enregistrement en crée une.",
+      'day.broken': "Pocket Habit ne peut pas lire cette note du jour; ce formulaire ne peut donc pas la réécrire. Ouvrez-la comme une note pour la réparer ou la retirer.",
+      'day.how': "Changez ce qui est faux, regardez le résultat, puis enregistrez. C'est la liseuse elle-même qui écrit la note à partir de ces champs; la version remplacée est conservée.",
+      'day.sessions': "Les séances chronométrées de ce jour ({n}) restent telles quelles.", 'day.running': "Une séance chronométrée est en cours sur la liseuse pour ce jour; elle reste telle quelle.",
+      'day.preview': "Voir la note corrigée", 'day.changes': "Ce qui change", 'day.noChange': "Rien ne changerait : la note dit déjà cela.", 'day.willSave': "La note telle que la liseuse l'écrira",
+      'day.save': "Enregistrer la correction", 'day.saved': "Note du jour créée.", 'day.savedKept': "Correction enregistrée. La version qui était sur la liseuse est conservée.", 'day.changed': "La journée a changé sur la liseuse entre-temps; elle a été rechargée.",
+      'day.field': "Champ", 'day.before': "Avant", 'day.after': "Après",
+      'form.blank': "non noté", 'form.nothing': "—", 'form.old': "(n'est plus suivie)", 'form.badValue': "{name} : ce n'est pas une valeur que cette habitude peut contenir.", 'form.badAnswer': "{name} : hors limites.", 'form.noPriority': "aucune priorité",
+      'f.readiness': "Forme du jour", 'f.sleep_hours': "Sommeil", 'f.day_rating': "Note de la journée", 'f.pain': "Douleur", 'f.pain_place': "Où ça fait mal", 'f.priority': "Priorité du jour", 'f.kept': "Priorité tenue",
+      'f.day': "Note de la journée (1 à 10)", 'f.evening': "Bilan du soir fait", 'f.recovery': "Récupération", 'f.energy': "Énergie", 'f.mood': "Humeur", 'f.comfort': "Confort", 'f.calm': "Calme", 'f.motivation': "Motivation",
+      'f.painInput': "Douleur (0 à 10)", 'f.sleepInput': "Sommeil de la nuit",
+      'place.none': "aucune douleur", 'place.head': "tête", 'place.back': "dos", 'place.neck': "cou", 'place.joints': "articulations", 'place.other': "ailleurs",
+      'pk.0': "non", 'pk.1': "en partie", 'pk.2': "oui", 'sleep.under': "moins de 6 h", 'sleep.over': "9 h ou plus", 'sleep.hours': "{n} h",
+      'unit.minutes': "minutes", 'unit.count': "fois", 'unit.yes/no': "oui ou non", 'unit.min': "{n} min",
+      'kind.markdown': "Note Markdown", 'kind.json': "Note JSON", 'kind.habit-checkin': "Bilan", 'kind.habit-day': "Note du jour", 'kind.habit-log': "Relevé d'habitudes", 'kind.habit-config': "Liste d'habitudes",
+      'state.new': "Nouvelle", 'state.same': "Déjà là", 'state.differs': "Remplacerait", 'state.refused': "Refusée", 'state.unchecked': "Non vérifiée",
+      'v.bad_path': "ce chemin n'est pas accepté par la liseuse", 'v.duplicate_path': "le même chemin apparaît deux fois (la carte ne distingue pas les majuscules)", 'v.missing': "listée, mais absente de l'archive",
+      'v.size_mismatch': "pas la taille qu'annonce la liste de l'archive", 'v.hash_mismatch': "pas les octets dont la liste de l'archive se porte garante", 'v.not_text': "pas du texte UTF-8", 'v.too_large': "trop grande pour la liseuse",
+      'v.unsupported': "chiffrée, ou compressée d'une façon que le format n'utilise pas", 'v.damaged': "abîmée dans l'archive", 'v.not_an_archive': "Ce fichier n'est ni une archive ZIP ni un lot JSON.",
+      'v.bad_manifest': "La liste des notes de cette archive (pocket-brain-export.json) est inutilisable : ce n'est pas la version 1 du format, ou elle est abîmée.", 'v.too_many_entries': "Cette archive contient plus de fichiers que la liseuse ne peut en prendre.",
+      'v.unsupported_archive': "Ce genre de ZIP (ZIP64, ou découpé en plusieurs parties) n'est pas pris en charge.", 'v.bad_utf8': "pas du texte UTF-8", 'v.control_character': "contient un caractère de contrôle",
+      'v.bad_front_matter': "son en-tête est illisible", 'v.bad_json': "JSON invalide", 'v.bad_habit_path': "son nom n'est pas celui d'une note Pocket Habit", 'v.bad_habit_note': "pas la note Pocket Habit que son nom annonce",
+      'v.invalid_note': "refusée par la liseuse",
+      'import.title': "Importer des notes", 'import.how': "Des notes Markdown ou JSON, une archive ZIP ou un lot JSON (format pocket-brain-export/1). La liseuse vérifie chaque note, et rien n'est écrit avant que vous ayez vu la liste.",
+      'import.files': "Fichiers à importer", 'import.dest': "Les notes isolées vont dans", 'import.sub': "Sous-dossier (facultatif)", 'import.oneArchive': "Choisissez une archive, ou des notes isolées : pas les deux, et une seule archive à la fois.",
+      'import.tooBig': "Ces fichiers sont trop gros pour être vérifiés dans le navigateur (64 Mo au plus).", 'import.checking': "La liseuse vérifie chaque note; rien n'est écrit.",
+      'import.check': "Vérifier avant d'importer", 'import.fromZip': "{name} : archive ZIP. Notes listées : {n}.", 'import.fromJson': "{name} : lot JSON. Notes listées : {n}.", 'import.fromFiles': "Fichiers isolés : {n}, vers {folder}.",
+      'import.verified': "Chaque note acceptée est, octet pour octet, celle dont la liste de l'archive se porte garante.", 'import.unverified': "Cette archive n'a pas de liste de ses notes : rien ne garantit ces fichiers, ils sont pris tels quels.",
+      'import.incomplete': "L'export qui a produit cette archive s'est déclaré incomplet : des notes n'y figurent pas.", 'import.ignored': "Fichiers de l'archive qui ne sont pas des notes listées, ignorés : {n}",
+      'import.habits': "Importer aussi les notes Pocket Habit ({n}). Elles changent l'historique que la liseuse affiche.", 'import.tickAll': "Cocher toutes les notes qui en remplaceraient une", 'import.untickAll': "Les décocher",
+      'import.go': "Importer {n} notes", 'import.go1': "Importer 1 note", 'import.rule': "Une note n'est remplacée que si vous l'avez cochée et qu'elle est encore la version à partir de laquelle cette liste a été faite. La liseuse conserve chaque version remplacée.",
+      'import.hidden': "Lignes non affichées (notes déjà là, ou nouvelles) : {n}.", 'import.writing': "Écriture des notes, une à la fois…", 'import.done': "Import terminé",
+      'import.created': "Créées : {n}", 'import.replaced': "Remplacées : {n} (les versions remplacées sont conservées)", 'import.unchangedN': "Déjà là : {n}", 'import.changedN': "Laissées telles quelles, car modifiées sur la liseuse après la liste : {n}",
+      'import.failedN': "Non écrites : {n}", 'import.stopped': "Arrêté. Notes non envoyées : {n}.", 'import.again': "Importer autre chose", 'import.nothing': "Rien à importer dans ce que vous avez choisi.",
+      'import.warn': "remarque : {text}", 'import.skipHabit': "Note Pocket Habit : non importée à moins de cocher la case ci-dessus",
+      'export.title': "Export et sauvegarde", 'export.how': "Le navigateur lit les notes une à une sur la liseuse et construit le fichier ici. Chaque note est vérifiée contre le SHA-256 que donne la liseuse, et voyage octet pour octet.",
+      'export.scope': "Quoi exporter", 'export.all': "Tout (une sauvegarde complète)", 'export.habitsOnly': "Les notes Pocket Habit seulement", 'export.noHabits': "Tout sauf les notes Pocket Habit", 'export.format': "Format du fichier",
+      'export.zip': "Archive ZIP : s'ouvre partout, chaque note à son chemin", 'export.json': "Lot JSON : un seul fichier texte", 'export.go': "Exporter", 'export.listing': "Liste des notes…", 'export.reading': "Lecture des notes…",
+      'export.done': "{name} · notes : {n} · {size}", 'export.complete': "Complet : toutes les notes de cette sélection sont dans le fichier.", 'export.partial': "Incomplet. Notes absentes du fichier : {n}. Le fichier le dit lui-même.",
+      'export.skipped': "Laissées de côté", 'export.stopped': "Export arrêté. Aucun fichier n'a été produit.", 'export.empty': "Aucune note dans cette sélection.", 'export.checked': "Le fichier a été relu et vérifié avant le téléchargement.",
+      'export.selfCheck': "Le fichier construit ici n'a pas passé sa propre vérification. Rien n'a été téléchargé; réessayez.",
+      'export.skip.too_large': "trop grande pour être lue par le portail", 'export.skip.not_text': "pas du texte UTF-8", 'export.skip.not_found': "retirée pendant l'export", 'export.skip.changed': "ne correspondait pas à la version annoncée par la liseuse",
+      'export.skip.read_error': "la liseuse n'a pas pu la lire", 'export.skip.not_listed': "la liseuse ne liste que ses 4 000 premières notes",
+      'export.habits': "Historique Pocket Habit en tableau", 'export.habitsHow': "Une ligne par jour : bilans, réponses et chaque habitude. Pour un tableur (CSV) ou un programme (JSON). C'est un rapport, pas une sauvegarde : il ne se réimporte pas.",
+      'export.period': "Période", 'export.table': "Format", 'export.csv': "CSV, pour un tableur", 'export.tableJson': "JSON", 'export.habitsGo': "Exporter l'historique",
+      'hist.title': "Versions conservées", 'hist.how': "Chaque fois que le portail remplace une note ou en met une à la corbeille, la liseuse conserve d'abord la version qui était là. Le portail n'en efface jamais aucune.",
+      'hist.filter': "Filtrer par nom", 'hist.none': "Rien n'a encore été mis de côté.", 'hist.noMatch': "Aucune version conservée ne correspond.", 'hist.count': "Versions conservées : {n}", 'hist.truncated': "Seules les 1 000 premières sont listées.",
+      'hist.replaced': "remplacée", 'hist.deleted': "mise à la corbeille", 'hist.view': "Voir", 'hist.restore': "Restaurer", 'hist.meta': "{origin} · version {revision} · {size}",
+      'hist.changed': "Ce fichier conservé a été modifié depuis sa mise de côté : ce n'est plus la version que son nom annonce.", 'hist.already': "La note sur la liseuse est déjà cette version.",
+      'hist.askReplace': "Restaurer cette version de {path}? La version actuellement sur la liseuse est conservée aussi.", 'hist.askCreate': "Faire revenir {path} avec cette version?", 'hist.restored': "Restaurée. La version conservée reste dans la liste.",
+      'err.network': "La liseuse n'a pas répondu.", 'err.cookie': "Le navigateur n'a pas gardé le témoin de session; le portail ne peut pas fonctionner. Autorisez les témoins pour cette adresse.", 'err.unauthorized': "Non connecté.",
+      'err.session_expired': "La session a pris fin. Reconnectez-vous; le texte que vous écriviez est toujours là.", 'err.wrong_code': "Mauvais code. Essais restants : {n}.", 'err.login_closed': "La liseuse n'affiche pas de code. Ouvrez d'abord son écran du portail Web.",
+      'err.code_expired': "Ce code est trop vieux. Demandez-en un nouveau à la liseuse.", 'err.too_many_attempts': "Trop de mauvais codes depuis cet appareil. Attendez un peu, puis demandez un nouveau code à la liseuse.",
+      'err.not_found': "N'est pas (ou plus) sur la liseuse.", 'err.too_large': "Trop gros pour la liseuse.", 'err.not_text': "Ce fichier n'est pas du texte UTF-8.", 'err.exists': "Une note porte déjà ce nom.",
+      'err.revision_mismatch': "La note a changé sur la liseuse entre-temps.", 'err.storage_error': "La liseuse n'a pas pu écrire sur sa carte. Rien n'a été changé.", 'err.internal_error': "La liseuse a rencontré une erreur de son côté. Rien n'a été changé.",
+      'err.clock_not_set': "L'horloge de la liseuse n'est pas réglée.", 'err.not_supported': "Cette liseuse ne sait pas encore faire cela.", 'err.bad_id': "Ce n'est pas une version conservée.", 'err.invalid_note': "La liseuse a refusé cette note : {why}.",
+      'err.bad_request': "La liseuse n'a pas compris la demande.", 'err.bad_path': "La liseuse refuse ce chemin.", 'err.forbidden_origin': "La liseuse a refusé la demande de cette page.", 'err.wrong_host': "Ouvrez le portail par l'adresse propre à la liseuse.",
+      'err.bad_csrf': "La vérification de la session a échoué. Rechargez la page.", 'err.other': "La liseuse a répondu {status} ({code}).", 'err.unknown': "Une erreur s'est produite dans la page : {detail}",
+    },
+  };
+  const has = (lang, key) => Object.prototype.hasOwnProperty.call(STR[lang] || {}, key);
+  // The text for `key`, with every {name} replaced; the key itself when unknown.
+  const say = (lang, key, values) => {
+    const template = has(lang, key) ? STR[lang][key] : has('en', key) ? STR.en[key] : key;
+    return template.replace(/\{(\w+)\}/g, (whole, name) => (values && name in values ? String(values[name]) : whole));
+  };
+
+  return {FORMAT, MANIFEST, FOLDERS, MAX, STR, utf8, text, sha256, crc32, pathError, fold, byPath, isHabitPath, inflate, readArchive, isArchive, readLoose, buildManifest,
+    writeZip, writeArchive, writeBundle, planRows, defaultTicks, planWrites, countRows, fromEditor, sameText, copyPath, filterNotes, formatCode, codeFromHash, localStamp,
+    clockDrift, exportName, addDays, sizeText, metrics, series, niceMax, scaleTop, csvCell, habitsCsv, dayFields, dayChanges, has, say};
+})();
+
+// ---- the page ---------------------------------------------------------------
+// Everything below needs a browser. Text reaches the page as text nodes only, and
+// requests go to the reader one at a time: it serves one connection at a time.
+if (typeof document !== 'undefined') (() => {
+  const API = '/portal/api/v1/';
+  const $ = (id) => document.getElementById(id);
+  const PROPS = ['value', 'disabled', 'checked', 'hidden', 'selected', 'multiple', 'readOnly', 'open'];
+  // An element: `props` are attributes, a few properties, and on<event> listeners.
+  const h = (tag, props, ...kids) => {
+    const node = document.createElement(tag);
+    const late = [];
+    for (const [name, value] of Object.entries(props || {})) {
+      if (value === null || value === undefined) continue;
+      if (name === 'class') node.className = value;
+      else if (name === 'text') node.textContent = value;
+      else if (PROPS.includes(name)) late.push([name, value]);
+      else if (typeof value === 'function') node.addEventListener(name.slice(2), value);
+      else node.setAttribute(name, value);
+    }
+    node.append(...kids.flat().filter((kid) => kid !== null && kid !== undefined && kid !== false));
+    for (const [name, value] of late) node[name] = value;
+    return node;
+  };
+  const s = (tag, attrs, ...kids) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attrs || {})) {
+      if (typeof value === 'function') node.addEventListener(name.slice(2), value);
+      else node.setAttribute(name, value);
+    }
+    node.append(...kids);
+    return node;
+  };
+  const button = (text, onclick, more) => h('button', Object.assign({type: 'button', class: 'quiet', text, onclick}, more || {}));
+
+  let lang = 'en';
+  try {
+    const kept = localStorage.getItem('pb.lang');
+    lang = kept === 'fr' || kept === 'en' ? kept : (navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+  } catch (error) {
+    lang = 'en';
+  }
+  const t = (key, values) => PB.say(lang, key, values);
+  const named = (family, code) => (PB.has('en', family + code) ? t(family + code) : String(code));
+
+  const state = {
+    session: null, tab: 'notes', idleTimeout: 900, idleLeft: 0, idleAt: 0, endAt: 0, drift: 0, deviceTime: '',
+    notes: {loaded: false, loading: false, error: '', all: [], truncated: false, folder: '', query: '', open: null, creating: null},
+    habits: {loaded: false, loading: false, error: '', days: 30, summary: null, metric: 'readiness', picked: null, day: null, noClock: false},
+    imp: {stage: 'pick', folder: 'Inbox', sub: '', error: ''},
+    exp: {scope: 'all', format: 'zip', stage: 'idle', days: 90, table: 'csv', error: ''},
+    kept: {loaded: false, loading: false, error: '', versions: [], total: 0, truncated: false, query: '', view: null},
+  };
+
+  // ---- small things ---------------------------------------------------------------
+  let toastTimer = 0;
+  const toast = (text) => {
+    $('toast').textContent = text;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      $('toast').textContent = '';
+    }, 7000);
+  };
+  // A question with two answers. Resolves true only on the named button.
+  const ask = (message, yes) => new Promise((resolve) => {
+    const box = $('ask');
+    if (typeof box.showModal !== 'function') {
+      resolve(window.confirm(message));
+      return;
+    }
+    const answer = (value) => {
+      box.close();
+      resolve(value);
+    };
+    box.replaceChildren(h('div', {class: 'stack'}, h('p', {text: message}),
+      h('div', {class: 'row'}, h('button', {type: 'button', class: 'main', id: 'ask-yes', text: yes, onclick: () => answer(true)}), button(t('c.cancel'), () => answer(false), {id: 'ask-no'}))));
+    box.oncancel = () => resolve(false);
+    box.showModal();
+  });
+  const download = (name, bytes, type) => {
+    const url = URL.createObjectURL(new Blob([bytes], {type}));
+    const link = h('a', {href: url, download: name, hidden: true});
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+  const dateText = (date, long) => new Intl.DateTimeFormat(lang === 'fr' ? 'fr-CA' : 'en-CA',
+    long ? {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'} : {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC'}).format(new Date(date + 'T00:00:00Z'));
+  const progressBar = (done, total) => h('div', {class: 'stack'}, h('progress', {max: String(Math.max(1, total)), value: done}), h('p', {class: 'soft', text: t('c.progress', {done, total})}));
+
+  // ---- talking to the reader --------------------------------------------------------
+  class ApiError extends Error {
+    constructor(status, code, data) {
+      super(code);
+      this.status = status;
+      this.code = code;
+      this.data = data || {};
+    }
+  }
+  let csrf = '';
+  let queue = Promise.resolve();
+  const send = async (method, route, body) => {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 30000);
+    const options = {method, credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: stop.signal, headers: {}};
+    if (method === 'POST') {
+      options.headers['Content-Type'] = 'application/json';
+      if (csrf) options.headers['X-PB-CSRF'] = csrf;
+      options.body = JSON.stringify(body || {});
+    }
+    let response = null;
+    try {
+      response = await fetch(API + route, options);
+    } catch (error) {
+      throw new ApiError(0, 'network');
+    } finally {
+      clearTimeout(timer);
+    }
+    let data = {};
+    try {
+      data = await response.json();
+    } catch (error) {
+      data = {};
+    }
+    if (!response.ok) {
+      const failure = new ApiError(response.status, typeof data.error === 'string' ? data.error : 'http', data);
+      if (response.status === 401 && state.session) signedOut(t('err.session_expired'));
+      throw failure;
+    }
+    if (method === 'POST' && state.session) {
+      state.idleLeft = state.idleTimeout;
+      state.idleAt = performance.now();
+    }
+    return data;
+  };
+  const line = (method, route, body) => {
+    const next = queue.then(() => send(method, route, body));
+    queue = next.catch(() => {});
+    return next;
+  };
+  const call = (route, body) => line('POST', route, body);
+  const errText = (error) => {
+    if (!(error instanceof ApiError)) return t('err.unknown', {detail: String((error && error.message) || error)});
+    if (error.code === 'invalid_note') return t('err.invalid_note', {why: named('v.', error.data.code)}) + (error.data.message ? ' (' + error.data.message + ')' : '');
+    if (error.code === 'wrong_code') return t('err.wrong_code', {n: error.data.attempts_left === undefined ? '?' : error.data.attempts_left});
+    return PB.has('en', 'err.' + error.code) ? t('err.' + error.code) : t('err.other', {code: error.code, status: error.status});
+  };
+  // Runs an action started by a click; whatever fails is said, never swallowed.
+  const act = (work) => async (...args) => {
+    try {
+      await work(...args);
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 401)) toast(errText(error));
+    }
+  };
+
+  // ---- session and chrome -------------------------------------------------------------
+  const show = (view) => {
+    for (const id of ['v-wait', 'v-signin', 'v-app']) $(id).hidden = id !== view;
+  };
+  const can = (feature) => {
+    const features = (state.session || {}).features;
+    return Array.isArray(features) ? features.includes(feature) : feature === 'notes' || feature === 'import';
+  };
+  const TABS = [['notes', 'notes'], ['habits', 'habits'], ['import', 'import'], ['export', 'notes'], ['history', 'history']];
+  const secondsLeft = () => Math.max(0, Math.min(state.idleLeft - (performance.now() - state.idleAt) / 1000, (state.endAt - performance.now()) / 1000));
+  const paintSession = () => {
+    const chip = $('session-left');
+    const small = $('dev-session');  // the same words, under the name, on a narrow screen
+    chip.hidden = !state.session;
+    small.hidden = !state.session;
+    if (!state.session) return;
+    const min = Math.ceil(secondsLeft() / 60);
+    chip.textContent = t(min <= 2 ? 'session.ending' : 'session.left', {min});
+    small.textContent = chip.textContent;
+    chip.className = min <= 2 ? 'chip strong' : 'chip';
+  };
+  const paintChrome = () => {
+    document.documentElement.lang = lang;
+    const device = (state.session || {}).device || {};
+    $('dev-name').textContent = device.name || 'Pocket Brain';
+    $('dev-sub').textContent = state.session ? t('chrome.sub', {firmware: device.firmware || '?'}) : t('chrome.portal');
+    $('lang').textContent = lang === 'en' ? 'FR' : 'EN';
+    $('lang').setAttribute('aria-label', t('lang.switch'));
+    $('signout').textContent = t('c.signout');
+    $('signout').hidden = !state.session;
+    const banners = [];
+    if (state.session && state.drift === null) banners.push(t('clock.notSet'));
+    else if (state.session && Math.abs(state.drift) > 5) banners.push(t('clock.drift', {reader: state.deviceTime.replace('T', ' '), here: state.browserTime}));
+    $('banners').replaceChildren(...banners.map((text) => h('p', {class: 'note', role: 'alert', text})));
+    $('tabs').replaceChildren(...TABS.filter(([, need]) => can(need)).map(([id]) => h('button', {type: 'button', role: 'tab', id: 'tab-' + id, 'aria-selected': String(state.tab === id), text: t('tab.' + id), onclick: () => go(id)})));
+    paintSession();
+  };
+  const noteTimes = (info) => {
+    const now = new Date();
+    state.idleLeft = info.idle_left_s;
+    state.idleAt = performance.now();
+    state.endAt = performance.now() + info.expires_in_s * 1000;
+    state.deviceTime = (info.device || {}).time || '';
+    state.drift = PB.clockDrift(state.deviceTime, now);
+    state.browserTime = PB.localStamp(now).slice(0, 16).replace('T', ' ');
+  };
+  const enter = (info) => {
+    state.session = info;
+    csrf = info.csrf;
+    noteTimes(info);
+    if (!TABS.some(([id, need]) => id === state.tab && can(need))) state.tab = 'notes';
+    $('v-signin').replaceChildren();  // the code typed does not stay in the page
+    paintChrome();
+    show('v-app');
+    paint();
+  };
+  const paintSignin = (info, message) => {
+    const input = h('input', {id: 'code', type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: '9', placeholder: 'XXXX-XXXX', 'aria-label': t('signin.code'),
+      oninput: () => {
+        input.value = PB.formatCode(input.value);
+      }});
+    $('v-signin').replaceChildren(h('form', {class: 'card stack', onsubmit: (event) => {
+      event.preventDefault();
+      login(input.value);
+    }},
+    h('h2', {text: t('signin.title')}), h('p', {text: t('signin.how')}), input, h('button', {type: 'submit', class: 'main', id: 'signin-go', text: t('signin.go')}),
+    h('p', {id: 'signin-note', role: 'status', text: message || ''}), h('p', {class: 'soft', id: 'signin-open', text: t(info.login_open ? 'signin.open' : 'signin.closed')}), h('p', {class: 'soft', text: t('signin.one')})));
+    state.signin = {info, message};
+    paintChrome();
+    show('v-signin');
+    input.focus();
+  };
+  const signedOut = (message) => {
+    state.session = null;
+    csrf = '';
+    paintSignin({login_open: false}, message);
+  };
+  const login = async (typed) => {
+    const code = PB.formatCode(typed);
+    const note = $('signin-note');
+    if (code.length !== 9) {
+      note.textContent = t('signin.short');
+      return;
+    }
+    note.textContent = t('signin.wait');
+    try {
+      const done = await call('session/login', {code, transport: 'cookie'});
+      csrf = done.csrf;
+      state.idleTimeout = done.idle_timeout_s || 900;
+      const info = await line('GET', 'session');
+      if (!info.authenticated) throw new ApiError(0, 'cookie');
+      enter(info);
+    } catch (error) {
+      csrf = '';
+      note.textContent = errText(error);
+    }
+  };
+  const boot = async () => {
+    paintChrome();
+    $('v-wait').textContent = t('c.wait');
+    const code = PB.codeFromHash(location.hash);
+    if (location.hash) history.replaceState(null, '', location.pathname);  // a code never stays in the address bar
+    let info = null;
+    try {
+      info = await line('GET', 'session');
+    } catch (error) {
+      $('v-wait').replaceChildren(h('div', {class: 'card stack'}, h('p', {text: t('signin.unreachable')}), h('button', {type: 'button', class: 'main', text: t('signin.retry'), onclick: boot})));
+      show('v-wait');
+      return;
+    }
+    if (info.authenticated) {
+      enter(info);
+      return;
+    }
+    paintSignin(info, '');
+    if (code) {
+      $('code').value = code;
+      login(code);
+    }
+  };
+  let polled = 0;
+  const tick = async () => {
+    if (!state.session || document.hidden) return;
+    paintSession();
+    if (secondsLeft() > 0 && performance.now() - polled < 60000) return;
+    polled = performance.now();
+    try {
+      const info = await line('GET', 'session');  // does not extend the session
+      if (!state.session) return;
+      if (!info.authenticated) signedOut(t('err.session_expired'));
+      else {
+        noteTimes(info);
+        paintSession();
+      }
+    } catch (error) {
+      // The reader is out of reach for now; the next action will say so.
+    }
+  };
+
+  // ---- notes ------------------------------------------------------------------------
+  const unsaved = () => {
+    const open = state.notes.open;
+    return !!open && (open.isNew ? open.draft !== '' : !PB.sameText(open.draft, open.content));
+  };
+  const leaveNote = async () => !unsaved() || ask(t('note.discard', {path: state.notes.open.path}), t('note.discardYes'));
+  const remember = (path, size) => {
+    const all = state.notes.all;
+    const found = all.find((note) => note.path === path);
+    if (found) found.size = size;
+    else {
+      all.push({path, size});
+      all.sort((a, b) => PB.byPath(a.path, b.path));
+    }
+  };
+  const loadNotes = async () => {
+    const notes = state.notes;
+    notes.loading = true;
+    notes.error = '';
+    try {
+      const all = [];
+      const page = ((state.session || {}).limits || {}).list_page || 500;
+      let after = null;
+      let truncated = false;
+      do {
+        const got = await call('notes/list', after ? {limit: page, after} : {limit: page});
+        all.push(...got.notes);
+        truncated = truncated || !!got.truncated;
+        after = got.next;
+      } while (after);
+      notes.all = all;
+      notes.truncated = truncated;
+    } catch (error) {
+      notes.error = errText(error);
+    }
+    notes.loading = false;
+    notes.loaded = true;
+    if (state.tab === 'notes') paint();
+  };
+  const openNote = act(async (path) => {
+    if (!(await leaveNote())) return;
+    try {
+      const got = await call('notes/read', {path});
+      state.notes.open = {path, content: got.content, draft: got.content, revision: got.revision, size: got.size, writable: got.writable, isNew: false, status: '', conflict: null};
+      state.notes.creating = null;
+    } catch (error) {
+      if (error.code === 'not_found') state.notes.loaded = false;
+      throw error;
+    } finally {
+      paint();
+    }
+  });
+  const conflictOf = (error, kind) => ({kind: error.code === 'exists' ? 'exists' : kind, gone: error.data.current_revision === null && error.code !== 'exists'});
+  const saveNote = act(async () => {
+    const open = state.notes.open;
+    const content = PB.fromEditor(open.draft, open.content);
+    try {
+      const done = await call('notes/write', open.isNew ? {path: open.path, content} : {path: open.path, content, base_revision: open.revision});
+      Object.assign(open, {content, draft: content, revision: done.revision, size: done.size, isNew: false, conflict: null,
+        status: t(done.unchanged ? 'note.unchanged' : done.created ? 'note.created' : done.previous_kept ? 'note.savedKept' : 'note.saved')});
+      remember(open.path, done.size);
+      state.kept.loaded = false;
+      if (PB.isHabitPath(open.path)) state.habits.loaded = false;
+    } catch (error) {
+      // A refusal replaces what the line said about the save before it.
+      open.status = '';
+      if (error.code === 'revision_mismatch' || error.code === 'exists') open.conflict = conflictOf(error, 'changed');
+      else open.status = errText(error);
+    }
+    paint();
+  });
+  const seeTheirs = act(async () => {
+    const open = state.notes.open;
+    open.conflict.theirs = (await call('notes/read', {path: open.path})).content;
+    paint();
+  });
+  const keepAsCopy = act(async () => {
+    const open = state.notes.open;
+    const copy = PB.copyPath(open.path, PB.localStamp(new Date()).slice(11, 19).replace(/:/g, ''));
+    const done = await call('notes/write', {path: copy, content: PB.fromEditor(open.draft, open.content)});
+    remember(copy, done.size);
+    toast(t('conflict.copied', {path: copy}));
+    const gone = open.conflict.gone;
+    state.notes.open = null;
+    if (gone) paint();
+    else await openNote(open.path);
+  });
+  const replaceTheirs = act(async () => {
+    const open = state.notes.open;
+    if (!(await ask(t('conflict.askReplace'), t(open.conflict.gone ? 'conflict.recreate' : 'conflict.replace')))) return;
+    const content = PB.fromEditor(open.draft, open.content);
+    const body = {path: open.path, content};
+    try {
+      body.base_revision = (await call('notes/read', {path: open.path})).revision;
+    } catch (error) {
+      if (error.code !== 'not_found') throw error;
+    }
+    const done = await call('notes/write', body);
+    Object.assign(open, {content, draft: content, revision: done.revision, size: done.size, isNew: false, conflict: null, status: t(done.previous_kept ? 'note.savedKept' : 'note.saved')});
+    remember(open.path, done.size);
+    state.kept.loaded = false;
+    paint();
+  });
+  const dropMine = act(async () => {
+    const open = state.notes.open;
+    if (!(await ask(t('conflict.askDrop'), t('conflict.drop')))) return;
+    state.notes.open = null;
+    await openNote(open.path);
+  });
+  const deleteNote = act(async () => {
+    const open = state.notes.open;
+    if (!(await ask(t('note.askDelete', {path: open.path}), t('note.delete')))) return;
+    try {
+      await call('notes/delete', {path: open.path, base_revision: open.revision});
+      state.notes.all = state.notes.all.filter((note) => note.path !== open.path);
+      state.notes.open = null;
+      state.kept.loaded = false;
+      if (PB.isHabitPath(open.path)) state.habits.loaded = false;
+      toast(t('note.deleted'));
+    } catch (error) {
+      open.status = '';
+      if (error.code === 'revision_mismatch') open.conflict = conflictOf(error, 'changed');
+      else open.status = errText(error);
+    }
+    paint();
+  });
+  const conflictBox = () => {
+    const conflict = state.notes.open.conflict;
+    return h('div', {class: 'note stack', id: 'conflict', role: 'alert'},
+      h('p', {text: t(conflict.gone ? 'conflict.gone' : conflict.kind === 'exists' ? 'conflict.exists' : 'conflict.changed')}),
+      h('div', {class: 'row'}, conflict.gone ? null : button(t('conflict.see'), seeTheirs, {id: 'conflict-see'}), button(t('conflict.copy'), keepAsCopy, {id: 'conflict-copy'}),
+        button(t(conflict.gone ? 'conflict.recreate' : 'conflict.replace'), replaceTheirs, {id: 'conflict-replace'}), conflict.gone ? null : button(t('conflict.drop'), dropMine, {id: 'conflict-drop'})),
+      conflict.theirs === undefined ? null : h('pre', {id: 'theirs', text: conflict.theirs}));
+  };
+  const editor = () => {
+    const open = state.notes.open;
+    const save = h('button', {type: 'button', class: 'main', id: 'note-save', text: t(open.isNew ? 'note.create' : 'note.save'), onclick: saveNote});
+    const revert = button(t('note.revert'), () => {
+      open.draft = open.content;
+      paint();
+    });
+    const sync = () => {
+      const dirty = open.isNew || !PB.sameText(open.draft, open.content);
+      save.disabled = !open.writable || !dirty;
+      revert.disabled = open.isNew || !dirty;
+    };
+    const area = h('textarea', {id: 'editor', spellcheck: 'false', 'aria-label': t('note.text'), readOnly: !open.writable, value: open.draft, oninput: () => {
+      open.draft = area.value;
+      sync();
+    }});
+    sync();
+    return [
+      h('div', {class: 'row'}, button(t('note.back'), act(async () => {
+        if (!(await leaveNote())) return;
+        state.notes.open = null;
+        paint();
+      }), {class: 'quiet back'}), h('h2', {class: 'grow mono', id: 'note-path', text: open.path})),
+      h('p', {class: 'soft', id: 'note-meta', text: (open.isNew ? t('note.isNew') : t('note.meta', {size: PB.sizeText(open.size), revision: open.revision.slice(0, 12)})) + (PB.isHabitPath(open.path) ? ' ' + t('note.habit') : '')}),
+      open.writable ? null : h('p', {class: 'note', text: t('note.readOnly')}),
+      open.conflict ? conflictBox() : null,
+      area,
+      h('div', {class: 'row'}, save, revert,
+        button(t('c.download'), () => download(open.path.slice(open.path.lastIndexOf('/') + 1), PB.utf8(PB.fromEditor(open.draft, open.content)), 'text/plain'), {id: 'note-download'}),
+        !open.isNew && can('history') ? button(t('note.versions'), () => {
+          state.kept.query = open.path;
+          go('history');
+        }, {id: 'note-versions'}) : null,
+        !open.isNew && can('delete') ? button(t('note.delete'), deleteNote, {id: 'note-delete'}) : null),
+      h('p', {class: 'soft', id: 'note-status', role: 'status', text: open.status || ''}),
+    ];
+  };
+  const createNote = () => {
+    const creating = state.notes.creating;
+    let name = creating.name.trim().replace(/^\/+/, '');
+    if (name && !/\.(md|json)$/.test(name)) name += '.md';
+    const path = creating.folder + '/' + name;
+    const why = name ? PB.pathError(path) : 'empty';
+    if (why) creating.error = t('path.' + why);
+    else if (state.notes.all.some((note) => PB.fold(note.path) === PB.fold(path))) creating.error = t('new.exists');
+    else {
+      state.notes.creating = null;
+      state.notes.open = {path, content: '', draft: '', revision: null, size: 0, writable: true, isNew: true, status: '', conflict: null};
+    }
+    paint();
+  };
+  const createForm = () => {
+    const creating = state.notes.creating;
+    const name = h('input', {type: 'text', id: 'new-name', autocomplete: 'off', placeholder: t('new.placeholder'), value: creating.name, oninput: () => {
+      creating.name = name.value;
+    }});
+    return h('form', {class: 'card stack', onsubmit: (event) => {
+      event.preventDefault();
+      createNote();
+    }},
+    h('h2', {text: t('notes.new')}),
+    h('label', {}, t('new.folder'), h('select', {id: 'new-folder', value: creating.folder, onchange: (event) => {
+      creating.folder = event.target.value;
+    }}, PB.FOLDERS.map((folder) => h('option', {value: folder, text: folder})))),
+    h('label', {}, t('new.name'), name), h('p', {class: 'soft', text: t('new.rules')}),
+    creating.error ? h('p', {class: 'note', id: 'new-error', role: 'alert', text: creating.error}) : null,
+    h('div', {class: 'row'}, h('button', {type: 'submit', class: 'main', id: 'new-go', text: t('new.go')}), button(t('c.cancel'), () => {
+      state.notes.creating = null;
+      paint();
+    })));
+  };
+  const paintNotes = () => {
+    const notes = state.notes;
+    if (!notes.loaded && !notes.loading) loadNotes();
+    const open = notes.open;
+    const list = h('div', {class: 'list', id: 'note-list'});
+    const count = h('span', {class: 'soft', id: 'note-count'});
+    const more = h('p', {class: 'soft'});
+    const fill = () => {
+      const found = PB.filterNotes(notes.all, notes.query, notes.folder);
+      count.textContent = notes.loading ? t('c.wait') : t('notes.count', {n: found.length, total: notes.all.length});
+      list.replaceChildren(...found.slice(0, 300).map((note) => {
+        const cut = note.path.lastIndexOf('/');
+        return h('button', {type: 'button', class: 'item', 'data-path': note.path, 'aria-current': String(!!open && open.path === note.path), onclick: () => openNote(note.path)},
+          h('span', {class: 'grow'}, note.path.slice(cut + 1), h('span', {class: 'where', text: note.path.slice(0, cut)})), h('span', {class: 'side', text: PB.sizeText(note.size)}));
+      }));
+      list.hidden = found.length === 0;
+      more.textContent = found.length > 300 ? t('notes.more', {n: found.length - 300}) : found.length || notes.loading ? '' : t(notes.all.length ? 'notes.none' : 'notes.empty');
+    };
+    fill();
+    const pick = h('div', {class: 'pick stack'},
+      h('div', {class: 'row'},
+        h('select', {class: 'grow', id: 'note-folder', 'aria-label': t('notes.folder'), value: notes.folder, onchange: (event) => {
+          notes.folder = event.target.value;
+          fill();
+        }}, h('option', {value: '', text: t('notes.all')}), PB.FOLDERS.map((name) => h('option', {value: name, text: name}))),
+        h('input', {class: 'grow', type: 'text', id: 'note-filter', placeholder: t('notes.filter'), 'aria-label': t('notes.filter'), value: notes.query, oninput: (event) => {
+          notes.query = event.target.value;
+          fill();
+        }})),
+      h('div', {class: 'row'}, h('button', {type: 'button', class: 'main', id: 'note-new', text: t('notes.new'), onclick: act(async () => {
+        if (!(await leaveNote())) return;
+        notes.open = null;
+        notes.creating = {folder: notes.folder || 'Inbox', name: '', error: ''};
+        paint();
+      })}), button(t('c.refresh'), () => {
+        notes.loaded = false;
+        paint();
+      }), count),
+      notes.error ? h('p', {class: 'note', role: 'alert', text: notes.error}) : null,
+      notes.truncated ? h('p', {class: 'note calm', text: t('notes.truncated')}) : null,
+      list, more);
+    const work = h('div', {class: 'work stack'}, notes.creating ? createForm() : open ? editor() : h('p', {class: 'soft', text: t('notes.choose')}));
+    return [h('div', {class: 'split' + (open || notes.creating ? ' open' : '')}, pick, work)];
+  };
+
+  // ---- Pocket Habit -------------------------------------------------------------------
+  const sleepText = (hours) => (hours <= 5 ? t('sleep.under') : hours >= 9 ? t('sleep.over') : t('sleep.hours', {n: hours}));
+  const habitText = (habit, value) => (!habit ? String(value) : habit.unit === 'minutes' ? t('unit.min', {n: value}) : habit.unit === 'yes/no' ? t(value ? 'c.yes' : 'c.no') : String(value));
+  const habitOf = (habits, key) => habits.find((habit) => habit.key === key);
+  const metricName = (id, habits) => {
+    if (!id.startsWith('habit:')) return t('f.' + id.replace('gauge:', ''));
+    const habit = habitOf(habits, id.slice(6));
+    return habit ? habit.label + ' (' + t('unit.' + habit.unit) + ')' : id.slice(6);
+  };
+  const metricValue = (id, value, habits) => (id.startsWith('habit:') ? habitText(habitOf(habits, id.slice(6)), value) : id === 'sleep_hours' ? sleepText(value) : id === 'readiness' ? String(value) : value + '/10');
+  const fieldName = (key, habits) => (key.startsWith('habit:') ? (habitOf(habits, key.slice(6)) || {label: key.slice(6)}).label : t('f.' + key));
+  const fieldValue = (key, value, habits) => {
+    if (value === null) return t('form.nothing');
+    if (key.startsWith('habit:')) return habitText(habitOf(habits, key.slice(6)), value);
+    if (key === 'pain_place') return named('place.', value);
+    if (key === 'kept') return named('pk.', value);
+    if (key === 'evening') return t(value ? 'c.yes' : 'c.no');
+    if (key === 'sleep_hours') return sleepText(value);
+    if (key === 'priority') return value === 'none' ? t('form.noPriority') : (habitOf(habits, value) || {label: value}).label;
+    return String(value);
+  };
+  const summaryOf = async (days, until) => {
+    try {
+      return await call('habits/summary', until ? {days, until} : {days});
+    } catch (error) {
+      if (error.code !== 'clock_not_set') throw error;
+      state.habits.noClock = true;
+      return call('habits/summary', {days, until: PB.localStamp(new Date()).slice(0, 10)});
+    }
+  };
+  const loadHabits = async () => {
+    const habits = state.habits;
+    habits.loading = true;
+    habits.error = '';
+    try {
+      habits.summary = await summaryOf(habits.days);
+      if (!PB.metrics(habits.summary).some((metric) => metric[0] === habits.metric)) habits.metric = 'readiness';
+      habits.picked = null;
+    } catch (error) {
+      habits.error = errText(error);
+    }
+    habits.loading = false;
+    habits.loaded = true;
+    if (state.tab === 'habits') paint();
+  };
+  // One bar a day: one colour, thin, round at the data end, square on the baseline.
+  const chart = (points, top, label, W, onPick) => {
+    const H = 190;
+    const left = 34;
+    const base = H - 24;
+    const slot = (W - left - 6) / points.length;
+    const width = Math.max(1, Math.min(24, slot - 2));
+    const svg = s('svg', {class: 'chart', viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'img', 'aria-label': label});
+    svg.append(s('line', {class: 'axis', x1: left, y1: 10, x2: W - 6, y2: 10, 'stroke-dasharray': '2 4'}), s('text', {x: left - 6, y: 14, 'text-anchor': 'end'}, String(top)), s('text', {x: left - 6, y: base + 4, 'text-anchor': 'end'}, '0'));
+    points.forEach((point, i) => {
+      const said = point.date + ': ' + (point.value === null ? t('habits.nothing') : point.text);
+      svg.append(s('rect', {class: 'hit', x: left + i * slot, y: 10, width: slot, height: base - 10, 'data-date': point.date, onmouseenter: () => onPick(point), onclick: () => onPick(point)}, s('title', {}, said)));
+    });
+    points.forEach((point, i) => {
+      if (point.value === null) return;
+      const x = left + i * slot + (slot - width) / 2;
+      const tall = Math.max(2, (Math.min(point.value, top) / top) * (base - 10));
+      const r = Math.min(4, width / 2, tall);
+      const y = base - tall;
+      svg.append(s('path', {class: 'mark', d: 'M' + x + ',' + base + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y + 'H' + (x + width - r) + 'Q' + (x + width) + ',' + y + ' ' + (x + width) + ',' + (y + r) + 'V' + base + 'Z'}));
+    });
+    svg.append(s('line', {class: 'axis', x1: left, y1: base, x2: W - 6, y2: base}), s('text', {x: left, y: H - 6}, points[0].date.slice(5)), s('text', {x: W - 6, y: H - 6, 'text-anchor': 'end'}, points[points.length - 1].date.slice(5)));
+    return svg;
+  };
+  const dayLine = (day, habits) => {
+    const parts = [];
+    if (day.checkins) parts.push(t(day.checkins === 1 ? 'habits.checkin1' : 'habits.checkins', {n: day.checkins}));
+    for (const key of ['readiness', 'sleep_hours', 'day_rating']) if (typeof day[key] === 'number') parts.push(t('f.' + key) + ' ' + metricValue(key, day[key], habits));
+    for (const habit of habits) if (typeof (day.habits || {})[habit.key] === 'number') parts.push(habit.label + ' ' + habitText(habit, day.habits[habit.key]));
+    return parts.join(' · ') || t('habits.nothing');
+  };
+  const openDay = act(async (date) => {
+    const data = await call('habits/day', {date});
+    const fields = data.day_note && data.day_note.readable ? data.day_note.fields : null;
+    const form = {values: {}, sleep_hours: '', pain: '', kept: '', day: '', pain_place: '', priority: '', evening: false};
+    if (fields) {
+      for (const [key, value] of Object.entries(fields.values || {})) form.values[key] = String(value);
+      for (const key of ['sleep_hours', 'pain', 'kept', 'day']) form[key] = typeof fields[key] === 'number' ? String(fields[key]) : '';
+      form.pain_place = fields.pain_place || '';
+      form.priority = fields.priority || '';
+      form.evening = !!fields.evening;
+    }
+    state.habits.day = {date, data, form, preview: null, status: ''};
+    paint();
+  });
+  const previewDay = act(async () => {
+    const day = state.habits.day;
+    const note = day.data.day_note;
+    const made = PB.dayFields(day.form, day.data.habits);
+    day.preview = null;
+    if (made.error) {
+      day.status = t(made.error[0] === 'value' ? 'form.badValue' : 'form.badAnswer', {name: made.error[0] === 'value' ? made.error[1] : t('f.' + made.error[1])});
+      paint();
+      return;
+    }
+    try {
+      const got = await call('habits/day/render', {date: day.date, base_revision: note ? note.revision : null, fields: made.fields});
+      day.preview = {path: got.path, content: got.content, same: got.same, changes: PB.dayChanges(note ? note.fields : null, made.fields)};
+      day.status = '';
+    } catch (error) {
+      if (error.code === 'revision_mismatch') {
+        toast(t('day.changed'));
+        await openDay(day.date);
+        return;
+      }
+      day.status = errText(error);
+    }
+    paint();
+  });
+  const saveDay = act(async () => {
+    const day = state.habits.day;
+    const note = day.data.day_note;
+    const body = {path: day.preview.path, content: day.preview.content};
+    if (note) body.base_revision = note.revision;
+    try {
+      await call('notes/write', body);
+    } catch (error) {
+      if (error.code !== 'revision_mismatch' && error.code !== 'exists') {
+        day.status = errText(error);
+        paint();
+        return;
+      }
+      toast(t('day.changed'));
+      await openDay(day.date);
+      return;
+    }
+    Object.assign(state.habits, {loaded: false});
+    state.notes.loaded = false;
+    state.kept.loaded = false;
+    if (state.notes.open && state.notes.open.path === day.preview.path && !unsaved()) state.notes.open = null;
+    toast(t(note ? 'day.savedKept' : 'day.saved'));
+    await openDay(day.date);
+  });
+  const dayView = () => {
+    const day = state.habits.day;
+    if (day.loading) return [h('h2', {text: t('day.title', {date: dateText(day.date, true)})}), h('p', {class: 'soft', text: t('c.wait')})];
+    const data = day.data;
+    const note = data.day_note;
+    const form = day.form;
+    const habits = data.habits;
+    const stale = () => {
+      if (!day.preview) return;
+      day.preview = null;
+      const box = $('day-preview');
+      if (box) box.remove();
+    };
+    const number = (label, name, low, high, read, write) => h('label', {}, label, h('input', {type: 'number', inputmode: 'numeric', min: String(low), max: String(high), 'data-field': name, value: read(), oninput: (event) => {
+      write(event.target.value);
+      stale();
+    }}));
+    const choice = (label, name, options, read, write) => h('label', {}, label, h('select', {'data-field': name, value: read(), onchange: (event) => {
+      write(event.target.value);
+      stale();
+    }}, h('option', {value: '', text: t('form.blank')}), options.map(([value, text]) => h('option', {value, text}))));
+    const keys = habits.map((habit) => habit.key).concat(Object.keys(form.values).filter((key) => !habitOf(habits, key)));
+    const valueOf = (key) => () => form.values[key] || '';
+    const setValue = (key) => (value) => {
+      form.values[key] = value;
+    };
+    const inputs = keys.map((key) => {
+      const habit = habitOf(habits, key);
+      if (habit && habit.unit === 'yes/no') return choice(habit.label, 'habit:' + key, [['0', t('c.no')], ['1', t('c.yes')]], valueOf(key), setValue(key));
+      return number(habit ? habit.label + ' (' + t('unit.' + habit.unit) + ')' : key + ' ' + t('form.old'), 'habit:' + key, 0, habit && habit.unit === 'count' ? 99 : 1440, valueOf(key), setValue(key));
+    });
+    const answer = (name) => [() => form[name], (value) => {
+      form[name] = value;
+    }];
+    const priorities = [['none', t('form.noPriority')]].concat(habits.map((habit) => [habit.key, habit.label]));
+    if (form.priority && !priorities.some(([value]) => value === form.priority)) priorities.push([form.priority, form.priority]);
+    const answers = [
+      choice(t('f.sleepInput'), 'sleep_hours', [['5', t('sleep.under')], ['6', t('sleep.hours', {n: 6})], ['7', t('sleep.hours', {n: 7})], ['8', t('sleep.hours', {n: 8})], ['9', t('sleep.over')]], ...answer('sleep_hours')),
+      choice(t('f.pain_place'), 'pain_place', ['none', 'head', 'back', 'neck', 'joints', 'other'].map((place) => [place, t('place.' + place)]), ...answer('pain_place')),
+      number(t('f.painInput'), 'pain', 0, 10, ...answer('pain')),
+      choice(t('f.priority'), 'priority', priorities, ...answer('priority')),
+      choice(t('f.kept'), 'kept', [['0', t('pk.0')], ['1', t('pk.1')], ['2', t('pk.2')]], ...answer('kept')),
+      number(t('f.day'), 'day', 1, 10, ...answer('day')),
+    ];
+    const entryLine = (entry) => {
+      if (!entry.ok) return t('day.unreadable') + (entry.message ? ' ' + entry.message : '');
+      if (entry.kind === 'habit-day') return t('day.below');
+      const said = Object.entries(entry.values || {}).map(([key, value]) => (habitOf(habits, key) ? habitOf(habits, key).label + ' ' + habitText(habitOf(habits, key), value) : named('f.', key) + ' ' + value));
+      return said.join(' · ') + (entry.source ? ' (' + entry.source + ')' : '');
+    };
+    const preview = day.preview;
+    const sessions = note && note.readable ? note.fields.sessions.length : 0;
+    return [
+      h('div', {class: 'row'}, button(t('day.history'), () => {
+        state.habits.day = null;
+        paint();
+      }, {id: 'day-back'}), button(t('day.prev'), () => openDay(PB.addDays(day.date, -1))), button(t('day.next'), () => openDay(PB.addDays(day.date, 1)))),
+      h('h2', {id: 'day-title', text: t('day.title', {date: dateText(day.date, true)})}),
+      h('div', {class: 'stack'}, h('h3', {text: t('day.entries')}),
+        data.entries.length === 0 ? h('p', {class: 'soft', text: t('day.noEntries')}) : h('div', {class: 'list', id: 'day-entries'}, data.entries.map((entry) => h('div', {class: 'item', 'data-path': entry.path},
+          h('span', {class: 'grow'}, (entry.time ? entry.time + ' · ' : '') + named('kind.', entry.kind), h('span', {class: 'where', text: entryLine(entry)})),
+          button(t('day.open'), () => {
+            state.tab = 'notes';
+            paintChrome();
+            openNote(entry.path);
+          }))))),
+      h('div', {class: 'card stack', id: 'day-form'}, h('h3', {text: t('day.correct')}),
+        note && !note.readable ? h('p', {class: 'note', text: t('day.broken')}) : [
+          h('p', {class: 'soft', text: t(note ? 'day.how' : 'day.createNote')}),
+          h('div', {class: 'fields'}, inputs),
+          h('div', {class: 'fields'}, answers),
+          h('label', {class: 'tick'}, h('input', {type: 'checkbox', 'data-field': 'evening', checked: form.evening, onchange: (event) => {
+            form.evening = event.target.checked;
+            stale();
+          }}), t('f.evening')),
+          sessions ? h('p', {class: 'soft', text: t('day.sessions', {n: sessions})}) : null,
+          note && note.readable && note.fields.running ? h('p', {class: 'note calm', text: t('day.running')}) : null,
+          h('div', {class: 'row'}, h('button', {type: 'button', class: 'main', id: 'day-preview-go', text: t('day.preview'), onclick: previewDay})),
+          day.status ? h('p', {class: 'note', id: 'day-status', role: 'alert', text: day.status}) : null,
+          !preview ? null : h('div', {class: 'stack', id: 'day-preview'},
+            h('h3', {text: t('day.changes')}),
+            preview.same || preview.changes.length === 0 ? h('p', {class: 'note calm', id: 'day-same', text: t('day.noChange')}) : h('div', {class: 'scroll'}, h('table', {id: 'day-changes'},
+              h('tr', {}, h('th', {text: t('day.field')}), h('th', {text: t('day.before')}), h('th', {text: t('day.after')})),
+              preview.changes.map(([key, before, after]) => h('tr', {'data-key': key}, h('td', {text: fieldName(key, habits)}), h('td', {text: fieldValue(key, before, habits)}), h('td', {text: fieldValue(key, after, habits)}))))),
+            h('h3', {text: t('day.willSave')}), h('pre', {id: 'day-text', text: preview.content}),
+            preview.same ? null : h('div', {class: 'row'}, h('button', {type: 'button', class: 'main', id: 'day-save', text: t('day.save'), onclick: saveDay}))),
+        ]),
+    ];
+  };
+  const paintHabits = () => {
+    const habits = state.habits;
+    if (habits.day) return dayView();
+    if (!habits.loaded && !habits.loading) loadHabits();
+    const summary = habits.summary;
+    const ranges = h('div', {class: 'row'}, [7, 30, 90].map((days) => button(t('habits.days', {n: days}), () => {
+      habits.days = days;
+      habits.loaded = false;
+      paint();
+    }, {'aria-pressed': String(habits.days === days), 'data-days': String(days)})));
+    if (!summary) return [ranges, h('p', {class: habits.error ? 'note' : 'soft', text: habits.error || t('c.wait')})];
+    const points = PB.series(summary, habits.metric).map((point) => Object.assign(point, {text: point.value === null ? '' : metricValue(habits.metric, point.value, summary.habits)}));
+    const valued = points.filter((point) => point.value !== null);
+    const unit = (habitOf(summary.habits, habits.metric.slice(6)) || {}).unit;
+    const readout = h('p', {class: 'soft', id: 'habit-readout'});
+    const pick = (point) => {
+      habits.picked = point ? point.date : null;
+      readout.replaceChildren(point ? dateText(point.date) + ' · ' + (point.value === null ? t('habits.nothing') : point.text) + '  ' : t('habits.range', {from: summary.from, to: summary.to, n: valued.length, total: points.length}),
+        point ? h('button', {type: 'button', class: 'link', text: t('habits.open'), onclick: () => openDay(point.date)}) : '');
+    };
+    pick(points.find((point) => point.date === habits.picked) || null);
+    const noted = (day) => !!day.checkins || Object.keys(day.habits || {}).length > 0 || ['sleep_hours', 'day_rating', 'pain', 'pain_place', 'priority'].some((key) => day[key] !== undefined && day[key] !== null);
+    const listed = summary.days.filter((day) => habits.all || noted(day));
+    const quiet = summary.days.length - summary.days.filter(noted).length;
+    return [
+      h('div', {class: 'row'}, ranges, h('select', {class: 'grow', id: 'habit-metric', 'aria-label': t('habits.metric'), value: habits.metric, onchange: (event) => {
+        habits.metric = event.target.value;
+        habits.picked = null;
+        paint();
+      }}, PB.metrics(summary).map(([id]) => h('option', {value: id, text: metricName(id, summary.habits)})))),
+      habits.error ? h('p', {class: 'note', role: 'alert', text: habits.error}) : null,
+      habits.noClock ? h('p', {class: 'note calm', text: t('habits.noClock')}) : null,
+      h('div', {class: 'card stack'}, h('h3', {id: 'habit-title', text: metricName(habits.metric, summary.habits)}), readout,
+        // Drawn at the width it is shown at, so that its text keeps its size on a phone.
+        chart(points, PB.scaleTop(habits.metric, unit, Math.max(0, ...valued.map((point) => point.value))), metricName(habits.metric, summary.habits), Math.max(280, Math.min(1000, ($('panel').clientWidth || 640) - 32)), pick),
+        h('p', {class: 'soft', text: t('habits.hint')})),
+      quiet < summary.days.length ? null : h('p', {class: 'soft', text: t('habits.none')}),
+      listed.length === 0 ? null : h('div', {class: 'list', id: 'habit-days'}, listed.slice().reverse().map((day) => h('button', {type: 'button', class: 'item', 'data-date': day.date, onclick: () => openDay(day.date)},
+        h('span', {class: 'grow'}, dateText(day.date), h('span', {class: 'where', text: dayLine(day, summary.habits)})), h('span', {class: 'side', text: '›'})))),
+      quiet === 0 ? null : h('p', {class: 'soft', id: 'habit-quiet'}, habits.all ? '' : t('habits.quiet', {n: quiet}) + '  ', h('button', {type: 'button', class: 'link', id: 'habit-all', text: t(habits.all ? 'habits.showSome' : 'habits.showAll'), onclick: () => {
+        habits.all = !habits.all;
+        paint();
+      }})),
+    ];
+  };
+
+  // ---- import ---------------------------------------------------------------------------
+  const analyze = act(async (chosen) => {
+    const imp = state.imp;
+    const files = Array.from(chosen);
+    if (files.length === 0) return;
+    Object.assign(imp, {error: '', stage: 'checking', stop: false, done: 0, total: 0});
+    paint();
+    const fail = (text) => {
+      Object.assign(imp, {stage: 'pick', error: text});
+      paint();
+    };
+    if (files.reduce((sum, file) => sum + file.size, 0) > 64 * 1024 * 1024) return fail(t('import.tooBig'));
+    const loaded = [];
+    for (const file of files) loaded.push({name: file.name, bytes: new Uint8Array(await file.arrayBuffer())});
+    const archives = loaded.filter((file) => PB.isArchive(file.name, file.bytes));
+    if (archives.length > 1 || (archives.length === 1 && loaded.length > 1)) return fail(t('import.oneArchive'));
+    let read = null;
+    if (archives.length === 1) {
+      read = PB.readArchive(archives[0].bytes);
+      if (read.report.archive !== 'ok') return fail(named('v.', read.report.archive));
+      imp.source = t(read.report.container === 'zip' ? 'import.fromZip' : 'import.fromJson', {name: archives[0].name, n: read.report.notes.length});
+    } else {
+      const folder = imp.folder + (imp.sub.trim() ? '/' + imp.sub.trim().replace(/^\/+|\/+$/g, '') : '');
+      read = PB.readLoose(loaded.map((file) => ({path: folder + '/' + file.name, bytes: file.bytes})));
+      imp.source = t('import.fromFiles', {n: loaded.length, folder});
+    }
+    if (read.report.notes.length === 0) return fail(t('import.nothing'));
+    const limit = ((state.session || {}).limits || {}).note_bytes || 65536;
+    const checks = new Map();
+    imp.total = read.contents.size;
+    for (const [path, bytes] of read.contents) {
+      if (imp.stop || !state.session) return fail('');
+      if (bytes.length > limit) checks.set(path, {ok: false, code: 'too_large'});
+      else {
+        try {
+          checks.set(path, await call('import/check', {path, content: PB.text(bytes)}));
+        } catch (error) {
+          if (error.status === 401) return undefined;
+          checks.set(path, {ok: false, code: error.code === 'too_large' ? 'too_large' : 'invalid_note', message: errText(error)});
+        }
+      }
+      imp.done++;
+      const bar = $('import-progress');
+      if (bar) bar.replaceChildren(progressBar(imp.done, imp.total));
+    }
+    const rows = PB.planRows(read.report, checks);
+    Object.assign(imp, {stage: 'preview', report: read.report, contents: read.contents, rows, ticks: PB.defaultTicks(rows), withHabits: false});
+    paint();
+    return undefined;
+  });
+  const runImport = act(async () => {
+    const imp = state.imp;
+    const writes = PB.planWrites(imp.rows, imp.ticks, imp.withHabits);
+    Object.assign(imp, {stage: 'writing', stop: false, done: 0, total: writes.length, results: []});
+    paint();
+    for (const row of writes) {
+      if (imp.stop || !state.session) break;
+      const body = {path: row.path, content: PB.text(imp.contents.get(row.path))};
+      if (row.base) body.base_revision = row.base;
+      try {
+        const done = await call('notes/write', body);
+        imp.results.push({path: row.path, result: done.unchanged ? 'unchanged' : done.created ? 'created' : 'replaced'});
+      } catch (error) {
+        if (error.status === 401) break;
+        imp.results.push({path: row.path, result: error.code === 'exists' || error.code === 'revision_mismatch' ? 'changed' : 'failed', detail: errText(error)});
+      }
+      imp.done++;
+      const bar = $('import-progress');
+      if (bar) bar.replaceChildren(progressBar(imp.done, imp.total));
+    }
+    imp.stage = 'done';
+    state.notes.loaded = false;
+    state.habits.loaded = false;
+    state.kept.loaded = false;
+    paint();
+  });
+  const paintImport = () => {
+    const imp = state.imp;
+    const again = () => {
+      Object.assign(imp, {stage: 'pick', error: '', report: null, contents: null, rows: null, results: null});
+      paint();
+    };
+    if (imp.stage === 'checking' || imp.stage === 'writing') {
+      return [h('h2', {text: t(imp.stage === 'checking' ? 'import.check' : 'import.title')}), h('p', {class: 'soft', text: t(imp.stage === 'checking' ? 'import.checking' : 'import.writing')}),
+        h('div', {id: 'import-progress'}, progressBar(imp.done, imp.total)), h('div', {class: 'row'}, button(t('c.stop'), () => {
+          imp.stop = true;
+        }, {id: 'import-stop'}))];
+    }
+    if (imp.stage === 'done') {
+      const count = (result) => imp.results.filter((item) => item.result === result).length;
+      const failed = imp.results.filter((item) => item.result === 'failed' || item.result === 'changed');
+      const lines = [['created', 'import.created'], ['replaced', 'import.replaced'], ['unchanged', 'import.unchangedN'], ['changed', 'import.changedN'], ['failed', 'import.failedN']].filter(([result]) => count(result) > 0);
+      return [h('h2', {text: t('import.done')}),
+        h('div', {class: 'card stack', id: 'import-result'}, lines.map(([result, key]) => h('p', {'data-result': result, text: t(key, {n: count(result)})})),
+          imp.total > imp.results.length ? h('p', {class: 'note', text: t('import.stopped', {n: imp.total - imp.results.length})}) : null),
+        failed.length ? h('div', {class: 'list'}, failed.map((item) => h('div', {class: 'item'}, h('span', {class: 'grow mono'}, item.path, h('span', {class: 'where', text: item.detail || ''}))))) : null,
+        h('div', {class: 'row'}, h('button', {type: 'button', class: 'main', id: 'import-again', text: t('import.again'), onclick: again}))];
+    }
+    if (imp.stage === 'preview') {
+      const counts = PB.countRows(imp.rows);
+      const order = {refused: 0, differs: 1, unchecked: 2, new: 3, same: 4};
+      const rows = imp.rows.slice().sort((a, b) => order[a.state] - order[b.state] || PB.byPath(a.path, b.path));
+      const go = h('button', {type: 'button', class: 'main', id: 'import-go', onclick: runImport});
+      const sync = () => {
+        const n = PB.planWrites(imp.rows, imp.ticks, imp.withHabits).length;
+        go.textContent = t(n === 1 ? 'import.go1' : 'import.go', {n});
+        go.disabled = n === 0;
+      };
+      sync();
+      const detail = (row) => {
+        if (row.state === 'refused') {
+          const why = PB.has('en', 'path.' + row.message) ? t('path.' + row.message) : row.message;
+          return named('v.', row.reason) + (why ? ' — ' + why : '');
+        }
+        const said = [named('kind.', row.kind)].concat(row.warnings.map((text) => t('import.warn', {text})));
+        if (row.habit && !imp.withHabits && row.state !== 'same') said.push(t('import.skipHabit'));
+        return said.join(' · ');
+      };
+      const differing = imp.rows.filter((row) => row.state === 'differs');
+      const allTicked = differing.length > 0 && differing.every((row) => imp.ticks.has(row.path));
+      return [h('h2', {text: t('import.check')}),
+        h('p', {id: 'import-source', text: imp.source}),
+        imp.report.container === 'files' ? null : h('p', {class: 'note calm', id: 'import-trust', text: t(imp.report.manifest ? 'import.verified' : 'import.unverified')}),
+        imp.report.manifest && !imp.report.complete ? h('p', {class: 'note', text: t('import.incomplete')}) : null,
+        imp.report.ignored.length ? h('details', {}, h('summary', {text: t('import.ignored', {n: imp.report.ignored.length})}), h('pre', {text: imp.report.ignored.slice(0, 200).join('\n')})) : null,
+        h('div', {class: 'row', id: 'import-counts'}, ['new', 'differs', 'same', 'refused'].map((key) => h('span', {class: 'chip' + (counts[key] && (key === 'differs' || key === 'refused') ? ' strong' : ''), 'data-state': key, text: t('state.' + key) + ' ' + counts[key]}))),
+        counts.habit ? h('label', {class: 'tick'}, h('input', {type: 'checkbox', id: 'import-habits', checked: imp.withHabits, onchange: (event) => {
+          imp.withHabits = event.target.checked;
+          paint();
+        }}), t('import.habits', {n: counts.habit})) : null,
+        differing.length ? h('div', {class: 'row'}, h('button', {type: 'button', class: 'link', id: 'import-tick-all', text: t(allTicked ? 'import.untickAll' : 'import.tickAll'), onclick: () => {
+          for (const row of differing) {
+            if (allTicked) imp.ticks.delete(row.path);
+            else imp.ticks.add(row.path);
+          }
+          paint();
+        }})) : null,
+        h('div', {class: 'list', id: 'import-rows'}, rows.slice(0, 800).map((row) => {
+          const open = (row.state === 'new' || row.state === 'differs') && (imp.withHabits || !row.habit);
+          return h('label', {class: 'item', 'data-path': row.path, 'data-state': row.state},
+            h('input', {type: 'checkbox', disabled: !open, checked: open && imp.ticks.has(row.path), onchange: (event) => {
+              if (event.target.checked) imp.ticks.add(row.path);
+              else imp.ticks.delete(row.path);
+              sync();
+            }}),
+            h('span', {class: 'grow mono'}, row.path, h('span', {class: 'where', text: detail(row)})), h('span', {class: 'side', text: t('state.' + row.state)}));
+        })),
+        rows.length > 800 ? h('p', {class: 'soft', text: t('import.hidden', {n: rows.length - 800})}) : null,
+        h('p', {class: 'soft', text: t('import.rule')}),
+        h('div', {class: 'row'}, go, button(t('c.cancel'), again, {id: 'import-cancel'}))];
+    }
+    return [h('h2', {text: t('import.title')}), h('p', {class: 'soft', text: t('import.how')}),
+      h('label', {}, t('import.files'), h('input', {type: 'file', id: 'import-files', multiple: true, accept: '.md,.json,.zip,text/markdown,application/json,application/zip', onchange: (event) => analyze(event.target.files)})),
+      h('div', {class: 'row'},
+        h('label', {class: 'grow'}, t('import.dest'), h('select', {id: 'import-folder', value: imp.folder, onchange: (event) => {
+          imp.folder = event.target.value;
+        }}, PB.FOLDERS.map((folder) => h('option', {value: folder, text: folder})))),
+        h('label', {class: 'grow'}, t('import.sub'), h('input', {type: 'text', id: 'import-sub', autocomplete: 'off', value: imp.sub, oninput: (event) => {
+          imp.sub = event.target.value;
+        }}))),
+      imp.error ? h('p', {class: 'note', id: 'import-error', role: 'alert', text: imp.error}) : null];
+  };
+
+  // ---- export ---------------------------------------------------------------------------
+  const runExport = act(async () => {
+    const exp = state.exp;
+    Object.assign(exp, {stage: 'running', stop: false, done: 0, total: 0, error: '', result: null, phase: 'export.listing'});
+    paint();
+    const finish = (error) => {
+      Object.assign(exp, {stage: 'idle', error});
+      paint();
+    };
+    const folder = PB.FOLDERS.includes(exp.scope) ? exp.scope : exp.scope === 'habits' ? 'Areas' : '';
+    const page = ((state.session || {}).limits || {}).list_page || 500;
+    const paths = [];
+    const skipped = [];
+    let after = null;
+    let truncated = false;
+    do {
+      const body = {limit: page};
+      if (folder) body.folder = folder;
+      if (after) body.after = after;
+      const got = await call('notes/list', body);
+      paths.push(...got.notes.map((note) => note.path).filter((path) => (exp.scope !== 'habits' || PB.isHabitPath(path)) && (exp.scope !== 'notes' || !PB.isHabitPath(path))));
+      truncated = truncated || !!got.truncated;
+      after = got.next;
+    } while (after && !exp.stop);
+    if (exp.stop) return finish(t('export.stopped'));
+    if (paths.length === 0) return finish(t('export.empty'));
+    Object.assign(exp, {phase: 'export.reading', total: paths.length});
+    paint();
+    const notes = new Map();
+    for (const path of paths) {
+      if (exp.stop || !state.session) return finish(t('export.stopped'));
+      try {
+        const note = await call('notes/read', {path});
+        const bytes = PB.utf8(note.content);
+        if (bytes.length !== note.size || PB.sha256(bytes) !== note.revision) skipped.push({path, reason: 'changed'});
+        else notes.set(path, bytes);
+      } catch (error) {
+        if (error.status === 401) return undefined;
+        if (error.code === 'network') throw error;
+        skipped.push({path, reason: ['too_large', 'not_text', 'not_found'].includes(error.code) ? error.code : 'read_error'});
+      }
+      exp.done++;
+      const bar = $('export-progress');
+      if (bar) bar.replaceChildren(progressBar(exp.done, exp.total));
+    }
+    if (truncated) skipped.push({path: '', reason: 'not_listed'});
+    const stamp = PB.localStamp(new Date());
+    const device = (state.session || {}).device || {};
+    const about = {exportedAt: stamp, device: {name: device.name || '', firmware: device.firmware || ''}, scope: exp.scope};
+    const data = exp.format === 'zip' ? PB.writeArchive(notes, skipped, about) : PB.writeBundle(notes, skipped, about);
+    // Read the file back before handing it over: what is downloaded has been checked.
+    const back = PB.readArchive(data);
+    if (back.report.archive !== 'ok' || back.contents.size !== notes.size || back.report.notes.some((note) => note.verdict !== 'ok')) return finish(t('export.selfCheck'));
+    const name = PB.exportName('export', stamp, exp.format === 'zip' ? 'zip' : 'json');
+    Object.assign(exp, {stage: 'done', result: {name, data, count: notes.size, skipped, type: exp.format === 'zip' ? 'application/zip' : 'application/json'}});
+    paint();
+    download(name, data, exp.result.type);
+    return undefined;
+  });
+  const exportHabits = act(async () => {
+    const exp = state.exp;
+    const parts = [];
+    let until = '';
+    for (let left = exp.days; left > 0; left -= 90) {
+      const got = await summaryOf(Math.min(90, left), until);
+      parts.unshift(got);
+      until = PB.addDays(got.from, -1);
+    }
+    const stamp = PB.localStamp(new Date());
+    const last = parts[parts.length - 1];
+    const whole = {format: 'pocket-brain-habits/1', exported_at: stamp, from: parts[0].from, to: last.to, habits: last.habits, gauges: last.gauges, days: parts.flatMap((part) => part.days)};
+    if (exp.table === 'csv') download(PB.exportName('habits', stamp, 'csv'), PB.utf8(PB.habitsCsv(whole)), 'text/csv');
+    else download(PB.exportName('habits', stamp, 'json'), PB.utf8(JSON.stringify(whole, null, 2) + '\n'), 'application/json');
+  });
+  const paintExport = () => {
+    const exp = state.exp;
+    const radio = (group, value, text, read, write) => h('label', {class: 'tick'}, h('input', {type: 'radio', name: group, value, checked: read() === value, onchange: () => write(value)}), text);
+    const running = exp.stage === 'running';
+    const result = exp.result;
+    const out = [h('h2', {text: t('export.title')}), h('p', {class: 'soft', text: t('export.how')}),
+      h('div', {class: 'card stack'},
+        h('label', {}, t('export.scope'), h('select', {id: 'export-scope', value: exp.scope, disabled: running, onchange: (event) => {
+          exp.scope = event.target.value;
+        }}, h('option', {value: 'all', text: t('export.all')}), h('option', {value: 'notes', text: t('export.noHabits')}), PB.FOLDERS.map((folder) => h('option', {value: folder, text: folder})), h('option', {value: 'habits', text: t('export.habitsOnly')}))),
+        h('div', {role: 'radiogroup', 'aria-label': t('export.format')}, radio('export-format', 'zip', t('export.zip'), () => exp.format, (value) => {
+          exp.format = value;
+        }), radio('export-format', 'json', t('export.json'), () => exp.format, (value) => {
+          exp.format = value;
+        })),
+        running ? [h('p', {class: 'soft', text: t(exp.phase)}), h('div', {id: 'export-progress'}, progressBar(exp.done, exp.total)), h('div', {class: 'row'}, button(t('c.stop'), () => {
+          exp.stop = true;
+        }, {id: 'export-stop'}))] : h('div', {class: 'row'}, h('button', {type: 'button', class: 'main', id: 'export-go', text: t('export.go'), onclick: runExport})),
+        exp.error ? h('p', {class: 'note', id: 'export-error', role: 'alert', text: exp.error}) : null,
+        !result || running ? null : h('div', {class: 'stack', id: 'export-result'},
+          h('p', {text: t('export.done', {n: result.count, size: PB.sizeText(result.data.length), name: result.name})}),
+          h('p', {class: 'note calm', 'data-complete': String(result.skipped.length === 0), text: result.skipped.length ? t('export.partial', {n: result.skipped.length}) : t('export.complete')}),
+          result.skipped.length ? h('details', {open: true}, h('summary', {text: t('export.skipped')}), h('div', {class: 'list'}, result.skipped.map((item) => h('div', {class: 'item'}, h('span', {class: 'grow mono'}, item.path, h('span', {class: 'where', text: named('export.skip.', item.reason)})))))) : null,
+          h('p', {class: 'soft', text: t('export.checked')}),
+          h('div', {class: 'row'}, button(t('c.download'), () => download(result.name, result.data, result.type), {id: 'export-again'}))))];
+    if (can('habits')) {
+      out.push(h('div', {class: 'card stack'}, h('h3', {text: t('export.habits')}), h('p', {class: 'soft', text: t('export.habitsHow')}),
+        h('div', {class: 'row'},
+          h('label', {class: 'grow'}, t('export.period'), h('select', {id: 'export-days', value: String(exp.days), onchange: (event) => {
+            exp.days = +event.target.value;
+          }}, [30, 90, 180, 365].map((days) => h('option', {value: String(days), text: t('habits.days', {n: days})})))),
+          h('label', {class: 'grow'}, t('export.table'), h('select', {id: 'export-table', value: exp.table, onchange: (event) => {
+            exp.table = event.target.value;
+          }}, h('option', {value: 'csv', text: t('export.csv')}), h('option', {value: 'json', text: t('export.tableJson')})))),
+        h('div', {class: 'row'}, h('button', {type: 'button', class: 'main', id: 'export-habits', text: t('export.habitsGo'), onclick: exportHabits}))));
+    }
+    return out;
+  };
+
+  // ---- kept versions ----------------------------------------------------------------------
+  const loadKept = async () => {
+    const kept = state.kept;
+    kept.loading = true;
+    kept.error = '';
+    try {
+      const got = await call('history/list', {});
+      Object.assign(kept, {versions: got.versions, total: got.total, truncated: !!got.truncated});
+    } catch (error) {
+      kept.error = errText(error);
+    }
+    kept.loading = false;
+    kept.loaded = true;
+    if (state.tab === 'history') paint();
+  };
+  const viewKept = act(async (id) => {
+    state.kept.view = await call('history/read', {id});
+    paint();
+  });
+  const restoreKept = act(async (id) => {
+    const kept = state.kept.view && state.kept.view.id === id ? state.kept.view : await call('history/read', {id});
+    let current = null;
+    try {
+      current = await call('notes/read', {path: kept.path});
+    } catch (error) {
+      if (error.code !== 'not_found') throw error;
+    }
+    if (current && current.revision === kept.revision) {
+      toast(t('hist.already'));
+      return;
+    }
+    if (!(await ask(t(current ? 'hist.askReplace' : 'hist.askCreate', {path: kept.path}), t('hist.restore')))) return;
+    const body = {path: kept.path, content: kept.content};
+    if (current) body.base_revision = current.revision;
+    await call('notes/write', body);
+    toast(t('hist.restored'));
+    state.notes.loaded = false;
+    state.habits.loaded = false;
+    if (state.notes.open && state.notes.open.path === kept.path && !unsaved()) state.notes.open = null;
+    state.kept.loaded = false;
+    paint();
+  });
+  const paintKept = () => {
+    const kept = state.kept;
+    if (!kept.loaded && !kept.loading) loadKept();
+    const list = h('div', {class: 'list', id: 'kept-list'});
+    const count = h('p', {class: 'soft', id: 'kept-count'});
+    const fill = () => {
+      const words = kept.query.toLowerCase().split(/\s+/).filter(Boolean);
+      const found = kept.versions.filter((version) => words.every((word) => version.path.toLowerCase().includes(word)));
+      list.replaceChildren(...found.slice(0, 300).map((version) => h('div', {class: 'item', 'data-id': version.id},
+        h('span', {class: 'grow mono'}, version.path, h('span', {class: 'where', text: t('hist.meta', {origin: t('hist.' + version.origin), revision: version.revision_prefix, size: PB.sizeText(version.size)})})),
+        button(t('hist.view'), () => viewKept(version.id), {'data-do': 'view'}), button(t('hist.restore'), () => restoreKept(version.id), {'data-do': 'restore'}))));
+      list.hidden = found.length === 0;
+      count.textContent = kept.loading ? t('c.wait') : found.length ? t('hist.count', {n: found.length}) + (kept.truncated ? ' ' + t('hist.truncated') : '') : t(kept.versions.length ? 'hist.noMatch' : 'hist.none');
+    };
+    fill();
+    const view = kept.view;
+    return [h('h2', {text: t('hist.title')}), h('p', {class: 'soft', text: t('hist.how')}),
+      h('div', {class: 'row'}, h('input', {class: 'grow', type: 'text', id: 'kept-filter', placeholder: t('hist.filter'), 'aria-label': t('hist.filter'), value: kept.query, oninput: (event) => {
+        kept.query = event.target.value;
+        fill();
+      }}), button(t('c.refresh'), () => {
+        kept.loaded = false;
+        paint();
+      })),
+      kept.error ? h('p', {class: 'note', role: 'alert', text: kept.error}) : null,
+      !view ? null : h('div', {class: 'card stack', id: 'kept-view'}, h('h3', {class: 'mono', text: view.path}),
+        h('p', {class: 'soft', text: t('hist.meta', {origin: t('hist.' + view.origin), revision: view.revision.slice(0, 12), size: PB.sizeText(view.size)})}),
+        view.intact ? null : h('p', {class: 'note', text: t('hist.changed')}),
+        h('pre', {id: 'kept-text', text: view.content}),
+        h('div', {class: 'row'}, h('button', {type: 'button', class: 'main', id: 'kept-restore', text: t('hist.restore'), onclick: () => restoreKept(view.id)}),
+          button(t('c.download'), () => download(view.path.slice(view.path.lastIndexOf('/') + 1), PB.utf8(view.content), 'text/plain')), button(t('c.close'), () => {
+            kept.view = null;
+            paint();
+          }))),
+      count, list];
+  };
+
+  // ---- putting it together ---------------------------------------------------------------
+  const PANELS = {notes: paintNotes, habits: paintHabits, import: paintImport, export: paintExport, history: paintKept};
+  function paint() {
+    if (!state.session) return;
+    $('panel').replaceChildren(...PANELS[state.tab]().flat().filter(Boolean));
+  }
+  function go(id) {
+    state.tab = id;
+    if (id === 'history') state.kept.loaded = false;
+    // A day on screen is read again when a Pocket Habit note changed elsewhere.
+    const day = state.habits.day;
+    if (id === 'habits' && day && !state.habits.loaded) {
+      state.habits.day = {date: day.date, loading: true};
+      openDay(day.date);
+    }
+    paintChrome();
+    paint();
+  }
+  $('lang').addEventListener('click', () => {
+    lang = lang === 'en' ? 'fr' : 'en';
+    try {
+      localStorage.setItem('pb.lang', lang);
+    } catch (error) {
+      // The choice then lasts for this visit only.
+    }
+    if (state.session) {
+      paintChrome();
+      paint();
+    } else if (state.signin) {
+      paintSignin(state.signin.info, '');
+    } else {
+      paintChrome();
+    }
+  });
+  $('signout').addEventListener('click', act(async () => {
+    if (!(await leaveNote())) return;
+    try {
+      await call('session/logout', {});
+    } finally {
+      state.notes.open = null;
+      signedOut(t('signin.bye'));
+    }
+  }));
+  window.addEventListener('beforeunload', (event) => {
+    if (state.session && unsaved()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
+  let resized = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(resized);
+    resized = setTimeout(() => {
+      if (state.session && state.tab === 'habits' && !state.habits.day) paint();
+    }, 150);
+  });
+  setInterval(tick, 15000);
+  document.addEventListener('visibilitychange', tick);
+  boot();
+})();
+</script>
+</body>
+</html>
