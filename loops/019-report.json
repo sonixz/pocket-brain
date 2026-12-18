@@ -1,0 +1,111 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-019",
+  "summary": "Pocket Hub 0.5.0 has the executor for the procedure the owner approved (D-063), built per the owner's three choices: esptool on native Windows (D-064), subprocess in one module (D-065), draft-only releases (D-066). `python -m pocket_hub hardware identify|backup|flash <tag> --port COMn` runs one phase per plan and typed phrase, only on a port Windows lists as possibly an X4 Pro, and only if esptool answers. Backups are read twice and checked inside the Hub. Flash writes only a verified release at 0x10000 after a fresh backup of this Hub, then verifies. The page is unchanged. Tested against a fake esptool; nothing has run on the reader, esptool is not installed, the release-draft workflow has never run, nothing is published or merged.",
+  "delivered": [
+    "hub/pocket_hub/esptool_exec.py: the only module allowed subprocess; subprocess.run with shell=False and fixed lists for flash-id, read-flash, write-flash (keep flags, 0x10000), verify-flash, version; esptool output parsed for flash id and the two verification lines, then dropped (MAC).",
+    "hub/pocket_hub/dump.py: backup checks: 16 MB, partition table MD5, app at 0x10000, otadata boots 0x10000, ESP32-S3, new image fits.",
+    "hub/pocket_hub/hardware.py and CLI `hardware`: port gating through the read-only USB list, esptool version check, plan printed, phrase typed, journal.jsonl in the data folder, ASCII output for the Windows console; identify operation kind.",
+    ".github/workflows/release-draft.yml: workflow_dispatch from main, tag checks, release.sh, reproducible second build, gh release create --draft --prerelease.",
+    "test_safety.py confines subprocess and forbids erase, eFuse, burn, write-mem, load-ram, --force, no-stub, shell=True, Popen; tests/test_hardware.py (20 tests) with a fake esptool and a made-up 16 MB flash.",
+    "Docs: D-064 to D-066, procedure doc section on how the Hub runs it, README, STATUS, BACKLOG, TRACKER, ARCHITECTURE diagram, mission, devlog."
+  ],
+  "changedFiles": [
+    ".github/workflows/release-draft.yml",
+    "ARCHITECTURE.md",
+    "BACKLOG.md",
+    "DECISIONS.md",
+    "STATUS.md",
+    "devlog/index.html",
+    "devlog/loop-019.html",
+    "docs/firmware-releases.md",
+    "docs/x4pro-update-procedure.md",
+    "hub/README.md",
+    "hub/pocket_hub/__init__.py",
+    "hub/pocket_hub/cli.py",
+    "hub/pocket_hub/dump.py",
+    "hub/pocket_hub/esptool_exec.py",
+    "hub/pocket_hub/hardware.py",
+    "hub/pocket_hub/operations.py",
+    "hub/tests/test_hardware.py",
+    "hub/tests/test_safety.py",
+    "hub/tests/test_server.py",
+    "loops/019-mission.md",
+    "loops/019-report.json",
+    "loops/TRACKER.md"
+  ],
+  "decisions": [
+    "D-064 · esptool 5.3.0 on native Windows. Decided by the owner (« Windows natif »). Alternative: WSL with usbipd.",
+    "D-065 · subprocess in esptool_exec.py only, five commands, no shell. Decided by the owner (« Oui, un seul module »). The terminal-only form (page unchanged) is proposed, not confirmed.",
+    "D-066 · release-draft workflow, draft pre-releases only, published by hand. Decided by the owner (« Oui, brouillon seulement »)."
+  ],
+  "tests": [
+    {
+      "command": "PYTHONPATH=<playwright venv site-packages> python3 -m unittest discover -s tests -t . (WSL, hub/)",
+      "result": "passed",
+      "notes": "Ran 182 tests, OK (skipped=2), Chromium included."
+    },
+    {
+      "command": "node --test tests/web/core.test.mjs tests/web/strings.test.mjs",
+      "result": "passed",
+      "notes": "35 passed."
+    },
+    {
+      "command": "python -P -m unittest discover -s tests -t . (native Windows, Python 3.13)",
+      "result": "passed",
+      "notes": "Ran 182 tests, OK (skipped=2)."
+    },
+    {
+      "command": "ruff format --check, ruff check, mypy (hub/); make scan; loop0 lint_diagrams",
+      "result": "passed",
+      "notes": "Clean; scan 346 files clean; diagram ok."
+    },
+    {
+      "command": "python -m pocket_hub hardware identify --port COM9 (native Windows)",
+      "result": "passed",
+      "notes": "Refused, nothing opened; first try showed garbled « » in the French console, fixed with ASCII output."
+    },
+    {
+      "command": "python -m pocket_hub hardware --help (native Windows)",
+      "result": "passed",
+      "notes": "Help shown as in the devlog."
+    },
+    {
+      "command": "CI on draft pull request #15",
+      "result": "passed",
+      "notes": "6 of 6 checks green."
+    },
+    {
+      "command": "hardware identify/backup/flash on the real reader (COM7)",
+      "result": "not_run",
+      "notes": "On purpose: each phase needs the owner's go; esptool is not installed on Windows."
+    },
+    {
+      "command": "release-draft workflow",
+      "result": "not_run",
+      "notes": "On purpose: only runnable from main, and only with the owner's go."
+    }
+  ],
+  "blockers": [
+    "Each real phase waits for the owner's go, and esptool 5.3.0 must be installed on Windows first.",
+    "Stacking: #15 on #14, on #12, #11, #9, #8; merging is the owner's, in order."
+  ],
+  "remainingWork": [
+    "Install esptool on Windows; identify on COM7 (first real test of esptool's output wording); backup; build and draft RC6; flash rc6 — each on the owner's go.",
+    "The page showing the real phases (later).",
+    "Carried over: the server's « found » words English in the French page; the Linux read-only USB list."
+  ],
+  "recommendedNextSteps": [
+    "The owner installs esptool (py -m pip install esptool==5.3.0) or authorises it, then authorises phase 1 (identify on COM7) on its own.",
+    "After a successful backup, decide where RC6 comes from: the release-draft workflow once on main, or a local release folder imported into the Hub."
+  ],
+  "reportedAt": "2026-12-17T22:30:00-05:00",
+  "submittedBy": "Claude Code (Opus 5.5), Agent Manager session f742e9aa « Pocket Brain — RC6 architecture + Desktop Hub — AUTO »",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  }
+}
