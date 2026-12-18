@@ -2,7 +2,7 @@
   "schemaVersion": "loop0.report/1",
   "projectId": "pocket-brain",
   "loopId": "loop-022a",
-  "summary": "Loop 022a follows Loop 022 after the owner's message of 2026-12-18. The quiet time after which the reader's server stops is no longer a constant: it is a setting kept on the reader, 15 minutes by default, or 30, 60 or 120 minutes, or none, which is RC5's rule. It is changed only on the reader's screen; no request through /mcp or /portal can change it. The server tells each agent the rule of the moment in the instructions of initialize. The browser's session keeps its own 15 minutes (D-042). The RC6 image was built again from the clean commit ba100ed: firmware 0.7.0, tag rc6, 5,846,832 bytes (+3,840 against Loop 022's), 706,768 under the size gate, SHA-256 c1943c598e3c8dce59559b7487b4b2b52f81660c71ae8cd9ee82f4ed75b9d5b2. A trial build, the release build and a second build in three fresh folders give the same image and the same ELF; CI had not run when this was written. It replaces the Loop 022 image (928d8908…70ac07), which was never published or installed. Approvals actually received: none for D-051, D-052, D-053, D-055 and D-056, which keep their status; for D-054 a direction (configurable, 15 minutes by default, impact on MCP clients documented), whose details are proposed. Nothing was flashed and nothing was sent to a reader; no backup, erase, reset, eFuse or serial port; no GitHub Release, no tag, no merge. RC6 has never run on a reader. The firmware's own wiring of the setting (NVS, menu, screen) was compiled and read, never run. No file under hub/ was changed.",
+  "summary": "Loop 022a follows Loop 022 after the owner's message of 2026-12-18. The quiet time after which the reader's server stops is no longer a constant: it is a setting kept on the reader, 15 minutes by default, or 30, 60 or 120 minutes, or none, which is RC5's rule. It is changed only on the reader's screen; no request through /mcp or /portal can change it. The server tells each agent the rule of the moment in the instructions of initialize. The browser's session keeps its own 15 minutes (D-042). The RC6 image was built again from the clean commit ba100ed: firmware 0.7.0, tag rc6, 5,846,832 bytes (+3,840 against Loop 022's), 706,768 under the size gate, SHA-256 c1943c598e3c8dce59559b7487b4b2b52f81660c71ae8cd9ee82f4ed75b9d5b2. A trial build, the release build and a second build in three fresh folders give the same image and the same ELF; CI built it twice more on GitHub's runner, the same bytes (run 50378504895). It replaces the Loop 022 image (928d8908…70ac07), which was never published or installed. Approvals actually received: none for D-051, D-052, D-053, D-055 and D-056, which keep their status; for D-054 a direction (configurable, 15 minutes by default, impact on MCP clients documented), whose details are proposed. Nothing was flashed and nothing was sent to a reader; no backup, erase, reset, eFuse or serial port; no GitHub Release, no tag, no merge. RC6 has never run on a reader. The firmware's own wiring of the setting (NVS, menu, screen) was compiled and read, never run. No file under hub/ was changed.",
   "delivered": [
     "lib/pb_portal: IdleStop takes a time that can change and can be off (set_timeout_ms, enabled, due never true when off); kIdleStopChoices (15, 30, 60, 120, none), idle_stop_minutes_or_default (anything not offered gives 15), idle_stop_label, idle_stop_instructions; ActivitySink, the only thing the portal's service is handed.",
     "lib/pb_mcp: McpServer::set_instructions and info(), so the device completes the instructions sent at initialize and at server/discover.",
@@ -142,8 +142,8 @@
     },
     {
       "command": "GitHub Actions on the draft pull request",
-      "result": "not_run",
-      "notes": "Not run yet when this was written."
+      "result": "passed",
+      "notes": "Run 50378504895 on af6488e (pull request merge commit fcaba13): six jobs green. The firmware job built RC6 twice on GitHub's runner, in two folders: both builds give 5,846,832 bytes and the image this computer gives, c1943c59…b9d5b2, and the release folder's firmware.elf has the digest this computer gives; its verify-release step says « compatible with the X4 Pro ». Host job: 1,817 checks, 18 Node tests with Node 22.23.5, both end-to-end scripts. Three attempts were needed, for reasons outside the code: at the first, the two Pocket Hub jobs and the firmware job failed at checkout (the runner could not reach github.com at 20:08 UTC); at the second, the Windows job hung for 29 minutes while installing Node and was cancelled; at the third it passed. No file changed between the attempts."
     },
     {
       "command": "The firmware's reading and writing of NVS, the menu, the list and the two screen lines",
@@ -180,7 +180,7 @@
     "Owner: answer the other decisions in one message, naming each one, so they can be recorded as confirmed.",
     "Owner: decide the order: merge the stacked pull requests (#18, #19, then this one), or plan a first RC6 start on the reader, each step with its own go."
   ],
-  "reportedAt": "2026-12-18T15:20:00-05:00",
+  "reportedAt": "2026-12-18T15:58:00-05:00",
   "submittedBy": "Claude Code (Fable 5.2), session Pocket Brain — RC6 Portail ESP32 — Agent B AUTO",
   "cost": {
     "durationSeconds": null,

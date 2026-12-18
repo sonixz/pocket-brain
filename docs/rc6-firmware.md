@@ -16,7 +16,7 @@ What that proves, and what it does not:
 | Question | Answer | Status |
 |---|---|---|
 | Does it compile and fit? | Yes: 5,846,832 bytes, 706,768 under the 6,553,600-byte gate | **Established** (section 4) |
-| Is the build reproducible? | Yes on this computer: three builds in three folders give the same bytes. CI: not run yet when this was written | **Established** (section 7) |
+| Is the build reproducible? | Yes on this computer: three builds in three folders give the same bytes. CI: two builds on GitHub's runner give the same image as here (SHA-256 `c1943c59…b9d5b2`, run 50378504895) | **Established** (section 7) |
 | Is the page in the image the page of the repository? | Yes: the image holds the committed gzip file once, and it unpacks to `portal.html` byte for byte | **Established** (section 3) |
 | Does the portal's code work? | On a computer, yes: the same library and the same page bytes pass the host tests, the simulator's curl script and a browser test | **Established** (section 9) |
 | Is the release folder valid for Pocket Hub? | Yes: `verify-release` accepts it and `import-release` lists it | **Established** (section 7) |
@@ -243,6 +243,8 @@ PYTHONPATH=hub python3 -m pocket_hub import-release --data-dir /a/scratch/folder
 | RC6, Loop 022a: trial build of the working tree | this computer, folder `rc6a-try` | `c1943c598e3c8dce59559b7487b4b2b52f81660c71ae8cd9ee82f4ed75b9d5b2` |
 | **RC6, Loop 022a: the release**, clean commit `ba100ed` | this computer, folder `rc6a-rel` | `c1943c598e3c8dce59559b7487b4b2b52f81660c71ae8cd9ee82f4ed75b9d5b2` |
 | RC6, Loop 022a: second build | this computer, folder `rc6a-b` | `c1943c598e3c8dce59559b7487b4b2b52f81660c71ae8cd9ee82f4ed75b9d5b2` |
+| RC6, Loop 022a: `release.sh rc6` in CI | GitHub Actions, run 50378504895, pull request merge commit `fcaba13`, `build/crosspoint` | `c1943c598e3c8dce59559b7487b4b2b52f81660c71ae8cd9ee82f4ed75b9d5b2` |
+| RC6, Loop 022a: the second build of the same CI job | GitHub Actions, same run, `build/crosspoint-b` | `c1943c598e3c8dce59559b7487b4b2b52f81660c71ae8cd9ee82f4ed75b9d5b2` |
 
 **Two images have carried the tag `rc6`.** Loop 022 built `928d8908…70ac07` (5,842,992 bytes), CI built the same bytes twice in each of three runs (Loops 022 and 023), and Pocket Hub's Loop 023 verified that folder. This build replaces it, with the same tag and the same version `0.7.0`, because nothing was published or installed (D-051, assumed). Tell them apart by the image's SHA-256, or by `pocket_brain_commit` in the manifest. A Pocket Hub that kept the Loop 022 folder must import the new one to offer it.
 
@@ -289,7 +291,7 @@ What the Hub stream should know, and decides for itself (no file under `hub/` wa
 | `make site` | **passed** | Exit 0, 94 files; the new devlog page is in it. |
 | Pocket Hub's own tests, `make hub-test` | **passed** | `make hub-test` on this branch's tree: 216 tests pass, 3 skipped; `git diff` on `hub/` against the Hub stream's head (`8a59d78`) is empty. |
 | The automatic stop tried on the simulator as the development guide says | **passed** | The simulator, started with the documented command, says « automatic stop: 15 min ». An agent paired with `tools/pb-pair.sh` reads the 15-minute sentence at `initialize`; after `idle 60` it reads 60 minutes; after `idle 0`, the « runs until » sentence; `idle 45`, which is not offered, gives 15 minutes. The token is not in the simulator's log. The trial agent was revoked at the end. |
-| GitHub Actions on the pull request | **not_run** | Not run yet when this was written. |
+| GitHub Actions on the pull request | **passed** | Run 50378504895 on `af6488e` (pull request merge commit `fcaba13`): six jobs green. The firmware job built RC6 twice on GitHub's runner, in two folders: both builds give 5,846,832 bytes and the image this computer gives, `c1943c59…b9d5b2`, and the release folder's `firmware.elf` has the digest this computer gives; its `verify-release` step says « compatible with the X4 Pro ». Host job: 1,817 checks, 18 Node tests with Node 22.23.5, both end-to-end scripts. Three attempts were needed, for reasons outside the code: at the first, the two Pocket Hub jobs and the firmware job failed at checkout (the runner could not reach github.com at 20:08 UTC); at the second, the Windows job hung for 29 minutes while installing Node and was cancelled; at the third it passed. No file changed between the attempts. |
 | The firmware's own wiring of the setting | **not_run** | Compiled for the reader with no warning, and read. No test on a computer: `PocketBrainService` and `PocketBrainActivity` need the reader's NVS, HTTPS server and panel. The rule they call is the library's, which is tested, and the simulator runs the same calls in the same order. |
 | A real MCP client program | **not_run** | `curl` made the `initialize` calls, as in the end-to-end script. No agent program was connected, so how a given client shows `instructions` to its model was not seen. |
 | Anything on a reader | **not_run** | Forbidden in this mission. RC6 never started on a reader; section 10 of docs/rc6-firmware.md lists what only a reader can show. |
