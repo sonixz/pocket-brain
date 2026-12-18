@@ -32,7 +32,8 @@ HEADERS  := $(wildcard lib/pb_core/include/pb/*.hpp lib/pb_mcp/include/pb/mcp/*.
             lib/pb_portal/include/pb/portal/*.hpp lib/pb_portal/src/*.hpp)
 SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(UI_SRC) $(PORTAL_SRC) $(HEADERS) test/host/test_main.cpp \
             test/host/test_mcp.cpp test/host/test_memory.cpp test/host/test_tls.cpp test/host/test_ui.cpp \
-            test/host/test_portal.cpp \
+            test/host/test_portal.cpp test/host/test_hal_note_store.cpp test/host/fake_hal/HalStorage.h \
+            test/host/fake_hal/util/TaskWatchdog.h \
             tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
             tools/pbsim/tls_stream.hpp tools/pbbench/pbbench.cpp $(SHOTS_SRC) \
             $(wildcard tools/pbshots/*.hpp) src/main.cpp
@@ -43,7 +44,7 @@ CROSSPOINT_DIR ?= build/crosspoint
         hub hub-test hub-lint hub-format hub-format-check
 
 all: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/test_ui \
-     $(BUILD)/test_portal $(BUILD)/pbcard $(BUILD)/pbsim
+     $(BUILD)/test_portal $(BUILD)/test_hal_note_store $(BUILD)/pbcard $(BUILD)/pbsim
 
 $(MBEDTLS_LIBS) &:
 	bash tools/fetch-mbedtls.sh $(MBEDTLS_DIR)
@@ -132,18 +133,31 @@ bench: $(BUILD)/pbbench
 	$(abspath $(BUILD))/pbbench 1000 150
 	$(abspath $(BUILD))/pbbench 1000 300
 
+# The firmware's own note store (GPL overlay, Loop 022), compiled for the host against a
+# stand-in for the card that can cut the power (test/host/fake_hal). It shows the store's
+# logic, power cuts included; SdFat and a real card are not in it.
+HAL_STORE_SRC := firmware/overlay/src/pocketbrain/HalNoteStore.cpp
+$(BUILD)/test_hal_note_store: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PORTAL_SRC) $(HAL_STORE_SRC) \
+                              firmware/overlay/src/pocketbrain/HalNoteStore.h test/host/test_hal_note_store.cpp \
+                              test/host/fake_hal/HalStorage.h test/host/fake_hal/util/TaskWatchdog.h $(HEADERS)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) \
+	  -Itest/host/fake_hal -Ifirmware/overlay/src/pocketbrain \
+	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PORTAL_SRC) $(HAL_STORE_SRC) test/host/test_hal_note_store.cpp -o $@
+
 $(BUILD)/pbcard: $(CORE_SRC) tools/pbcard/pbcard.cpp $(HEADERS)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(CORE_SRC) tools/pbcard/pbcard.cpp -o $@
 
 test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/test_ui \
-      $(BUILD)/test_portal $(BUILD)/pbcard
+      $(BUILD)/test_portal $(BUILD)/test_hal_note_store $(BUILD)/pbcard
 	$(abspath $(BUILD))/test_core
 	$(abspath $(BUILD))/test_mcp
 	$(abspath $(BUILD))/test_memory
 	$(abspath $(BUILD))/test_tls
 	$(abspath $(BUILD))/test_ui
 	$(abspath $(BUILD))/test_portal test/fixtures/portal-api test/fixtures/exchange $(PORTAL_PAGE)
+	$(abspath $(BUILD))/test_hal_note_store
 	bash tools/check-log-secrets.sh
 	python3 -I test/tools/test_flashimg.py
 	python3 -I test/tools/test_pbexchange.py
@@ -158,6 +172,8 @@ lint: $(MBEDTLS_LIBS)
 	  $(UI_SRC) $(PORTAL_SRC) test/host/test_main.cpp test/host/test_mcp.cpp test/host/test_memory.cpp \
 	  test/host/test_tls.cpp test/host/test_ui.cpp test/host/test_portal.cpp tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
 	  tools/pbbench/pbbench.cpp
+	$(CXX) $(CXXSTD) $(WARN) -fsyntax-only $(INCLUDES) -Itest/host/fake_hal -Ifirmware/overlay/src/pocketbrain \
+	  $(HAL_STORE_SRC) test/host/test_hal_note_store.cpp
 
 # Static analysis (clang-tidy 19, config in .clang-tidy) of Pocket Brain's own code.
 CLANG_TIDY ?= clang-tidy

@@ -16,9 +16,11 @@ For what the product is, see the [README](../README.md). For how the parts fit, 
 ## Commands
 
 ```sh
-make test          # builds with sanitizers, runs the core, MCP, memory, TLS and screen unit tests and pbcard checks
+make test          # builds with sanitizers, runs the core, MCP, memory, TLS, screen and portal unit tests, the firmware's note store against a stand-in card, and pbcard checks
 make e2e           # starts pbsim and drives it over pinned HTTPS like a coding agent, then like the web portal's page
 make portal-page   # the web portal's page in headless Chromium against pbsim (PYTHON=<a Python with Playwright>)
+make portal-page-firmware  # the same test against the page as the firmware carries it: gzip bytes and policy hashes from the build
+make portal-gzip   # after changing lib/pb_portal/web/portal.html: writes portal.html.gz again (commit both; the builds and tests refuse a stale file)
 make shots         # draws every Pocket Habit screen to an image, with the reader's fonts (needs the reader's source tree)
 make brand         # redraws the brand images in docs/brand/ (needs make shots' tool and a headless browser)
 make site          # assembles the project site into build/site
