@@ -1,0 +1,117 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-021",
+  "summary": "RC6 audited: it is not a firmware yet. RC6 is the web portal (the portal stream's draft PRs #10 and #13): a host-tested core and a page served by the simulator, in no firmware build. No GitHub Release exists. The Hub therefore does not offer RC6 and says why on its Firmware page; the missing steps and a coordination note for the portal stream are in docs/rc6-readiness.md (none of that stream's files changed, no agent started). The release manifest gains an optional, strict provenance block (FreeInk commit, SOURCE_DATE_EPOCH, PlatformIO, built_by) written by release.sh; CI's RC5 folder on PR #17 carries it, with the same image bytes as the RC5 on the reader. Pocket Hub 0.7.0: the page's update assistant runs a whole install in simulation — a verified release, a backup this Hub kept (read-only, under 24 h, passing check_backup with the image size, partitions read from it), 12 prechecks, a flash_app plan naming the backup, its phrase, four stages through the real executor with SimulatedEsptool, which writes nothing. Tested on WSL and native Windows, used for real on Windows in Chromium. No port opened, nothing written to any reader, nothing merged or published.",
+  "delivered": [
+    "docs/rc6-readiness.md: audit with sources, verdict (RC6 not installable), eight missing steps, the manifest's provenance, a note for the portal stream.",
+    "firmware.py: optional strict provenance block; Verified.to_json shows commits and provenance; build_manifest fills it from build-info.json; release-manifest --built-by; release.sh PB_RELEASE_BUILT_BY; release-draft sets release-draft.",
+    "backup_flow.py: prepare_update with 12 prechecks, install jobs (recheck, flash id, write, verify) through EsptoolExecutor and SimulatedEsptool (write-flash and verify-flash simulated, four outcomes), one job at a time across backups and installs.",
+    "server.py: POST /api/update/prepare, POST /api/update/start, GET /api/jobs/<id>, status.update; cli wires the catalogue into the page's jobs.",
+    "Page: update assistant rebuilt (kept backup choice, simulated outcome, checks, plan with countdown, phrase-gated Start, live stages, result, Start over), typed digest removed, RC6 card « Not a firmware yet », English and French.",
+    "Tests: tests/test_update_flow.py (17), provenance tests (4), Node logic (backupChoices, install jobView, update request), a Chromium install test; made-up releases named made-up-rc in tests and pictures.",
+    "Docs: D-068 (proposed), ARCHITECTURE diagram and text, hub/README, firmware-releases, STATUS, BACKLOG, TRACKER, mission, devlog with four screenshots."
+  ],
+  "changedFiles": [
+    ".github/workflows/release-draft.yml",
+    "ARCHITECTURE.md",
+    "BACKLOG.md",
+    "DECISIONS.md",
+    "STATUS.md",
+    "devlog/img/loop-021/firmware-install-1280.png",
+    "devlog/img/loop-021/firmware-install-failed-390-dark-fr.png",
+    "devlog/img/loop-021/firmware-releases-1280.png",
+    "devlog/img/loop-021/windows-firmware-install-fr.png",
+    "devlog/index.html",
+    "devlog/loop-021.html",
+    "docs/firmware-releases.md",
+    "docs/rc6-readiness.md",
+    "firmware/release.sh",
+    "hub/README.md",
+    "hub/pocket_hub/__init__.py",
+    "hub/pocket_hub/backup_flow.py",
+    "hub/pocket_hub/cli.py",
+    "hub/pocket_hub/firmware.py",
+    "hub/pocket_hub/server.py",
+    "hub/pocket_hub/web/app.js",
+    "hub/pocket_hub/web/core.mjs",
+    "hub/pocket_hub/web/index.html",
+    "hub/pocket_hub/web/strings.mjs",
+    "hub/pocket_hub/web/style.css",
+    "hub/tests/test_browser.py",
+    "hub/tests/test_firmware.py",
+    "hub/tests/test_update_flow.py",
+    "hub/tests/test_web_page.py",
+    "hub/tests/web/core.test.mjs",
+    "loops/021-mission.md",
+    "loops/021-report.json",
+    "loops/TRACKER.md"
+  ],
+  "decisions": [
+    "D-068 · RC6 is not offered until it is a firmware; made-up releases are named made-up-rc; optional strict manifest provenance; partitions read from the owner's backup; the page's installs are simulated and always name a backup the Hub kept; the typed backup digest is removed. Proposed. Alternatives: build an « RC6 » from the current tree (RC5's bytes renamed); list RC6 as coming; keep the typed digest."
+  ],
+  "tests": [
+    {
+      "command": "python -m unittest discover -s tests -t . (WSL, hub/, POCKET_HUB_CHROMIUM set), three runs",
+      "result": "passed",
+      "notes": "Ran 221 tests, OK (skipped=2: real registry on Windows only; screenshots unless asked), Chromium included, three times in a row."
+    },
+    {
+      "command": "node --test tests/web/core.test.mjs tests/web/strings.test.mjs (Node 20.20.2 and Node 24.22.3)",
+      "result": "passed",
+      "notes": "41 passed on each."
+    },
+    {
+      "command": "python -m unittest discover -s tests -t . (native Windows, Python 3.13, via cmd.exe)",
+      "result": "passed",
+      "notes": "Ran 221 tests, OK (skipped=2). The reader was not plugged in; no port was opened."
+    },
+    {
+      "command": "ruff format --check, ruff check, mypy (hub/); make scan; bash -n firmware/release.sh; loop0 lint_diagrams on the Pocket Hub diagram",
+      "result": "passed",
+      "notes": "29 files formatted, no lint or type issue, scan: 363 files clean, diagram ok."
+    },
+    {
+      "command": "python -m pocket_hub verify-release and release-manifest on CI's RC5 folders (run 50219347667 and PR #17 run 50305428085), scratch copies",
+      "result": "passed",
+      "notes": "All eight checks pass; image 5738624 bytes, SHA-256 38d2d568…6cac26 in both; PR #17's manifest carries provenance built_by release.sh. The update prechecks refuse rc5 -> rc5 (upgrade_path, not_same)."
+    },
+    {
+      "command": "Real use on native Windows: python -m pocket_hub import-release, python -m pocket_hub serve --port 0 --offline --data-dir <tmp>, Chromium fr-CA",
+      "result": "passed",
+      "notes": "Without a backup 3 checks failed; Take a backup first, backup kept; back to Firmware 12 of 12 passed; phrase, Start, simulated install finished. Release image unchanged; no real backups folder. Screenshot in the devlog."
+    },
+    {
+      "command": "CI on draft PR #17 (6 checks)",
+      "result": "passed",
+      "notes": "6 of 6 green, run 50305428085."
+    },
+    {
+      "command": "A real backup or install on the reader; RC6 on the reader",
+      "result": "not_run",
+      "notes": "RC6 is not a firmware; any real phase needs the owner's separate go."
+    }
+  ],
+  "blockers": [
+    "RC6 cannot be installed until the portal stream integrates it into the firmware (docs/rc6-readiness.md §4).",
+    "Any real backup, install, release publication or merge needs the owner's separate go.",
+    "Stacking: #17 on #16, #15, #14, #12, #11, #9, #8; merging is the owner's, in order."
+  ],
+  "remainingWork": [
+    "Portal firmware integration and an rc6 release folder (portal stream), then the owner's merge, release-draft and publication.",
+    "The real reader from the page (a listed port and the real runner), on the owner's go; then the real phases of D-063.",
+    "Carried over: the server's « found » words in English in the French page; the Linux read-only USB list."
+  ],
+  "recommendedNextSteps": [
+    "The owner tries Firmware → Update assistant on their Windows Hub (python -m pocket_hub serve), after Backups → Take a backup, and confirms or changes D-068.",
+    "The owner decides who starts RC6's firmware integration (the portal stream, steps 1 to 4 of docs/rc6-readiness.md §4)."
+  ],
+  "reportedAt": "2026-12-18T08:45:00-05:00",
+  "submittedBy": "Claude Code (Opus 5.5), Agent Manager session f742e9aa « Pocket Brain — RC6 architecture + Desktop Hub — AUTO »",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  }
+}
