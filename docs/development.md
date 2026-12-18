@@ -9,12 +9,15 @@ For what the product is, see the [README](../README.md). For how the parts fit, 
 - Linux, macOS or WSL 2 with `g++` (C++17) and `make`.
 - Optional: `clang-format` 19 for formatting, `clang-tidy` 19 for static analysis, and [PlatformIO Core](https://docs.platformio.org/) to build the firmware.
 - Optional: a Chromium-based browser that supports `--headless`, to redraw the simulator screenshots and the brand images.
+- Optional: Node.js 20 or later, for the tests of the web portal page's logic. Nothing is installed from npm. Without Node, `make test` says it skipped them; in CI their absence is a failure.
+- Optional: a Python that has the Playwright module and its Chromium, for `make portal-page`.
 
 ## Commands
 
 ```sh
 make test          # builds with sanitizers, runs the core, MCP, memory, TLS and screen unit tests and pbcard checks
-make e2e           # starts pbsim and drives it over pinned HTTPS like a coding agent
+make e2e           # starts pbsim and drives it over pinned HTTPS like a coding agent, then like the web portal's page
+make portal-page   # the web portal's page in headless Chromium against pbsim (PYTHON=<a Python with Playwright>)
 make shots         # draws every Pocket Habit screen to an image, with the reader's fonts (needs the reader's source tree)
 make brand         # redraws the brand images in docs/brand/ (needs make shots' tool and a headless browser)
 make site          # assembles the project site into build/site
@@ -36,6 +39,7 @@ On a slow disk (a Windows folder seen from WSL, for example), put the build outp
 | `lib/pb_mcp` | The MCP service: per-agent tokens (stored as hashes), device-confirmed pairing, MCP 2026-07-28 and 2025-11-25, HTTP routing, and two tools (`pb_list_places`, `pb_capture_note`). |
 | `lib/pb_tls` | The device identity for HTTPS: its own key, a self-signed certificate and the pin agents check. |
 | `lib/pb_memory` | The notebook memory: a bounded BM25 search over the notes, the tools `pb_memory_search`, `pb_read_note` and `pb_list_notes`, and the habit notes and tools ([pocket-habit.md](pocket-habit.md)). |
+| `lib/pb_portal` | The web portal for the owner's browser: sign-in by a code, one session, the routes under `/portal`, and the page itself in `web/portal.html` ([web-portal.md](web-portal.md)). Runs in the simulator; not in the firmware. |
 | `lib/pb_ui` | The Pocket Habit screens for the reader, as plain C++ that also runs on a computer: the Today page, one-tap logging with Undo, routines, timed sessions and trends. |
 | `firmware/` | The X4 Pro firmware: a pinned CrossPoint commit, three small patches and an overlay with the Pocket Brain and Pocket Habit screens ([firmware/README.md](../firmware/README.md)). |
 | `tools/pbcard` | A read-only command-line tool that checks a card folder before it goes into the device. |
@@ -45,6 +49,7 @@ On a slow disk (a Windows folder seen from WSL, for example), put the build outp
 | `tools/pbmock` | The Pocket Habit design prototype as a clickable page with example data ([pocket-habit-ui.md](pocket-habit-ui.md)). |
 | `tools/brand`, `tools/site` | The brand images and the project site ([brand.md](brand.md), [site.md](site.md)). |
 | `tools/flashimg` | Offline, read-only checks of a flash backup and a firmware image. |
+| `tools/pbexchange` | Checks, lists, packs and unpacks an export of the notebook: the reference for the archive the portal and the Pocket Hub exchange ([exchange-format.md](exchange-format.md)). |
 | `test/` | Host unit tests and the end-to-end script. |
 | `loops/`, `devlog/` | The mission and report of each loop, and its story for humans ([LOOP.md](../LOOP.md)). |
 

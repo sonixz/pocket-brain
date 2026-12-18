@@ -1,0 +1,195 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-016",
+  "summary": "Loop 016 builds the page of the RC6 web portal and proves it on a computer against the simulator. The page is one hand-written file in English and French: notes and their editor with conflicts shown side by side, the Pocket Habit history and the correction of a day through a form, import with a preview, export as a ZIP archive or a JSON bundle, and the versions the portal keeps, with a way to bring one back. Six routes were added to lib/pb_portal for it. Import and export work in the page alone, with no Pocket Hub. For the Hub, which must exchange the same files, the loop delivers the contract and not the Hub's code: a document of the format, a reference tool and 22 example files with the verdict each must get; import and export inside the Hub are not built, they belong to the Hub's work stream and nothing under hub/ was touched. Everything ran on a computer: no firmware file changed and no command was sent to the reader. Not run: any browser other than headless Chromium, a real phone, a firmware build with the portal, anything on the reader. Five decisions, D-046 to D-050, are proposed and wait for the owner; D-049 widens what he confirmed in D-043 (the signed-in portal may now read the versions it keeps, and remove a note to a trash).",
+  "delivered": [
+    "lib/pb_portal/web/portal.html: the portal's page, one file with one inline style and one inline script, no library and no build step, English and French. 151,888 bytes, 42,587 bytes with gzip -9, under the 64 KB budget.",
+    "Notes in the page: list by folder with a filter, read, edit, create, save only for the revision read, download; a conflict shows the reader's version next to the person's text and offers four explicit choices; move to the trash.",
+    "Pocket Habit in the page: history of 7, 30 or 90 days as one bar chart per measure with the day list under it, a day view listing the notes of that day, correction of the day through a form, a preview of what changes and of the note the reader's own writer makes, then the ordinary checked save.",
+    "Import in the page, with no Hub: a ZIP archive, a JSON bundle or loose .md and .json files; a preview lists each note as new, would replace, already there or refused with the reason; nothing is written before it; a replacement must be ticked and must still be the revision the preview saw; Pocket Habit notes (configuration included) need one tick of their own.",
+    "Export in the page, with no Hub: everything, everything except Pocket Habit, one folder, or Pocket Habit only, as a ZIP archive or a JSON bundle with a manifest of paths, sizes and SHA-256; the file is read back and checked before it is offered; the Pocket Habit history as CSV or JSON.",
+    "Kept versions in the page: the versions replaced or moved to the trash are listed, read and restored by an ordinary write. No route erases.",
+    "Six routes in lib/pb_portal (service_habits.cpp, service_history.cpp): habits/summary, habits/day, habits/day/render, notes/delete, history/list, history/read; GET session now lists the reader's features. Host tests, two contract files (07, 08) and curl steps for each.",
+    "docs/exchange-format.md: the format pocket-brain-export/1 (manifest, ZIP and JSON containers, paths, verdicts, limits, import rules, the habit table, what the Pocket Hub must do).",
+    "tools/pbexchange/pbexchange.py: the reference tool, Python standard library only (check, list, pack, unpack), with its tests; tools/pbexchange/make_fixtures.py and test/fixtures/exchange/: 22 example files, expected.json and a table of 37 paths. The page, the tool and the reader's C++ path rule are tested against the same files.",
+    "test/web/portal_logic.test.js and test/web/run.sh: the page's logic taken out of the page file and run by Node's own test runner, in make test. test/e2e/portal_page_test.py and make portal-page: the page in headless Chromium against two simulators, with pictures.",
+    "The documents of Loop 014 brought up to date (docs/web-portal.md, web-portal-api.md, web-portal-security.md with a table of who may do what, web-portal-data.md), docs/development.md, DECISIONS.md (D-046 to D-050, proposed), ARCHITECTURE.md, STATUS.md, BACKLOG.md, loops/TRACKER.md, devlog/loop-016.html with ten pictures of the real page."
+  ],
+  "changedFiles": [
+    "ARCHITECTURE.md",
+    "BACKLOG.md",
+    "DECISIONS.md",
+    "Makefile",
+    "STATUS.md",
+    "devlog/img/loop-016/*",
+    "devlog/index.html",
+    "devlog/loop-016.html",
+    "docs/development.md",
+    "docs/exchange-format.md",
+    "docs/web-portal-api.md",
+    "docs/web-portal-data.md",
+    "docs/web-portal-security.md",
+    "docs/web-portal.md",
+    "lib/pb_portal/include/pb/portal/service.hpp",
+    "lib/pb_portal/src/service.cpp",
+    "lib/pb_portal/src/service_habits.cpp",
+    "lib/pb_portal/src/service_history.cpp",
+    "lib/pb_portal/src/service_internal.hpp",
+    "lib/pb_portal/web/portal.html",
+    "loops/016-mission.md",
+    "loops/016-report.json",
+    "loops/TRACKER.md",
+    "test/e2e/portal_e2e.sh",
+    "test/e2e/portal_page_test.py",
+    "test/fixtures/exchange/*",
+    "test/fixtures/portal-api/07-habits.json",
+    "test/fixtures/portal-api/08-delete-and-history.json",
+    "test/host/test_portal.cpp",
+    "test/tools/test_pbexchange.py",
+    "test/web/portal_logic.test.js",
+    "test/web/run.sh",
+    "tools/pbexchange/make_fixtures.py",
+    "tools/pbexchange/pbexchange.py",
+    "tools/pbsim/pbsim.cpp"
+  ],
+  "decisions": [
+    "D-046 (proposed): the portal's page is one hand-written file with no build step, in English and French; its logic is tested by Node from that same file, the page in headless Chromium. No Markdown rendering: a note is shown as its source.",
+    "D-047 (proposed): one exchange format for the portal and the Pocket Hub, pocket-brain-export/1: notes byte for byte at their own paths in a ZIP (or one JSON file) with a manifest of sizes and SHA-256; not encrypted, not signed.",
+    "D-048 (proposed): an import shows what it would do before it writes; a note that would replace one is never ticked for the person, and is written only if it is still the revision the preview saw; Pocket Habit notes need their own tick.",
+    "D-049 (proposed, amends D-043): removing a note moves it to .pocketbrain/trash; the signed-in owner can list, read and restore the versions kept under .pocketbrain/; the portal never erases. This widens what the portal may read.",
+    "D-050 (proposed): a Pocket Habit day is corrected through a form; the reader's own writer (day_note_markdown) makes the note, the page shows it, and the ordinary checked write saves it.",
+    "Chosen during the build: the page carries its own small inflate and ZIP reader and writer instead of the browser's DecompressionStream, so that an import does not depend on the browser's age and can stop at a size ceiling. Its exports are stored, not compressed.",
+    "Chosen during the build: a reader says what it can do (features in GET session). The firmware's card store cannot remove a note today, so on the reader the page would hide « move to the trash » until it can.",
+    "Kept from the morning directive, as an interpretation: no other agent was started and hub/ was not edited; the Hub's stream is told through the contract files and a note proposed to the Second Brain.",
+    "Not decided here: who may empty the trash and the kept versions, and how. The portal cannot, on purpose."
+  ],
+  "tests": [
+    {
+      "command": "make test (g++ 13 C++17, ASan and UBSan, BUILD on a Linux folder, default flags as CI)",
+      "result": "passed",
+      "notes": "1,504 checks, 0 failures: test_core 55, test_mcp 209, test_memory 229, test_tls 27, test_ui 178 (the same counts as Loop 014), test_portal 806 with 8 contract files, 126 exchanges replayed and 37 paths of the exchange format checked against pb::validate_note_path; check-log-secrets clean (40 files); test_flashimg 8 tests OK; test_pbexchange 18 tests OK; the page's logic, 18 Node tests (Node 20.20.2); pbcard good and bad fixtures. Run after the last change to any C++ file; the Node step read the final page."
+    },
+    {
+      "command": "test_portal on a copy of the contract files with five deliberate changes in 07-habits.json and 08-delete-and-history.json (a first removal said to be a repeat, a removed note said to be readable, an id outside the kept versions said to be unknown, a corrected value said to be another, a value out of range said to be accepted)",
+      "result": "passed",
+      "notes": "The replayer reported 5 failures, one for each change, and exit code 1."
+    },
+    {
+      "command": "make e2e (curl over pinned HTTPS against the running simulator)",
+      "result": "passed",
+      "notes": "test/e2e/pbsim_e2e.sh (the agent path, unchanged) ends with E2E PASS. test/e2e/portal_e2e.sh passes 18 steps; new in this loop: Pocket Habit history, day and a correction rendered then saved with the previous day note kept (14), removal to the trash refused without or with another revision, then done, repeated, and no longer found by a paired agent's search (15), kept versions listed, read and restored byte for byte, refused to an agent token and for an id outside them (16), and the real page served byte for byte under a policy that names its script and its style and allows nothing unsafe (18)."
+    },
+    {
+      "command": "test/e2e/portal_page_test.py (make portal-page): the page in headless Chromium 159 against two simulators, as a person would use it",
+      "result": "passed",
+      "notes": "89 checks, 0 failures, on the final page. Sign-in by the link with the code leaving the address bar, a wrong code, the session cookie unreadable by script and nothing in the browser's storage; list, filter, open, edit, save with the bytes checked on the simulated card; a note changed meanwhile is not overwritten, both versions shown, then « keep my text as another note » and « replace on purpose », which keeps the replaced version; CRLF line ends kept; create, move to the trash, kept versions listed, read and restored; Pocket Habit history, chart, day, a value out of range refused, the preview that writes nothing, the correction saved and the previous day note kept; exports as ZIP and JSON accepted by the reference tool and opened by Python's zipfile, byte for byte the card's, for each scope tried (everything, Pocket Habit only, everything else, one folder); the habit table as CSV and JSON; round trip into an empty card; an archive packed by the reference tool; overwrite protection (not ticked by default, left alone when changed after the preview, replaced when ticked with the version kept); loose files; refused archives that change nothing; French; 390 px wide without sideways scroll; reload, sign-out and disconnect on the reader; no request to another host and no console error. Optional tool that needs a Python with Playwright; not run by CI."
+    },
+    {
+      "command": "The « Try it in the simulator » section of docs/web-portal.md, exactly as written",
+      "result": "passed",
+      "notes": "make sim SIM_ARGS=\"--portal-page lib/pb_portal/web/portal.html\" with the default folders, portal typed in its terminal, the printed link opened in headless Chromium with the certificate warning accepted: signed in with no typing, the address bar without the code, 2 of 2 notes listed, an export downloaded, python3 tools/pbexchange/pbexchange.py check on it: exit 0, archive ok, complete, every note ok; no console error; portal-off ended the session."
+    },
+    {
+      "command": "make lint",
+      "result": "passed",
+      "notes": "Strict compile of every source, warnings as errors."
+    },
+    {
+      "command": "make format-check",
+      "result": "passed",
+      "notes": "clang-format 19.1.7."
+    },
+    {
+      "command": "make tidy",
+      "result": "passed",
+      "notes": "clang-tidy 19 on 33 files, the two new route files included; no finding."
+    },
+    {
+      "command": "make scan",
+      "result": "passed",
+      "notes": "343 files clean, new files included: no secret, no hardware identifier."
+    },
+    {
+      "command": "make site",
+      "result": "passed",
+      "notes": "50 files in build/site. It first failed, as it should, while devlog/index.html pointed to a page not written yet."
+    },
+    {
+      "command": "mcp loop0 lint_diagrams on the new and changed Mermaid diagrams",
+      "result": "passed",
+      "notes": "docs/exchange-format.md (2), ARCHITECTURE.md (1), docs/web-portal-data.md (1): no issue."
+    },
+    {
+      "command": "xtensa-esp-elf-g++ 14.2.0 -Os -c on lib/pb_portal/src/*.cpp (compile only, on the computer)",
+      "result": "passed",
+      "notes": "104,372 bytes of code in six object files (47,153 in four in Loop 014). Nothing linked, nothing sent to a device. The linked size is unknown."
+    },
+    {
+      "command": "gzip -9 of lib/pb_portal/web/portal.html",
+      "result": "passed",
+      "notes": "151,888 bytes, 42,587 bytes compressed, under the 64 KB budget."
+    },
+    {
+      "command": "git diff 6be38dd on firmware/, hub/, lib/pb_core, lib/pb_mcp, lib/pb_memory, lib/pb_tls, lib/pb_ui and .github/",
+      "result": "passed",
+      "notes": "Empty: nothing changed there since Loop 014; hub/ does not exist on this branch."
+    },
+    {
+      "command": "GitHub Actions on the draft pull request",
+      "result": "not_run",
+      "notes": "Not seen when this report was written: the workflow starts with the push that carries the report. Its result is added to the pull request and to the devlog afterwards."
+    },
+    {
+      "command": "The page in Firefox, Safari and on a real phone",
+      "result": "not_run",
+      "notes": "Only headless Chromium is available on this computer. 390 px was tried in Chromium only."
+    },
+    {
+      "command": "Import and export in the Pocket Hub",
+      "result": "not_run",
+      "notes": "Not built: the Hub's work stream. Its files were not touched."
+    },
+    {
+      "command": "Firmware build with the portal",
+      "result": "not_run",
+      "notes": "Out of this mission: neither the library nor the page is part of the firmware."
+    },
+    {
+      "command": "Anything on the reader",
+      "result": "not_run",
+      "notes": "Forbidden in this mission. No flash, no reset, no serial port, no USB command."
+    }
+  ],
+  "blockers": [
+    "No blocker stopped this loop.",
+    "Import and export inside the Pocket Hub are not built: they are the Hub stream's work, in files this stream must not edit. The owner's requirement « également import/export dans Pocket Hub » is therefore met by a contract, a reference tool and example files, not by code in the Hub.",
+    "Only headless Chromium is available on this computer: Firefox, Safari and a real phone were not tried.",
+    "This branch is stacked on Loop 014's branch (pull request #10), itself based on loop-012a (pull request #8). It adds to DECISIONS.md, STATUS.md, BACKLOG.md, ARCHITECTURE.md, loops/TRACKER.md, devlog/index.html, docs/development.md and the Makefile, as the Hub's branches do; the second to merge keeps both additions."
+  ],
+  "remainingWork": [
+    "Owner: answer D-046 to D-050; D-049 first, because it widens D-043.",
+    "Pocket Hub stream: import and export in the Hub from docs/exchange-format.md section 9, checked against test/fixtures/exchange/ and against an archive made by the portal's page.",
+    "The page in Firefox and Safari and on a real phone, against pbsim.",
+    "A way to see the size of .pocketbrain/trash and .pocketbrain/history and to empty them; today they only grow.",
+    "Routes specified and not built: search, move, card figures, habit configuration; a read-only session.",
+    "Longer fuzzing of the page's ZIP reader, of check_note and of the request path; a second reader for the page's rules (one author wrote it).",
+    "Firmware, built only, after the owner's go: lib/pb_portal and the page in the firmware build, routing and headers in PocketBrainService, the Web portal screen, the idle stop, a NoteRemover and the two folders on the card, the index update. The linked size is unknown; compiled alone the library is 104,372 bytes.",
+    "On the reader, each with its own authorisation: memory during a write and during a 90-day history, time for an export of many notes, real browsers against the single connection.",
+    "From Loop 014, unchanged: pull request #10 is a draft based on loop-012a and will need a rebase after pull requests #8 and #9."
+  ],
+  "recommendedNextSteps": [
+    "Owner: try the page (make sim SIM_ARGS=\"--portal-page lib/pb_portal/web/portal.html\", then type portal and open the link), read devlog/loop-016.html, and answer D-046 to D-050.",
+    "Hand docs/exchange-format.md to the Pocket Hub stream so that its import and export start from the same contract.",
+    "Then choose between a second browser pass (Firefox, Safari, a phone) and the firmware part built only; neither needs the reader."
+  ],
+  "reportedAt": "2026-12-17T19:50:00-05:00",
+  "submittedBy": "Claude Code (Fable 5.2), session Pocket Brain — RC6 Portail ESP32 — Agent B AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  },
+  "notes": "Mission warnings explained. loop0's mission render left two warnings, both about firmware libraries placed out of scope next to a promise. (1) « Plain Markdown on your card » next to « no change to lib/pb_core, lib/pb_mcp, lib/pb_memory » : no conflict; the promise is kept by lib/pb_portal and by the page, which store and export notes byte for byte, and it is tested (round trip, byte comparisons). (2) « The device works on its own » next to the same out-of-scope line: no conflict; nothing the reader's screens or agents use was changed, which the empty git diff shows. Acceptance criteria, where a word is needed. All were met on a computer except what the test rows marked not_run name; the result of the continuous integration is among them, not seen when this was written. « Pocket Habit notes and a habit configuration need their own tick » is one tick for every note under Areas/Habits/, the configuration included, not two. « the history equals what the reader's own builder returns » is checked in test_service_habits. A risk of the mission is gone: the page does not use the browser's DecompressionStream; it carries its own inflate, tested against zlib, so an import does not depend on the browser's age. What changed from the plan. An export scope « everything except Pocket Habit » was added after a reading of the mission showed it missing. Four defects were found by the first run in a real browser and fixed (a day view left stale after a removal, « Saved » left on screen after a refused save, the header on a phone, a list of empty days). Questions for the owner, each with a recommendation. Q1 (D-049): may the signed-in portal list and read the versions it keeps, and remove a note to a trash? Recommended yes: without it a kept version can only be recovered with the card in a computer; cost: the portal reads two folders outside the notebook, which D-043 did not allow. Q2 (D-048): import never replaces a note unless ticked. Recommended yes. Q3 (D-050): a day note made in the browser carries source: device. Recommended to accept for now; a « portal » value would need a change in lib/pb_memory, which the firmware compiles. Q4 (D-047): the archive is neither encrypted nor signed. Recommended to accept: a password is one more thing to lose, and the file is the owner's. Q5 (D-046): no rendered Markdown in the page. Recommended to accept for RC6. Second Brain: decisions, pitfalls, the contract note for the Pocket Hub stream, the journal and the project card update are proposed and wait for the owner's approval in his application."
+}

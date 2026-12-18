@@ -1,9 +1,9 @@
 # Web portal: security architecture
 
-> Loop 014 · Last reviewed: 2026-12-17
+> Loops 014 and 016 · Last reviewed: 2026-12-17
 > How the portal keeps the notes to their owner. The controls in sections 3 to 9 are built in `lib/pb_portal` and tested on the host; **none of this runs on the reader yet**.
-> Each claim is marked **Established** (tested or read in the code, with its source), **Decided** (a design choice the owner confirmed on 2026-12-17, D-040 to D-045 in [DECISIONS.md](../DECISIONS.md); it may not be built yet), **Proposed** (waiting for the owner), **Hypothesis** (believed, not checked) or **Risk** (known and not removed).
-> No independent security review was made. The tests are unit tests under ASan and UBSan, curl against the simulator and one headless browser; there was no fuzzing and no test on the reader.
+> Each claim is marked **Established** (tested or read in the code, with its source), **Decided** (a design choice the owner confirmed on 2026-12-17, D-040 to D-045 in [DECISIONS.md](../DECISIONS.md); it may not be built yet), **Proposed** (waiting for the owner: D-046 to D-050, built on the host in Loop 016), **Hypothesis** (believed, not checked) or **Risk** (known and not removed).
+> No independent security review was made. The tests are unit tests under ASan and UBSan, curl against the simulator and one headless browser (Chromium); there was no fuzzing beyond cut and flipped archives, no other browser, and no test on the reader.
 
 Overview: [web-portal.md](web-portal.md) · API: [web-portal-api.md](web-portal-api.md) · data: [web-portal-data.md](web-portal-data.md) · the existing agent door: [security-tls-secrets.md](security-tls-secrets.md).
 
@@ -23,6 +23,7 @@ Overview: [web-portal.md](web-portal.md) · API: [web-portal-api.md](web-portal-
 | **Another device on the same Wi-Fi, listening** | read traffic | HTTPS only |
 | **Another device on the same Wi-Fi, in the middle** | answer in the reader's place on the first visit | §2: **Risk**, not removed for a browser |
 | **A paired AI agent** | use its MCP token; with write permission, create notes with any content | §7, §8: its token opens nothing here; a note is never run as code |
+| **A file the owner was given** | be an archive made to harm: paths that leave the notebook, a small file that unpacks to gigabytes, notes that are not the ones its list names, text made to look like markup | §7: the page opens it as data, with ceilings, and shows what it would do before anything is written |
 | **A scanner on the network** | open connections, guess codes | §3, §9 |
 | **Someone holding the unlocked reader** | everything the owner can | out of scope: the portal trusts the person who can open its screen |
 | **Malware in the owner's browser or computer** | everything the owner's browser can | out of scope |
@@ -123,8 +124,29 @@ A note can be written by an AI agent. Its text must never become code in the own
 | It holds in a browser | in Chromium the page's own script ran, a script added to the page afterwards did not, `eval` was refused, and the page could not be framed | **Established** `portal_browser_probe.py` |
 | Notes are data | a note only ever leaves the reader as a JSON string, with `nosniff`. No route serves a file from the card with a type a browser would render or run | **Established** by the list of routes |
 | No outside requests | the policy blocks images and anything else from other hosts, so a note cannot make the page call out (no tracking image, no leak through a URL) | **Established** by the policy |
-| The page is not on the card | **Decided** (D-044, overview §5): an agent with write permission cannot replace it |
-| Rule for the real page | show note text with `textContent`, or with a Markdown renderer that emits no raw HTML and no `javascript:` link. The policy is the second line, not the first | **Proposed**: the page is not written yet |
+| The page is not on the card | it is part of the firmware, so an agent with write permission cannot replace it | **Decided** (D-044, overview §5) |
+| The page shows text as text | `lib/pb_portal/web/portal.html` builds every element itself and puts note text, paths, names and the reader's messages in text nodes only. It has no Markdown renderer: a note is shown as its source. It never uses `innerHTML`, `eval`, a style or event attribute, or anything that loads from elsewhere. The policy is the second line, not the first | **Established**: `test/web/portal_logic.test.js` reads the page for these; the browser test fails on any request to another host and on any console error |
+| The served page is that file | the simulator serves it byte for byte, under a policy that names its script and its style | **Established** e2e step 18, browser test |
+| The page keeps no secret | the session is the `HttpOnly` cookie, which script cannot read; the CSRF token lives in memory and comes back from `GET session` after a reload; the browser's storage holds one thing, the language chosen | **Established** browser test: no token in `localStorage` or `sessionStorage`, and the cookie is not visible to script |
+| A code in a link does not travel | a link may carry the sign-in code after `#`. A browser never sends that part to a server; the page removes it from the address bar and the history before it signs in | **Established** browser test |
+
+### A file given to the page
+
+Importing means opening a file that someone else may have made. The page treats it as data from a stranger.
+
+| Control | Detail | Status |
+|---|---|---|
+| Opened in the browser, never on the reader | the reader never sees an archive: it receives notes one at a time, each through the same checked write as a note typed by hand | **Established** by the list of routes |
+| Ceilings before work | at most 10,000 ZIP entries, 4,000 notes, a 2 MiB manifest and 256 KB a note. Unpacking stops at the size the archive declares, so a small file cannot unpack to gigabytes | **Established** page logic test ("inflate stops at its ceiling"), browser test with a 1 KB file declaring megabytes |
+| Paths are the reader's | every path is judged in the page by the rules the reader uses, then again by the reader. `..`, absolute paths, other folders, hidden files and Windows-reserved names are refused, each with its reason | **Established**: one table of 37 paths (`test/fixtures/exchange/paths.json`) is run through the page, the reference tool and `pb::validate_note_path` |
+| The list vouches, or the page says it does not | with a manifest, a note is accepted only if its size and SHA-256 are the ones listed; without one, the preview says the notes are not vouched for | **Established** against 22 example files |
+| What kind of archive | no encryption, ZIP64, multiple disks or other compression than deflate: refused as a whole, in words. A damaged entry is refused alone | **Established**, same examples |
+| Preview first | nothing is written until the person has seen, note by note, what would be created, replaced, left alone or refused | **Established** browser test: the card is compared before and after the preview |
+| Nothing replaced by surprise | a note that would replace one is never ticked for the person; ticked, it is written only if the note on the reader is still the one the preview saw; the replaced version is kept | **Established** page logic test, browser test |
+| Pocket Habit notes apart | they change the history the reader shows, so they are imported only on their own tick | **Established** browser test |
+| An export is checked before it is offered | the page reads back the file it built, with the same code an import uses, and offers it only if every note is vouched for; an incomplete export says so in the file and on the page | **Established** browser test; every exported file is also read by the reference tool and by Python's `zipfile` |
+
+**Risk**: the archive is not encrypted and not signed. Its manifest proves that the notes are the ones the exporter listed, not who exported them: someone who can change the notes can change the list. A person who needs secrecy puts the file somewhere encrypted.
 
 ## 8. Two doors that do not open each other
 
@@ -135,7 +157,26 @@ A note can be written by an AI agent. Its text must never become code in the own
 | `/mcp` still refuses every request that carries an `Origin`, the portal page's included. The page cannot call MCP | **Established**, same tests |
 | Signing in to the portal creates no agent token and changes nothing in NVS | **Established** `test_isolation` |
 | The portal can replace a note; the agent door cannot (D-032). The portal does it only for the owner in person, only for the revision that was read, and keeps the replaced version first | **Established** `test_service_notes`; that the portal may write Pocket Habit notes is **Decided** (D-043) |
-| The kept versions live under `.pocketbrain/history/`, which neither door can list or read | **Established** `test_service_notes` |
+| The kept versions live under `.pocketbrain/history/` and `.pocketbrain/trash/`. The agent door cannot list or read them, and an agent's search no longer finds a note once it is removed | **Established** `test_service_notes`, e2e step 15 |
+| The portal's signed-in owner can list and read them, through two routes that accept only an id of a kept version (`replaced/…` or `deleted/…`, no `..`, no other folder). No route writes or erases there | **Established** `test_service_delete_and_history`, fixture 08, e2e step 16; **Proposed** as D-049 |
+| The new routes pass the same checks as the others: session, CSRF token, Host and Origin | **Established** `test_new_routes_are_guarded` |
+
+### Who may do what
+
+| Action | Reader's screens | Agent (MCP) | Portal, signed out | Portal, signed in |
+|---|---|---|---|---|
+| Read a note | yes | with read permission | no | yes |
+| Create a note | yes | with write permission | no | yes |
+| Replace a note | the day note only | never | no | yes, for the revision read; the old version is kept |
+| Remove a note | no | never | no | yes, to the trash, for the revision read |
+| List and read kept versions | no | never | no | yes |
+| Erase a kept version, empty the trash | no | never | no | **no** |
+| Export | no | reads notes one by one | no | yes: the page builds the file |
+| Import | no | creates notes one by one, never replaces | no | yes: preview, then one checked write a note |
+| Correct a Pocket Habit day | on the day itself, in its own screens | never | no | yes, through the reader's own writer |
+| Sign-in codes, pairing, settings, Wi-Fi, certificate | yes | no | no | **no** |
+
+The portal has one level: signed in is the owner. **Proposed** and not built: a read-only session, for a browser that should look and not touch.
 
 ## 9. Logs, limits and staying awake
 
@@ -152,10 +193,14 @@ A note can be written by an AI agent. Its text must never become code in the own
 2. **The single connection** can be held by any device on the network, which blocks the owner for as long as the server's timeouts allow. The agent door has the same weakness today.
 3. **A signed-in browser left unattended** gives access until 15 quiet minutes pass. The page should offer "sign out" in plain view.
 4. **The code is visible** on the reader's screen while it lives.
-5. **What a write can damage**: a wrong edit replaces a note. The replaced version is kept, but nothing yet restores it from the portal; a person must copy it back from the card.
-6. **Real browsers other than Chromium**, the reader's own web server, its memory under a large write, and its behaviour when a browser opens a second connection are all **Unknown** until tried on the device.
-7. **No outside review.** One author, one session; the design should be read by someone else before it ships.
+5. **What a write can damage**: a wrong edit or a careless import replaces a note, and a removal takes one out of the notebook. Each time the previous version is kept and the page can bring it back; but the kept versions only grow, and nothing shows the owner how much room they take.
+6. **A given archive** is opened by the owner's browser. The page's own ZIP reader is small and tested against 22 example files, cut and flipped bytes included; it was not fuzzed at length. The worst it can do is refuse a good file or stop the tab: it cannot write a note the reader's own check refuses.
+7. **An export is plain text in a file.** Whoever gets the file reads every note.
+8. **Real browsers other than Chromium**, the reader's own web server, its memory under a large write, and its behaviour when a browser opens a second connection are all **Unknown** until tried on the device.
+9. **No outside review.** One author, two sessions; the design should be read by someone else before it ships.
 
 ## 11. Decisions this document proposes
 
 Recorded as D-040 to D-045 in [DECISIONS.md](../DECISIONS.md). They were proposed in Loop 014 and **confirmed by the owner on 2026-12-17**, after its report; his answers are quoted there. The five questions he answered are listed in `loops/014-report.json`.
+
+Loop 016 proposes D-046 to D-050 (the page, the exchange format, the import rules, the trash and kept versions, the Pocket Habit correction). They are built and tested on the host and **wait for the owner**.

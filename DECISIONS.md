@@ -388,3 +388,77 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
 - **Alternatives:** an OpenAPI file (the scoping session's idea): a good addition later, generated from the same routes, but a description is not a test, and the fixtures are; a separate API for the Hub: two things to keep right.
 - **Costs:** the fixtures must be kept in step with the document by hand.
 - **Who decided:** proposed by the agent of Loop 014 (question 5 of its report); the Desktop Hub's work stream is the other party to the contract. Confirmed by the owner on 2026-12-17, in a dictated answer: « Une seule session à la fois, même en pays, je recommande. Vas-y avec tes recommandations. » The words « même en pays » are read as « même API », the second half of the question. Taken as his agreement unless he says otherwise.
+
+## D-046 · The portal's page is one hand-written file with no build step, in English and French, and its logic is tested from that same file — proposed (2026-12-17), built and tested on a computer in Loop 016, not on the reader
+
+- **Context:** D-044 decided that the page is one HTML file in the firmware, served under a policy that names its script and style by hash. On 2026-12-17 the owner gave the go to build and test that page on a computer: « construire et tester sur ordinateur l'interface portail ESP32 (notes, éditeur, import ET export, historique/correction Pocket Habit), sans toucher au firmware ni au lecteur ».
+- **Choice:**
+  - `lib/pb_portal/web/portal.html` is written by hand: one style, one script, no library, no framework, no build step, no image file. The file in the repository is the file the reader will serve.
+  - The script begins with a part that needs no browser (archives, SHA-256, paths, the import plan, Pocket Habit tables and forms, the texts). `test/web/portal_logic.test.js` takes it out of the page and runs it with Node's own test runner, with nothing to install. `make test` runs it; without Node it is skipped with a visible line on a person's computer and fails in CI.
+  - The page as a person uses it is tested in headless Chromium against the simulator (`test/e2e/portal_page_test.py`, `make portal-page`), an optional tool that CI does not run.
+  - Every text exists in English and French; a test fails when one is missing or unused. The language follows the browser and one button changes it.
+  - Text from a note, a path or the reader reaches the page as text nodes only. A note is shown as its Markdown source; there is no rendered view.
+- **Why:** the policy's hash should be the hash of a file a person can read. A build step would add tools the firmware build does not have and a generated file nobody reads. The reader serves one connection at a time, so one file is also the fastest page.
+- **Alternatives:** a framework with a bundler (smaller source files, a toolchain to keep and to trust); several source files joined by a script (still a build step); a Markdown renderer in the page (the largest risk of turning a note into markup, for a view the reader's own screen does not have either).
+- **Costs:** one long file (about 2,350 lines, 42 KB once compressed, for a budget of 64 KB); no rendered Markdown; the browser test needs a Python with Playwright, which this repository does not install, so CI runs the logic tests and not the browser.
+- **Who decides:** the owner. Built by the agent of Loop 016 inside the mission he allowed; nothing of it is in the firmware.
+
+## D-047 · One exchange format for the portal and the Pocket Hub: `pocket-brain-export/1`, notes byte for byte and a manifest that vouches for them — proposed (2026-12-17), built for the portal in Loop 016; the Hub's side is not built
+
+- **Context:** the owner asked for import and export « directement dans portail ESP32, indépendant du Pocket Hub, et également import/export dans Pocket Hub (à coordonner avec agent A, contrats de formats compatibles) ». D-044 already said the client builds the archive. Two programs in two languages must read each other's files.
+- **Choice:**
+  - An archive is a **ZIP** that holds each note at its own path, byte for byte, and a manifest `pocket-brain-export.json`: the format's name, whether the export is complete, and for each note its path, size and SHA-256. Notes left out are listed with a reason.
+  - A second container, **one JSON file** with the same manifest and the notes' text inside, for programs that prefer it.
+  - A ZIP **without** a manifest is still a backup and can be imported; the import then says the notes are not vouched for.
+  - Kept simple on purpose: stored or deflate only; no encryption, no ZIP64, no split archive; at most 4,000 notes of 256 KB.
+  - The contract is [docs/exchange-format.md](docs/exchange-format.md), a reference tool in Python with no dependency (`tools/pbexchange/pbexchange.py`: `check`, `list`, `pack`, `unpack`) and 22 example files with the verdict each must get (`test/fixtures/exchange/`). The page and the tool are tested against the same examples and must write the same bytes.
+  - The Pocket Habit history can also be saved as a table (CSV or JSON, `pocket-brain-habits/1`): a report, not something to import.
+- **Why:** unzip the file onto a card and the backup is restored, with no program of ours. The manifest lets either side prove that what it read is what the other wrote. Examples with expected verdicts are a contract both sides can run, as the API fixtures are (D-045).
+- **Alternatives:** tar (no reader in a browser or on Windows without a tool); a format of our own (nothing else opens it); JSON only (not a backup a person can open); an encrypted archive (a password to lose; left to the place the file is kept).
+- **Costs:** the archive is neither encrypted nor signed; the page carries its own small ZIP reader and writer, to be kept right by its tests; a browser holds the whole archive in memory.
+- **Who decides:** the owner, and the Pocket Hub's work stream as the other party: its import and export are theirs to build, in `hub/`, which this stream does not touch.
+
+## D-048 · An import shows what it would do before it writes, and never replaces a note that was not ticked and is not still the one it showed — proposed (2026-12-17), built and tested on a computer in Loop 016
+
+- **Context:** the owner asked to « définir formats, validation, aperçu, sauvegarde, protections contre écrasement et permissions ». An import is the easiest way to destroy notes by the hundred.
+- **Choice:**
+  - **Preview first.** The page opens the file, checks it against its manifest, asks the reader about each note (`import/check`, which never writes) and lists every note as new, would replace, already there or refused, with the reason.
+  - **Nothing replaces by default.** New notes are ticked. A note that would replace one is never ticked for the person.
+  - **Still the one that was shown.** A ticked replacement is written with the revision the preview saw. If the note changed on the reader in between, it is left alone and reported.
+  - **The replaced version is kept**, as for any replace (D-043).
+  - **Pocket Habit notes need their own tick**: they change the history the reader shows.
+  - Loose `.md` and `.json` files are accepted into a folder the person chooses.
+  - What is refused is refused in words: a path that would leave the notebook, a note that is not the one the manifest lists, a file that is not text, an archive of a kind that is not supported.
+  - An export is read back by the page before it is offered, and an export that could not read every note says so in the file and on the screen.
+- **Why:** an import is safe when its worst outcome is a note left alone. Showing the plan lets the person, not the program, decide each replacement.
+- **Alternatives:** replace everything and trust the kept versions (recoverable, and a surprise); a "merge" of two versions (nothing in Markdown says how); refuse any archive with one bad note (one bad file would block a whole backup).
+- **Costs:** an import of many notes is one request a note for the check and one for the write, slow on the reader; replacing many notes means ticking them, or one "tick all" link.
+- **Who decides:** the owner.
+
+## D-049 · The portal removes a note by moving it to a trash on the card, shows the kept versions and can bring one back; it never erases — proposed (2026-12-17), built and host-tested in Loop 016; amends D-043
+
+- **Context:** D-043 keeps every replaced version under `.pocketbrain/history/`, and said that nothing could list or read that folder except a person with the card in a computer. The owner asked for « sauvegarde » and « historique ». An editor also needs a way to remove a note, which no door had.
+- **Choice:**
+  - `notes/delete` needs the revision that was read. It copies the note to `.pocketbrain/trash/`, reads the copy back, and only then removes the note from the notebook. If the copy cannot be made or checked, the note stays.
+  - `history/list` and `history/read` let the signed-in owner list and read the versions that were replaced or removed. They are the only routes that look outside the notebook, and they accept nothing but the id of a kept version.
+  - **Restoring is an ordinary write** of the kept text to the note's path; it keeps in turn the version it replaces, and the kept version stays.
+  - **No route erases**: not a kept version, not the trash.
+  - The reader says what it can do (`features` in `GET session`): a reader whose storage cannot remove a note does not offer it, and the page hides the button.
+- **Why:** a browser makes mistakes easy. With no way to erase, every mistake made through the portal can be undone through the portal. Agents see none of this: their door cannot list or read these folders, and their search forgets a removed note at once.
+- **Alternatives:** a real delete (shorter, and the one unrecoverable action of the portal); keeping the folders unreadable as in D-043 (safe and useless without taking the card out); dates and a "last 30 days" rule (the card keeps no date the reader can trust).
+- **Costs:** the two folders only grow, and nothing yet shows their size or empties them; the signed-in portal can now read two folders outside the notebook, a wider reach than D-043 gave it; the firmware's store has no remove today, so this part needs firmware work before it exists on the reader.
+- **Who decides:** the owner. It widens what he confirmed in D-043, so it is his to confirm.
+
+## D-050 · A Pocket Habit day is corrected through a form whose note is written by the reader's own code, shown before it is saved — proposed (2026-12-17), built and host-tested in Loop 016
+
+- **Context:** the owner asked for « historique/correction Pocket Habit ». D-043 lets the portal replace a day note, and Loop 014 noted the danger of editing one as free text: Pocket Habit's readers drop a field they cannot read, so one misspelt line would silently lose a value.
+- **Choice:**
+  - The reader computes the history with its own Pocket Habit code (`habits/summary`, `habits/day`): the page draws what the reader's screens and the agents see, and parses nothing itself.
+  - A correction is a **form**. The page sends the fields; the reader's own writer (`day_note_markdown`) makes the note and sends it back, having written nothing (`habits/day/render`). A value a habit cannot hold is refused there.
+  - The page shows what changes, field by field, and the note's text. Saving it is the ordinary checked write: only for the version that was read, the replaced version kept.
+  - Timed sessions are carried over unchanged. A check-in or a log noted by mistake is moved to the trash, not edited.
+  - The history can be saved as a table (CSV or JSON).
+- **Why:** one writer for one format. A day note made through the portal is, byte for byte, one the reader could have made, so the reader's screens keep reading it. The person sees the exact note before it replaces anything.
+- **Alternatives:** editing the day note as text only (what Loop 014 allowed; still possible, for what the form does not cover); a writer in the page (a second implementation of the format, to keep in step for ever); routes that write a correction directly (a second way to write, with its own rules).
+- **Costs:** one more request for each correction; sessions cannot be corrected in the form; a day note made in the portal carries `source: device`, the only value the writer has, so it cannot be told from one made on the reader except by its kept versions.
+- **Who decides:** the owner.

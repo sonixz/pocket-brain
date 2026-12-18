@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 016 — The portal's page, import and export · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.45;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+figure{margin:18px 0}figure img{max-width:100%;width:560px;height:auto;border-radius:8px;border:1px solid var(--line);display:block}figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+figure img{width:100%}figure.phone img{width:300px}h3{font-size:17px;margin:26px 0 6px}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 016 — The portal's page, import and export</h1>
+<p class="lead">2026-12-17 · The page the owner will open from his browser now exists, and can be tried on a computer: notes and their editor, the Pocket Habit history and the correction of a day, import, export, and the versions the portal keeps. <strong>Nothing was installed and no command was sent to the reader.</strong> The firmware is unchanged: the page runs against the simulator.</p>
+
+<h2>Why</h2>
+<blockquote>« Feu vert explicite du propriétaire pour mission 2 RC6: construire et tester sur ordinateur l'interface portail ESP32 (notes, éditeur, import ET export, historique/correction Pocket Habit), sans toucher au firmware ni au lecteur. Exigence supplémentaire: import/export disponible directement dans portail ESP32, indépendant du Pocket Hub, et également import/export dans Pocket Hub (à coordonner avec agent A, contrats de formats compatibles). Définir formats, validation, aperçu, sauvegarde, protections contre écrasement et permissions; tests simulateur et documentation. Branche/worktree séparé, PR brouillon, aucune fusion ni flash. Respecte intégrations existantes. »</blockquote>
+<p>Loop 014 had built the careful part, with only a small test page. This loop builds the page itself, and the two things it could not do without: a file format for import and export that the Pocket Hub can share, and a way back from every mistake a browser makes easy.</p>
+
+<h2>What the page does</h2>
+<p>Every picture below is the real page, in headless Chromium, talking to the simulator over HTTPS. The notes are made up for the test.</p>
+
+<h3>Notes</h3>
+<figure>
+  <img src="img/loop-016/notes-editor.png" alt="The portal's page. A row of five tabs: Notes, Pocket Habit, Import, Export, Kept versions. On the left a list of eight notes with their folder and size, a folder choice and a filter. On the right the note Projects/plan.md in a text editor, with its size and version, and the buttons Save, Undo my changes, Download, Kept versions and Move to the trash.">
+  <figcaption>The list and the editor. Save stays grey until the text changes. A note is shown as its Markdown source.</figcaption>
+</figure>
+
+<figure>
+  <img src="img/loop-016/conflict.png" alt="The editor of Projects/plan.md with a box above it: This note changed on the reader after you opened it. Nothing was written, and your text is still here. Four buttons: Show the reader's version, Keep my text as another note, Replace the reader's version with mine, Drop my text, load the reader's. The reader's version is shown in the box, the person's own text is still in the editor below.">
+  <figcaption>The note changed on the reader while it was open in the page. Nothing was written. The page shows both versions and the person chooses; whichever is replaced is kept.</figcaption>
+</figure>
+
+
+<h3>Pocket Habit</h3>
+<figure>
+  <img src="img/loop-016/habit-history.png" alt="The Pocket Habit tab. Buttons for 7, 30 and 90 days and a choice of what to chart, here Alcohol (times). A bar chart of 30 days with one bar, on December 16, and the value of that day read out above it. Below, the two days that have something noted, with their check-ins, readiness, sleep, day rating and habits, and a line saying that 28 days with nothing noted are not listed.">
+  <figcaption>The history is computed by the reader's own Pocket Habit code; the page only draws it. A day with nothing noted has no bar; a zero that was noted has a short one.</figcaption>
+</figure>
+
+<figure>
+  <img src="img/loop-016/habit-correction.png" alt="One day of Pocket Habit. What was noted that day: a check-in and the day note. A form named Correct the day with one field per habit and per answer. Below it a table What changes with three lines: Alcohol from 7 to 0, Reading from nothing to 20 min, Priority kept from nothing to yes. Then the note as the reader will write it, as text, and a button Save the correction.">
+  <figcaption>Correcting a day typed wrong on the reader. The page sends the fields; the reader's own writer makes the note and sends it back without writing it. The person sees what changes and the exact note, then saves.</figcaption>
+</figure>
+
+
+<h3>Import and export</h3>
+<figure>
+  <img src="img/loop-016/export.png" alt="The Export tab. What to export: everything, a full backup. Two formats: ZIP archive, which opens anywhere with the notes at their own paths, or JSON bundle, one text file. A second box: Pocket Habit history as a table, with a period of 90 days and the format CSV for a spreadsheet.">
+  <figcaption>Export. The browser reads the notes one by one and builds the file; the reader never holds an archive. The file is read back before it is offered.</figcaption>
+</figure>
+
+<figure>
+  <img src="img/loop-016/import-preview.png" alt="The Import tab, titled Check before importing. The archive has nine notes and the page says every accepted note is, byte for byte, the one the archive's own list vouches for. Counts: New 9, Would replace 0, Already there 0, Refused 0. A box to also import the two Pocket Habit notes, not ticked. The list of notes, seven ticked. A button Import 7 notes.">
+  <figcaption>Nothing is written before this list. Pocket Habit notes wait for their own tick, because they change the history the reader shows.</figcaption>
+</figure>
+
+<figure>
+  <img src="img/loop-016/import-would-replace.png" alt="The same list for a card that already holds the notes. Eight are Already there. One, Projects/plan.md, is marked Would replace and is not ticked. The button says Import 0 notes.">
+  <figcaption>A note that would replace one is never ticked for the person. Ticked, it is written only if the note on the reader is still the one this list was made from.</figcaption>
+</figure>
+
+
+<h3>Kept versions, and a phone</h3>
+<figure>
+  <img src="img/loop-016/kept-versions.png" alt="The Kept versions tab. A sentence says the portal never erases any of them. A filter, then four versions: one note moved to the trash and three replaced, each with its path, the start of its version, its size, and two buttons, View and Restore.">
+  <figcaption>Everything the portal replaced or removed, with a way back. The portal has no way to erase.</figcaption>
+</figure>
+
+<figure>
+  <img src="img/loop-016/french-export.png" alt="The Export tab in French, after an export: the file's name, two notes, 1.2 KB, the line Complet : toutes les notes de cette sélection sont dans le fichier, a line saying the file was read back and checked before the download, and a button Télécharger.">
+  <figcaption>The same page in French. After an export the page says whether the file is complete, and that it was read back and checked before the download.</figcaption>
+</figure>
+
+<figure class="phone">
+  <img src="img/loop-016/phone-habits.png" alt="The Pocket Habit tab at the width of a phone: one column, the chart drawn at that width, the days below.">
+  <figcaption>At 390 px wide. Only this width in headless Chromium was tried, not a real phone.</figcaption>
+</figure>
+
+
+<h2>What was built</h2>
+<ul>
+  <li><strong>The page</strong>, <code>lib/pb_portal/web/portal.html</code>: one file written by hand, one style, one script, no library and no build step, in English and French. 151,888 bytes, 42,587 once compressed, for a budget of 64 KB in the reader's flash.</li>
+  <li><strong>Six new routes</strong> in <code>lib/pb_portal</code>: the Pocket Habit history, one day, and a correction rendered by the reader's own writer; remove a note to a trash; list and read the kept versions.</li>
+  <li><strong>The exchange format</strong> <code>pocket-brain-export/1</code>, in <a href="../docs/exchange-format.md">its own document</a>: a ZIP with each note at its own path, byte for byte, and a list that vouches for them. Unzipped onto a card, it is a restored backup, with no program of ours.</li>
+  <li><strong>For the Pocket Hub</strong>, which must read and write the same files: a reference tool with no dependency, <code>tools/pbexchange/pbexchange.py</code>, and 22 example files with the verdict each must get. The page and the tool are tested against the same examples and write the same bytes. The Hub's own import and export are that work stream's to build; nothing under <code>hub/</code> was touched.</li>
+  <li><strong>Five decisions proposed</strong>, D-046 to D-050 in <a href="../DECISIONS.md">DECISIONS.md</a>. They wait for the owner.</li>
+  <li><strong>The documents</strong> of Loop 014 brought up to date: <a href="../docs/web-portal.md">overview</a>, <a href="../docs/web-portal-api.md">API</a>, <a href="../docs/web-portal-security.md">security</a> with a table of who may do what, <a href="../docs/web-portal-data.md">data</a>.</li>
+</ul>
+
+<h2>The rules the page keeps</h2>
+<ul>
+  <li><strong>Preview before any import.</strong> Each note is listed as new, would replace, already there or refused, with the reason in words.</li>
+  <li><strong>Nothing is replaced by surprise.</strong> Not by a save, when the note changed on the reader meanwhile; not by an import, unless the note was ticked and is still the one that was shown.</li>
+  <li><strong>Nothing is erased.</strong> A replaced note is kept; a removed note goes to a trash; both can be brought back from the page.</li>
+  <li><strong>One writer for a Pocket Habit day</strong>: the reader's own, also when the correction comes from the browser.</li>
+  <li><strong>A file from someone else is data from a stranger.</strong> Paths that would leave the notebook are refused, a small file cannot unpack to gigabytes, and a note that is not the one the archive lists is refused.</li>
+  <li><strong>Text stays text.</strong> Nothing from a note, a path or an archive is ever placed in the page as markup.</li>
+</ul>
+
+<h2>What the work found</h2>
+<ul>
+  <li><strong>A day note made in the browser says <code>source: device</code>.</strong> The reader's writer has no other value. It keeps one writer for the format, and it means such a note cannot be told from one made on the reader, except by its kept versions. Stated in D-050.</li>
+  <li><strong>Reading the kept versions widens what the portal may read.</strong> In Loop 014 nothing could list that folder. A history a person cannot see is of little use, so the signed-in owner now can; agents still cannot. It is the owner's to confirm (D-049).</li>
+  <li><strong>The trash and the kept versions only grow.</strong> The portal cannot erase, on purpose, and nothing yet shows how much room they take.</li>
+  <li><strong>The first run in a real browser found what the logic tests could not</strong>: a day left open kept showing a check-in that had just been moved to the trash, a refused save left « Saved » on the screen, the header broke on a phone, and thirty empty days hid the two that mattered. All four were fixed and are now checked.</li>
+  <li><strong>The portal's code is about twice as large</strong> for the reader's processor as in Loop 014: 104,372 bytes in six object files, compile only. With the page, about 147 KB of the 815 KB left under the size gate, before the linker shares what the firmware already has.</li>
+</ul>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Command</th><th>Result</th><th>Notes</th></tr>
+  <tr><td><code>make test</code></td><td>passed</td><td>1,504 checks, 0 failures, with ASan and UBSan: test_core 55, test_mcp 209, test_memory 229, test_tls 27, test_ui 178, test_portal 806 (8 contract files, 126 exchanges replayed, 37 paths of the exchange format). Then the reference tool's 18 tests and the page's logic, 18 Node tests. Five deliberate changes to copies of the new contract files gave 5 failures.</td></tr>
+  <tr><td><code>make portal-page</code> (<code>test/e2e/portal_page_test.py</code>)</td><td>passed</td><td>89 checks in headless Chromium 159 against two simulators, with the files on the simulated card compared after each step. Optional tool, not in CI.</td></tr>
+  <tr><td><code>make e2e</code></td><td>passed</td><td>The agent script passes unchanged; the portal script passes its 18 steps, the six new routes and the real page served byte for byte included.</td></tr>
+  <tr><td>The « try it » section of <code>docs/web-portal.md</code>, as written</td><td>passed</td><td><code>make sim</code> with the real page and the default folders, <code>portal</code> typed in its terminal, the printed link opened in headless Chromium (certificate warning accepted): signed in with no typing, the code gone from the address bar, an export downloaded and accepted by <code>pbexchange.py check</code>.</td></tr>
+  <tr><td><code>make lint</code></td><td>passed</td><td>Strict compile of every file, warnings as errors.</td></tr>
+  <tr><td><code>make format-check</code></td><td>passed</td><td>clang-format 19.1.7</td></tr>
+  <tr><td><code>make tidy</code></td><td>passed</td><td>33 files, no finding.</td></tr>
+  <tr><td><code>make scan</code></td><td>passed</td><td>343 files clean, new files included: no secret, no hardware identifier.</td></tr>
+  <tr><td><code>make site</code></td><td>passed</td><td>50 files; this page and its pictures are in it.</td></tr>
+  <tr><td>Compile for the ESP32-S3</td><td>passed</td><td><code>xtensa-esp-elf-g++ 14.2.0 -Os</code>, compile only: 104,372 bytes of code in six object files. Nothing linked, nothing sent.</td></tr>
+  <tr><td><code>git diff</code> on <code>firmware/</code>, <code>hub/</code> and the other libraries</td><td>passed</td><td>Empty against Loop 014: nothing changed under <code>firmware/</code>, <code>lib/pb_core</code>, <code>lib/pb_mcp</code>, <code>lib/pb_memory</code>, <code>lib/pb_tls</code>, <code>lib/pb_ui</code> or <code>.github/</code>; <code>hub/</code> does not exist on this branch.</td></tr>
+  <tr><td>GitHub Actions on the pull request</td><td>not_run</td><td>Not seen when this page was written: the workflow starts with the push that carries it.</td></tr>
+  <tr><td>Firefox, Safari, a real phone</td><td>not_run</td><td>Only headless Chromium is available here.</td></tr>
+  <tr><td>Import and export in the Pocket Hub</td><td>not_run</td><td>Not built: another work stream. The contract, the tool and the examples are ready for it.</td></tr>
+  <tr><td>Firmware build with the portal</td><td>not_run</td><td>Out of this mission: neither the library nor the page is part of the firmware.</td></tr>
+  <tr><td>Anything on the reader</td><td>not_run</td><td>Forbidden in this mission. Time for an export of many notes, memory during a write and real browsers against the single connection are unknown.</td></tr>
+</table>
+
+<h2>Try it</h2>
+<pre>make sim SIM_ARGS="--portal-page lib/pb_portal/web/portal.html"
+# in the simulator's terminal, type:  portal
+# then open the link it prints, and accept the certificate warning</pre>
+<p>The steps are in <a href="../docs/web-portal.md">docs/web-portal.md</a>, section 9.</p>
+
+<h2>What is left</h2>
+<ul>
+  <li><strong>The owner's answer on D-046 to D-050</strong>, and above all on D-049: may the signed-in portal read the versions it keeps, and remove a note to a trash?</li>
+  <li>Import and export in the Pocket Hub, from the same contract.</li>
+  <li>The page in Firefox and Safari, and on a real phone.</li>
+  <li>A way to see the size of the trash and of the kept versions, and to empty them. Search, move and card figures. A rendered view of a note, if wanted.</li>
+  <li>The firmware part, built only: routing, the header limit, the screen with its code, the idle stop, removing a note on the card, the page in flash. Then, on the reader and each with its own authorisation: memory, time per request, real browsers.</li>
+  <li>This branch is stacked on Loop 014's (pull request #10). It adds to the shared documents and to the Makefile, as the Hub's branches do; the second to be merged keeps both additions.</li>
+</ul>
+
+<p class="nav">Mission: <code>loops/016-mission.md</code> · Report: <code>loops/016-report.json</code></p>
+</main>
+</body>
+</html>
