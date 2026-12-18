@@ -37,6 +37,9 @@ struct ServiceStatus {
   unsigned long indexMs = 0;
   bool serverRunning = false;
   std::string pin;  // base64 SPKI SHA-256
+  // SHA-256 of the certificate, 64 hexadecimal characters: what a browser shows as its
+  // fingerprint, for the Web portal screen (D-041). Empty if it could not be computed.
+  std::string certFingerprint;
   std::string error;
 };
 

@@ -44,6 +44,8 @@ What that costs: on the visit where the owner clicks through, a device in the mi
 
 **Decided** by the owner on 2026-12-17 (D-041): **A as the baseline**, with the reader's screen showing the certificate's fingerprint so that a careful owner can compare it with what the browser shows; **C as the recommended path on a computer**; **D documented** for those who want no warning. The owner's home Wi-Fi is the stated place of use; the portal should say plainly on its screen that it is not meant for a public network.
 
+**Built in Loop 022, never run on a reader:** the reader's Web portal screen shows the certificate's SHA-256 fingerprint (64 hexadecimal characters in groups of four) under the QR code, and says « Not for a public Wi-Fi ». **Established** on a computer: the value is the one OpenSSL prints for the same certificate (`test_tls`), and the one read from the certificate the simulator serves (`test/e2e/portal_e2e.sh` step 20). **Unknown:** whether the lines fit the panel, and where each browser on a phone shows a certificate's fingerprint behind its warning.
+
 Two smaller points, both **Hypothesis** until tried: the certificate names `pocketbrain.local`, so opening the reader by its IP address adds a name mismatch to the same warning; and not every phone resolves `.local` names, which is why the reader's screen should show the IP address too.
 
 ## 3. Signing in

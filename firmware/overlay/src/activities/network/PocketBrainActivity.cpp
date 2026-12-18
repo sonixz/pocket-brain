@@ -6,6 +6,7 @@
 #include <Logging.h>
 #include <WiFi.h>
 #include <esp_heap_caps.h>
+#include <pb/tls/identity.hpp>
 
 #include <cstdio>
 #include <string>
@@ -469,6 +470,14 @@ void PocketBrainActivity::renderPortal(int top) {
   const int x = metrics.contentSidePadding;
   const int line = renderer.getLineHeight(UI_12_FONT_ID) + metrics.verticalSpacing;
   const std::string url = service->portalUrl();
+  // The certificate's fingerprint, for a person to compare with what the browser shows
+  // behind its warning (D-041): two lines when they fit the panel, four otherwise.
+  const std::string& fingerprint = service->status().certFingerprint;
+  std::vector<std::string> certLines = pb::tls::fingerprint_lines(fingerprint, 8);
+  if (!certLines.empty() && renderer.getTextWidth(SMALL_FONT_ID, certLines.front().c_str()) > pageWidth - 2 * x) {
+    certLines = pb::tls::fingerprint_lines(fingerprint, 4);
+  }
+  const int certLineCount = static_cast<int>(certLines.size());
   char text[96];
   int y = top;
   if (portalCodeOpen && !portalCode.empty()) {
@@ -477,8 +486,8 @@ void PocketBrainActivity::renderPortal(int top) {
     y += renderer.getLineHeight(kCodeFontId) + metrics.verticalSpacing;
     renderer.drawCenteredText(SMALL_FONT_ID, y, url.c_str());
     y += renderer.getLineHeight(SMALL_FONT_ID) + metrics.verticalSpacing;
-    const int hintHeight = renderer.getLineHeight(SMALL_FONT_ID) * 3 + renderer.getLineHeight(UI_12_FONT_ID) * 2 +
-                           metrics.buttonHintsHeight;
+    const int hintHeight = renderer.getLineHeight(SMALL_FONT_ID) * (3 + certLineCount) +
+                           renderer.getLineHeight(UI_12_FONT_ID) * 2 + metrics.buttonHintsHeight;
     const int side = std::min(pageWidth - 2 * x, pageHeight - y - hintHeight);
     if (side > 0) {
       QrUtils::drawQrCode(renderer, Rect{(pageWidth - side) / 2, y, side, side},
@@ -490,7 +499,7 @@ void PocketBrainActivity::renderPortal(int top) {
     renderer.drawCenteredText(SMALL_FONT_ID, y, tr(STR_PB_PORTAL_CODE_NOTE));
     y += renderer.getLineHeight(SMALL_FONT_ID);
     // The certificate is the reader's own (D-040): a browser cannot know it beforehand.
-    renderer.drawCenteredText(SMALL_FONT_ID, y, tr(STR_PB_PORTAL_CERT_NOTE));
+    renderCertificate(y, certLineCount, certLines);
     return;
   }
   renderer.drawText(UI_12_FONT_ID, x, y, portalSignedIn ? tr(STR_PB_PORTAL_SIGNED_IN) : tr(STR_PB_PORTAL_NOBODY), true,
@@ -500,6 +509,21 @@ void PocketBrainActivity::renderPortal(int top) {
   y += line;
   std::snprintf(text, sizeof text, "%s: %u min", tr(STR_PB_PORTAL_IDLE), portalMinutesShown);
   renderer.drawText(UI_12_FONT_ID, x, y, text);
+  y += line + metrics.verticalSpacing;
+  renderCertificate(y, certLineCount, certLines);
+}
+
+int PocketBrainActivity::renderCertificate(int y, int lineCount, const std::vector<std::string>& lines) {
+  if (lineCount == 0) {
+    return y;  // no fingerprint to show: a note that announces one would mislead
+  }
+  renderer.drawCenteredText(SMALL_FONT_ID, y, tr(STR_PB_PORTAL_CERT_NOTE));
+  y += renderer.getLineHeight(SMALL_FONT_ID);
+  for (int i = 0; i < lineCount; ++i) {
+    renderer.drawCenteredText(SMALL_FONT_ID, y, lines[static_cast<std::size_t>(i)].c_str());
+    y += renderer.getLineHeight(SMALL_FONT_ID);
+  }
+  return y;
 }
 
 void PocketBrainActivity::renderAgents(int top) {

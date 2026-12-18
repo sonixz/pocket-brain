@@ -338,6 +338,20 @@ echo "the embedded page: $(wc -c < "$WORK/page.gz") bytes sent, $(wc -c < "$WORK
 kill "$PID3" 2>/dev/null || true
 PID3=""
 
+step "20. the certificate fingerprint the device shows is the one a browser sees"
+SHOWN=$(sed -n '/certificate SHA-256 fingerprint/{n;p;n;p;}' "$WORK/pbsim.log" | sed 's/^pbsim: *//' | tr -d ' \n')
+[ "${#SHOWN}" = 64 ] || fail "the device shows no 64-character fingerprint (${#SHOWN} characters)"
+if command -v openssl > /dev/null; then
+  SERVED=$(openssl s_client -connect "localhost:$PORT" -servername pocketbrain.local < /dev/null 2> /dev/null \
+    | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//' | tr -d ':\n')
+  [ "${#SERVED}" = 64 ] || fail "openssl read no certificate from the device"
+  [ "$SHOWN" = "$SERVED" ] || fail "the fingerprint shown is not the served certificate's"
+  echo "the fingerprint shown equals the one OpenSSL computes from the served certificate"
+else
+  [ -z "${CI:-}" ] || fail "openssl is missing in CI"
+  echo "note: openssl CLI not found, fingerprint comparison skipped"
+fi
+
 grep -q 'pbs_' "$WORK/pbsim.log" "$WORK/pbsim2.log" && fail "a session token appears in the device log"
 grep -q "$CSRF" "$WORK/pbsim.log" && fail "a CSRF token appears in the device log"
 grep -q 'Projects/plan.md\|from-portal' "$WORK/pbsim.log" && fail "a note path appears in the device log"

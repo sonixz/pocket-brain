@@ -299,6 +299,10 @@ bool PocketBrainService::loadSecrets() {
     return false;
   }
   status_.pin = impl_->identity.pin;
+  std::string fingerprintError;
+  if (!pb::tls::certificate_fingerprint(impl_->identity.cert_pem, status_.certFingerprint, fingerprintError)) {
+    LOG_ERR("PB", "No certificate fingerprint to show: %s", fingerprintError.c_str());
+  }
   return true;
 }
 

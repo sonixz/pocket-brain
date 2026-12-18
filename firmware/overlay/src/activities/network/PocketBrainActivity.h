@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
@@ -25,7 +26,8 @@ enum class PocketBrainState { PREPARING, WIFI, STARTING, READY, PAIRING, AGENTS,
  * - AGENTS: paired agents; Left/Right select, Confirm twice = revoke;
  * - PORTAL: the web portal for the owner's browser, on the same server. Shows a
  *   one-time code in large type, the address, and a QR code of the address with
- *   the code after '#'; once a browser is signed in, says so and shows the time
+ *   the code after '#', and the certificate's SHA-256 fingerprint for a person
+ *   to compare with the browser's (D-041); once a browser is signed in, says so and shows the time
  *   left before the idle stop. Confirm = new code, Right = disconnect, Back =
  *   READY: leaving this screen closes the code and signs the browser out (D-042).
  *
@@ -61,6 +63,8 @@ class PocketBrainActivity final : public Activity {
   void renderPairing(int top);
   void renderAgents(int top);
   void renderPortal(int top);
+  // The certificate's fingerprint under a one-line note; returns the next free line.
+  int renderCertificate(int y, int lineCount, const std::vector<std::string>& lines);
   void renderTouchHint(StrId hint);
   void startPairing();
   void openPortal();

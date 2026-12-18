@@ -557,6 +557,18 @@ int main(int argc, char** argv) {
               options.host.c_str(), options.port);
   std::printf("pbsim: certificate pin sha256//%s (identity in %s)\n", identity.pin.c_str(),
               identity_file.c_str());
+  // What the reader's Web portal screen shows for a person to compare with the browser's
+  // certificate viewer (D-041).
+  std::string fingerprint;
+  std::string fingerprint_error;
+  if (pb::tls::certificate_fingerprint(identity.cert_pem, fingerprint, fingerprint_error)) {
+    std::puts(
+        "pbsim: certificate SHA-256 fingerprint, as a browser shows it and as the reader's "
+        "screen does:");
+    for (const std::string& line : pb::tls::fingerprint_lines(fingerprint, 8)) {
+      std::printf("pbsim:   %s\n", line.c_str());
+    }
+  }
   std::printf("pbsim: card folder %s, %zu note(s) indexed, %zu skipped, %zu paired agent(s).\n",
               options.card.c_str(), indexed.indexed, indexed.skipped, tokens.list().size());
   std::printf("pbsim: web portal at https://%s:%u/portal (%s), type `portal` for a sign-in code.\n",

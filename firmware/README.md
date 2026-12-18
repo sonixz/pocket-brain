@@ -43,6 +43,7 @@ File Transfer → **Pocket Brain**:
    - **Back**: deny.
 5. **Agents.** Left and Right select an agent. Confirm twice revokes it.
 6. **Web portal** (RC6, D-053). The same server answers the owner's browser under `/portal`. The screen shows a one-time code in large type, the address, and a QR code of the address with the code after `#`. The code works once, for two minutes. Once a browser is signed in, the screen says so and shows the minutes left before the idle stop.
+   - Under the QR code, the certificate's SHA-256 fingerprint in groups of four characters (D-041): the same value the browser shows in its certificate viewer behind the warning, for those who want to compare before they accept it.
    - **Confirm**: a new code.
    - **Right**: disconnect the browser.
    - **Back**: the Ready screen. Leaving the portal's screen ends it: the code stops working and a browser that is signed in is signed out (D-042).

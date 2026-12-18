@@ -38,10 +38,10 @@ The diagram shows one server with two separate doors. An agent's token opens onl
 
 ## 2. How a session goes (decided; the page is built; the reader's screen is built since Loop 022 and was never seen on the panel)
 
-1. On the reader the owner opens **Pocket Brain > Web portal**. The reader joins Wi-Fi, starts the server and shows an address, a QR code and an 8-character code, valid for 2 minutes.
+1. On the reader the owner opens **Pocket Brain > Web portal**. The reader joins Wi-Fi, starts the server and shows an address, a QR code, an 8-character code valid for 2 minutes, and the fingerprint of its certificate.
 2. On the phone or the computer the owner opens the address (or scans the QR code). The browser warns once that the reader's certificate is self-signed; see [security §2](web-portal-security.md#2-trusting-the-reader-the-certificate-question), this is the one real cost of the design.
 3. The owner types the code. The page is now signed in: it lists notes, opens one, saves an edit, shows and corrects the Pocket Habit history, imports a file after showing what it would do, exports the notebook, and brings back a version that was replaced or removed.
-4. After 15 minutes without a request, or when the owner leaves the screen on the reader, the session ends and the server and Wi-Fi stop.
+4. The session ends when the owner leaves the Web portal screen or chooses Disconnect, and after 15 minutes without a request. The server and Wi-Fi stop when he leaves Pocket Brain, and by themselves after 15 quiet minutes (in the firmware since Loop 022: the Web portal is one screen of Pocket Brain, next to the agents' screens, and all of them share the server).
 
 ```mermaid
 ---
@@ -170,7 +170,7 @@ Built in Loop 022 as firmware 0.7.0 (RC6). **Compiled and checked on a computer;
 |---|---|---|
 | Copy `lib/pb_portal` into the firmware build | **Built** | `firmware/build.sh` |
 | Route `/portal` to `PortalService`; pass `host`, `cookie`, `x-pb-csrf`, `sec-fetch-site`; raise `max_req_hdr_len`; the reader's own names | **Built**: 2,048 bytes of headers; the names are `pocketbrain.local:8765` and the reader's IP address with the port; each door has its own body limit | `PocketBrainService.cpp` |
-| A Web portal entry and screen | **Built** (D-053): code in large type, address, QR code with the code after `#`, sign-in status, minutes left, new code, disconnect; leaving the screen closes the code and signs the browser out (D-042). English and French | `PocketBrainActivity.cpp`, `patches/0003` |
+| A Web portal entry and screen | **Built** (D-053): code in large type, address, QR code with the code after `#`, the certificate's SHA-256 fingerprint to compare with the browser's (D-041), « not for a public Wi-Fi », sign-in status, minutes left, new code, disconnect; leaving the screen closes the code and signs the browser out (D-042). English and French | `PocketBrainActivity.cpp`, `patches/0003` |
 | The search index follows a note the portal wrote | **Built and host-tested**: `MemoryEngine::note_written` and `note_removed`, one note at a time; after each write, restore and delete the search answers what a full rebuild answers | `lib/pb_memory`, `engine_indexer.hpp`, `test_memory`, `test_portal` |
 | `.tmp` recovery; the history and trash folders; a remover for the card | **Built** (D-056): recovery in list, read and create; folders made on first use; `HalNoteRemover`. `-DPB_PORTAL_TRASH=0` builds a portal without the trash | `HalNoteStore.cpp` |
 | The page, gzip, with its policy hashes | **Built and tested** (D-052): the committed gzip file is checked against the page, then embedded with the two hashes; the image contains those bytes once; the simulator serves them and the browser test passes against them | `tools/pbportal/embed_page.py`, `make portal-page-firmware` |
