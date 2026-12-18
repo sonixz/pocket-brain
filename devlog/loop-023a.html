@@ -72,8 +72,9 @@ real backups folder exists: False</pre>
   <tr><td>Hub suite on WSL, Chromium, both real folders</td><td class="r">passed</td><td>243 tests, 1 skipped (Windows registry).</td></tr>
   <tr><td>Hub suite on native Windows, both real folders</td><td class="r">passed</td><td>243 tests, 2 skipped (screenshots, Node).</td></tr>
   <tr><td>The page's logic, Node 20 and Node 24</td><td class="r">passed</td><td>42 of 42 on each.</td></tr>
-  <tr><td>New browser test without the fix</td><td class="r">failed, as it should</td><td>The page kept the old digest; with the fix it passes.</td></tr>
+  <tr><td>New browser test, run without the fix</td><td class="r">fault caught</td><td>It fails while the page keeps the old digest; with the fix it passes.</td></tr>
   <tr><td>ruff, mypy, <code>make scan</code></td><td class="r">passed</td><td>Clean.</td></tr>
+  <tr><td>GitHub Actions on draft PR #21 (run 50394934156)</td><td class="r">passed</td><td>6 of 6 jobs. The firmware job built RC6 twice: <code>c1943c59…b9d5b2</code> both times.</td></tr>
 </table>
 
 <h2>What is still not done</h2>
