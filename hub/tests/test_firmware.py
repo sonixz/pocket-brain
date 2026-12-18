@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 
 from pocket_hub import firmware
 from pocket_hub.firmware import BadRelease, parse_manifest, read_image_header, verify_folder
@@ -27,7 +28,7 @@ class ManifestTests(unittest.TestCase):
         m = parse_manifest(json.dumps(manifest_for(fake_image())).encode())
         self.assertEqual(parse_manifest(json.dumps(m.to_json()).encode()), m)
 
-    def refuses(self, code: str, **override: object) -> None:
+    def refuses(self, code: str, **override: Any) -> None:
         data = manifest_for(fake_image(), **override)
         with self.assertRaises(BadRelease) as ctx:
             parse_manifest(json.dumps(data).encode())

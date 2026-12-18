@@ -71,7 +71,7 @@ class PrecheckTests(unittest.TestCase):
         self.assertEqual(out["request"]["image_sha256"], verified_release()["image_sha256"])
 
     def test_every_missing_condition_is_named_and_no_request_is_given(self) -> None:
-        cases = {
+        cases: dict[str, dict[str, Any]] = {
             "device": {"device": None},
             "release_verified": {"release": None},
             "release_compatible": {"release": verified_release(compatible=False)},
