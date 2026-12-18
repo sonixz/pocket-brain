@@ -28,8 +28,10 @@
 #include "pb/memory/habits.hpp"
 #include "pb/note_path.hpp"
 #include "pb/portal/auth.hpp"
+#include "pb/portal/engine_indexer.hpp"
 #include "pb/portal/guard.hpp"
 #include "pb/portal/note_check.hpp"
+#include "pb/portal/page_data.hpp"
 #include "pb/portal/service.hpp"
 
 namespace {
@@ -1863,6 +1865,149 @@ void test_exchange_paths(const std::string& folder) {
               paths);
 }
 
+// ---- Loop 022: what the firmware carries --------------------------------------
+
+std::string search_answers(pb::memory::MemoryEngine& engine, const std::string& query) {
+  std::string out;
+  for (const pb::memory::SearchResult& result : engine.search(query, 10)) {
+    out += result.path + "|" + result.title + ";";
+  }
+  return out;
+}
+
+// The page the firmware carries is the page of the repository: same size, same
+// SHA-256 once unpacked (tools/pbportal/embed_page.py proves the unpacking), and the
+// policy made from the two embedded hashes is the one made from the page's text.
+void test_embedded_page(const std::string& page_path) {
+  std::ifstream in(page_path, std::ios::binary);
+  std::stringstream text;
+  text << in.rdbuf();
+  const std::string html = text.str();
+  CHECK(!html.empty());
+  if (html.empty()) {
+    std::fprintf(stderr, "cannot read the portal page %s\n", page_path.c_str());
+    return;
+  }
+  const EmbeddedPage& embedded = kEmbeddedPage;
+  CHECK(embedded.page_size == html.size());
+  CHECK(pb::mcp::to_hex(pb::mcp::Sha256::hash(html)) == embedded.page_sha256);
+  CHECK(embedded.gzip_size > 18 && embedded.gzip_size < 64 * 1024);  // the budget of section 4.1
+  CHECK(embedded.gzip[0] == 0x1f && embedded.gzip[1] == 0x8b && embedded.gzip[2] == 8);
+  // A gzip file ends with the unpacked size, little-endian, modulo 2^32.
+  const unsigned char* tail = embedded.gzip + embedded.gzip_size - 4;
+  const std::size_t stated =
+      static_cast<std::size_t>(tail[0]) | (static_cast<std::size_t>(tail[1]) << 8U) |
+      (static_cast<std::size_t>(tail[2]) << 16U) | (static_cast<std::size_t>(tail[3]) << 24U);
+  CHECK(stated == html.size());
+
+  const PortalPage from_text = page_from_html(html);
+  const PortalPage from_firmware = page_from_embedded(embedded);
+  CHECK(from_firmware.gzip && !from_text.gzip);
+  CHECK(from_firmware.csp == from_text.csp);
+  CHECK(from_firmware.csp.find(std::string("script-src 'sha256-") + embedded.script_hash + "'") !=
+        std::string::npos);
+  CHECK(from_firmware.csp.find(std::string("style-src 'sha256-") + embedded.style_hash + "'") !=
+        std::string::npos);
+  CHECK(from_firmware.csp.find("'none'; script-src") != std::string::npos);
+  CHECK(from_firmware.body.size() == embedded.gzip_size);
+  CHECK(from_firmware.body ==
+        std::string(reinterpret_cast<const char*>(embedded.gzip), embedded.gzip_size));
+
+  // Served: the same bytes, declared gzip, under that policy, never cached.
+  Rig rig;
+  rig.portal.set_page(page_from_embedded(embedded));
+  const HttpResponse served = rig.portal.handle(Rig::request("GET", "/portal"));
+  CHECK(served.status == 200 && served.header("Content-Encoding") == "gzip");
+  CHECK(served.header("Content-Type") == "text/html; charset=utf-8");
+  CHECK(served.header("Content-Security-Policy") == from_text.csp);
+  CHECK(served.header("Cache-Control") == "no-store");
+  CHECK(served.body == from_firmware.body);
+}
+
+// On the reader the search index follows the portal one note at a time
+// (EngineIndexer). After each write, restore and delete made through the portal's
+// routes, an agent's search must answer what a full rebuild of the card answers.
+void test_index_follows_the_portal() {
+  Rig rig;
+  rig.card.files["Projects/plan.md"] = "---\ntitle: Plan\n---\nShip the walrus feature.\n";
+  rig.card.files["Areas/health.md"] = "# Health\nDrink water.\n";
+  pb::memory::MemoryEngine engine(rig.card, rig.random);
+  engine.rebuild();
+  EngineIndexer indexer(engine);
+  rig.portal.set_indexer(&indexer);
+  CHECK(rig.sign_in());
+
+  const std::vector<std::string> queries = {"walrus", "water", "narwhal", "plan", "heron", "fresh"};
+  const auto same_as_a_rebuild = [&] {
+    pb::memory::MemoryEngine fresh(rig.card, rig.random);
+    fresh.rebuild();
+    bool same = engine.stats().notes == fresh.stats().notes;
+    for (const std::string& query : queries) {
+      same = same && search_answers(engine, query) == search_answers(fresh, query);
+    }
+    return same;
+  };
+  const auto write = [&](const std::string& path, const std::string& content,
+                         const std::string& base) {
+    JsonDocument body;
+    body["path"] = path;
+    body["content"] = content;
+    if (!base.empty()) {
+      body["base_revision"] = base;
+    }
+    std::string payload;
+    serializeJson(body, payload);
+    return post(rig, "notes/write", payload);
+  };
+  CHECK(same_as_a_rebuild());
+
+  // A new note is found at once.
+  const std::string fresh_text = "---\ntitle: Fresh\n---\nA heron by the river.\n";
+  CHECK(write("Inbox/fresh.md", fresh_text, "").status == 200);
+  CHECK(search_answers(engine, "heron") == "Inbox/fresh.md|Fresh;");
+  CHECK(same_as_a_rebuild());
+
+  // A replaced note: the old words are gone, the new ones are found.
+  const std::string plan_v1 = rig.card.files["Projects/plan.md"];
+  const std::string plan_v2 = "---\ntitle: Plan\n---\nShip the narwhal feature.\n";
+  CHECK(write("Projects/plan.md", plan_v2, note_revision(plan_v1)).status == 200);
+  CHECK(engine.search("walrus", 5).empty());
+  CHECK(search_answers(engine, "narwhal") == "Projects/plan.md|Plan;");
+  CHECK(same_as_a_rebuild());
+
+  // A refused write changes neither the card nor the index.
+  CHECK(write("Projects/plan.md", "walrus again\n", note_revision("stale")).status == 409);
+  CHECK(engine.search("walrus", 5).empty());
+  CHECK(same_as_a_rebuild());
+
+  // The kept version is not a note of the notebook: it is never searchable.
+  CHECK(engine.stats().notes == 3);
+
+  // The version kept by the replace comes back, as the page does it: read the kept
+  // version, write it over the note. The index follows.
+  const JsonDocument history =
+      parse(post(rig, "history/list", R"({"path":"Projects/plan.md"})").body);
+  const std::string version = str(history["versions"][0]["id"]);
+  CHECK(!version.empty());
+  const JsonDocument kept = parse(post(rig, "history/read", R"({"id":")" + version + R"("})").body);
+  CHECK(str(kept["content"]) == plan_v1);
+  CHECK(write("Projects/plan.md", str(kept["content"]), note_revision(plan_v2)).status == 200);
+  CHECK(rig.card.files["Projects/plan.md"] == plan_v1);
+  CHECK(search_answers(engine, "walrus") == "Projects/plan.md|Plan;");
+  CHECK(engine.search("narwhal", 5).empty());
+  CHECK(same_as_a_rebuild());
+
+  // A deleted note leaves the index; its copy in the trash is not searchable.
+  CHECK(post(rig, "notes/delete",
+             R"({"path":"Areas/health.md","base_revision":")" +
+                 note_revision("# Health\nDrink water.\n") + R"("})")
+            .status == 200);
+  CHECK(rig.card.files.count("Areas/health.md") == 0);
+  CHECK(engine.search("water", 5).empty());
+  CHECK(engine.stats().notes == 2);
+  CHECK(same_as_a_rebuild());
+}
+
 int main(int argc, char** argv) {
   test_auth();
   test_guard();
@@ -1877,6 +2022,8 @@ int main(int argc, char** argv) {
   test_new_routes_are_guarded();
   test_contract_fixtures(argc > 1 ? argv[1] : "test/fixtures/portal-api");
   test_exchange_paths(argc > 2 ? argv[2] : "test/fixtures/exchange");
+  test_embedded_page(argc > 3 ? argv[3] : "lib/pb_portal/web/portal.html");
+  test_index_follows_the_portal();
   std::printf("test_portal: %d checks, %d failures\n", g_checks, g_failures);
   return g_failures == 0 ? 0 : 1;
 }

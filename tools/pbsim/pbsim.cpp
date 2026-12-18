@@ -11,7 +11,9 @@
 //              [--idle-stop-s N]
 // The web portal (lib/pb_portal) answers under /portal: type `portal` to show a
 // sign-in code, `portal-off` to disconnect. --portal-page gives the page to
-// serve; --max-header-bytes refuses larger request headers with 431, as the
+// serve: an HTML file, or @firmware for the gzip bytes and the policy hashes the
+// firmware carries (tools/pbportal/embed_page.py), so that what is tried here is
+// what the reader will send; --max-header-bytes refuses larger request headers with 431, as the
 // reader's web server does at its own limit; --idle-stop-s stops the simulator
 // after that long without activity, as the reader will stop its server.
 // Defaults bind to 127.0.0.1 only. HTTPS only: the simulator makes its own
@@ -49,6 +51,8 @@
 #include "pb/mcp/rate_limit.hpp"
 #include "pb/memory/engine.hpp"
 #include "pb/memory/memory_tools.hpp"
+#include "pb/portal/engine_indexer.hpp"
+#include "pb/portal/page_data.hpp"
 #include "pb/portal/service.hpp"
 #include "pb/tls/identity.hpp"
 #include "tls_stream.hpp"
@@ -218,8 +222,8 @@ struct Options {
   std::string advertise;
   fs::path card = "pbsim-card";
   fs::path state = "pbsim-tokens.json";
-  std::string pin;                   // filled at start from the identity
-  fs::path portal_page;              // "" = the portal answers, without a page
+  std::string pin;       // filled at start from the identity
+  fs::path portal_page;  // "" = the portal answers, without a page; "@firmware" = the embedded one
   std::size_t max_header_bytes = 0;  // 0 = no limit below the simulator's own 16 KB
   std::uint64_t idle_stop_s = 0;     // 0 = never stop on its own
 };
@@ -326,18 +330,6 @@ bool load_or_create_identity(const fs::path& file, pb::mcp::RandomSource& random
   }
   return true;
 }
-
-// After a note was written through the portal, the search index follows. The
-// simulator simply reads the card again; the reader will update one entry.
-class RebuildingIndexer : public pb::portal::NoteIndexer {
- public:
-  explicit RebuildingIndexer(pb::memory::MemoryEngine& memory) : memory_(memory) {}
-  void note_written(std::string_view, std::string_view) override { memory_.rebuild(); }
-  void note_removed(std::string_view) override { memory_.rebuild(); }
-
- private:
-  pb::memory::MemoryEngine& memory_;
-};
 
 // Takes a note off the simulated card, for the portal's delete. The portal has
 // already checked the path and copied the note to its trash folder.
@@ -523,14 +515,17 @@ int main(int argc, char** argv) {
   pb::portal::PortalService portal(portal_auth, store, store, portal_config);
   pb::mcp::AuthRateLimiter portal_limiter(clock);
   portal.set_rate_limiter(&portal_limiter);
-  RebuildingIndexer portal_indexer(memory);
+  // The same adapter as on the reader: one entry of the index follows each write.
+  pb::portal::EngineIndexer portal_indexer(memory);
   portal.set_indexer(&portal_indexer);
   FolderRemover portal_remover(options.card);
   portal.set_remover(&portal_remover);
   portal.set_local_clock(local_now);
   pb::portal::IdleStop idle(clock, options.idle_stop_s * 1000);
   portal.set_idle_stop(&idle);
-  if (!options.portal_page.empty()) {
+  if (options.portal_page == "@firmware") {
+    portal.set_page(pb::portal::page_from_embedded(pb::portal::kEmbeddedPage));
+  } else if (!options.portal_page.empty()) {
     std::ifstream page_in(options.portal_page, std::ios::binary);
     std::stringstream page_text;
     page_text << page_in.rdbuf();

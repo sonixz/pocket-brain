@@ -63,13 +63,27 @@ $(BUILD)/test_memory: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) test/host/test_memory.cp
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) \
 	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) test/host/test_memory.cpp -o $@
 
+# The portal's page as the firmware carries it (Loop 022): the committed gzip file,
+# checked against the page, and the two policy hashes, as a source file. The firmware
+# build makes the same file with the same tool.
+PORTAL_PAGE     := lib/pb_portal/web/portal.html
+PORTAL_PAGE_SRC := $(BUILD)/gen/portal_page_data.cpp
+$(PORTAL_PAGE_SRC): $(PORTAL_PAGE) $(PORTAL_PAGE).gz tools/pbportal/embed_page.py
+	@mkdir -p $(BUILD)/gen
+	python3 -I tools/pbportal/embed_page.py source $(PORTAL_PAGE) $(PORTAL_PAGE).gz $@
+
+# After changing the page: write its gzip file again, then commit both.
+.PHONY: portal-gzip
+portal-gzip:
+	python3 -I tools/pbportal/embed_page.py gzip $(PORTAL_PAGE) $(PORTAL_PAGE).gz
+
 # The web portal (Loop 014): login, session, request guard, note check, routes,
 # and the contract exchanges of test/fixtures/portal-api.
-$(BUILD)/test_portal: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PORTAL_SRC) test/host/test_portal.cpp $(HEADERS) \
+$(BUILD)/test_portal: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PORTAL_SRC) $(PORTAL_PAGE_SRC) test/host/test_portal.cpp $(HEADERS) \
                       $(wildcard test/fixtures/portal-api/*.json)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) \
-	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PORTAL_SRC) test/host/test_portal.cpp -o $@
+	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PORTAL_SRC) $(PORTAL_PAGE_SRC) test/host/test_portal.cpp -o $@
 
 $(BUILD)/test_ui: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(UI_SRC) test/host/test_ui.cpp $(HEADERS)
 	@mkdir -p $(BUILD)
@@ -81,11 +95,11 @@ $(BUILD)/test_tls: $(CORE_SRC) $(MCP_SRC) $(TLS_SRC) test/host/test_tls.cpp $(HE
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) $(TLS_INC) \
 	  $(CORE_SRC) $(MCP_SRC) $(TLS_SRC) test/host/test_tls.cpp $(MBEDTLS_LIBS) -o $@
 
-$(BUILD)/pbsim: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(PORTAL_SRC) tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
+$(BUILD)/pbsim: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(PORTAL_SRC) $(PORTAL_PAGE_SRC) tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
                 tools/pbsim/tls_stream.hpp $(HEADERS) $(MBEDTLS_LIBS)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(TLS_INC) $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) \
-	  $(PORTAL_SRC) tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp $(MBEDTLS_LIBS) -o $@
+	  $(PORTAL_SRC) $(PORTAL_PAGE_SRC) tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp $(MBEDTLS_LIBS) -o $@
 
 # Index benchmark on synthetic notes (no sanitizers: it measures time).
 $(BUILD)/pbbench: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) tools/pbbench/pbbench.cpp $(HEADERS)
@@ -129,10 +143,11 @@ test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tl
 	$(abspath $(BUILD))/test_memory
 	$(abspath $(BUILD))/test_tls
 	$(abspath $(BUILD))/test_ui
-	$(abspath $(BUILD))/test_portal test/fixtures/portal-api test/fixtures/exchange
+	$(abspath $(BUILD))/test_portal test/fixtures/portal-api test/fixtures/exchange $(PORTAL_PAGE)
 	bash tools/check-log-secrets.sh
 	python3 -I test/tools/test_flashimg.py
 	python3 -I test/tools/test_pbexchange.py
+	python3 -I test/tools/test_embed_page.py
 	bash test/web/run.sh
 	$(abspath $(BUILD))/pbcard check test/fixtures/card-good
 	! $(abspath $(BUILD))/pbcard check test/fixtures/card-bad > /dev/null
@@ -169,6 +184,12 @@ portal-probe: $(BUILD)/pbsim
 .PHONY: portal-page
 portal-page: $(BUILD)/pbsim
 	$(PYTHON) test/e2e/portal_page_test.py $(BUILD)/pbsim
+
+# The same test with the page as the firmware carries it: the browser unpacks the gzip
+# bytes itself and runs the script only if the policy's hashes are the right ones.
+.PHONY: portal-page-firmware
+portal-page-firmware: $(BUILD)/pbsim
+	PB_PORTAL_PAGE=@firmware $(PYTHON) test/e2e/portal_page_test.py $(BUILD)/pbsim
 
 # Run the simulator interactively (https://127.0.0.1:8765, data in build/pbsim/).
 # SIM_ARGS adds options, for example SIM_ARGS="--portal-page lib/pb_portal/web/portal.html"

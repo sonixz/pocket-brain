@@ -8,7 +8,7 @@
 #     pocket-brain-firmware.json  manifest pocket-brain-firmware/1 (what the image is, what it may
 #                          replace, what it may be written to), made and checked by Pocket Hub
 #     SHA256SUMS           sha256sum -c SHA256SUMS
-# Usage: firmware/release.sh [tag] [work-dir]   (defaults: rc5, build/release-work)
+# Usage: firmware/release.sh [tag] [work-dir]   (defaults: rc6, build/release-work)
 #   PB_RELEASE_VERSION      firmware version for the manifest (default: the one in pb_mcp's server.hpp)
 #   PB_RELEASE_UPGRADE_FROM releases this one may replace, space-separated (for example "rc5")
 #   PB_RELEASE_BUILT_BY     release.sh (default) or release-draft (the workflow); goes in the manifest
@@ -19,7 +19,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
 # shellcheck disable=SC1091
 source "$HERE/crosspoint.lock"
-TAG=${1:-rc5}
+TAG=${1:-rc6}
 WORK=${2:-$ROOT/build/release-work}
 NAME="pocket-brain-x4pro-$TAG"
 OUT="$ROOT/build/release/$NAME"

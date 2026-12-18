@@ -222,6 +222,89 @@ void test_engine() {
   CHECK(slugify(std::string(80, 'a')).size() == 40);
 }
 
+// What a search answers, as text: the paths in order with their titles.
+std::string answers(MemoryEngine& engine, const std::string& query) {
+  std::string out;
+  for (const SearchResult& result : engine.search(query, 10)) {
+    out += result.path + "|" + result.title + ";";
+  }
+  return out;
+}
+
+// The portal writes and removes notes without the engine; the index must then say what
+// a full rebuild of the same card would say.
+void test_engine_follows_the_card() {
+  MapStore store = sample_store();
+  CountingRandom random;
+  MemoryEngine engine(store, random);
+  engine.rebuild();
+  const std::vector<std::string> queries = {"x4 pro mcp", "water",  "solar", "pocket",
+                                            "zebra",      "quokka", "brain"};
+  const auto same_as_a_rebuild = [&] {
+    MemoryEngine fresh(store, random);
+    fresh.rebuild();
+    bool same = engine.stats().notes == fresh.stats().notes;
+    for (const std::string& query : queries) {
+      same = same && answers(engine, query) == answers(fresh, query);
+    }
+    return same;
+  };
+  CHECK(same_as_a_rebuild());
+
+  // A note replaced on the card: its old words are gone, its new ones are found.
+  CHECK(engine.search("water", 5).size() == 1);
+  store.files["Areas/health.md"] = "---\ntitle: Health\n---\nA zebra a day.\n";
+  CHECK(engine.note_written("Areas/health.md", store.files["Areas/health.md"]));
+  CHECK(engine.search("water", 5).empty());
+  CHECK(answers(engine, "zebra") == "Areas/health.md|Health;");
+  CHECK(same_as_a_rebuild());
+
+  // A new note.
+  store.files["Resources/animals/quokka.md"] = "# Quokka\nSmiles, they say.\n";
+  CHECK(engine.note_written("Resources/animals/quokka.md",
+                            store.files["Resources/animals/quokka.md"]));
+  CHECK(engine.search("quokka", 5).size() == 1);
+  CHECK(same_as_a_rebuild());
+
+  // The same text again changes nothing.
+  const std::size_t notes = engine.stats().notes;
+  CHECK(engine.note_written("Resources/animals/quokka.md",
+                            store.files["Resources/animals/quokka.md"]));
+  CHECK(engine.stats().notes == notes);
+  CHECK(same_as_a_rebuild());
+
+  // A note removed from the card.
+  store.files.erase("Areas/health.md");
+  CHECK(engine.note_removed("Areas/health.md"));
+  CHECK(!engine.note_removed("Areas/health.md"));
+  CHECK(engine.search("zebra", 5).empty());
+  CHECK(same_as_a_rebuild());
+
+  // What a rebuild would skip never gets in: a hidden file, a file outside the notebook,
+  // a file that is not Markdown, a text over the read limit.
+  const std::size_t before = engine.stats().notes;
+  CHECK(!engine.note_written("Projects/.secret.md", "quokka quokka"));
+  CHECK(!engine.note_written(".pocketbrain/history/Projects/a.md", "quokka quokka"));
+  CHECK(!engine.note_written("Projects/picture.png", "quokka quokka"));
+  CHECK(!engine.note_written("../outside.md", "quokka quokka"));
+  CHECK(engine.stats().notes == before);
+  CHECK(engine.search("quokka", 5).size() == 1);
+  // A note that grew over the limit leaves the index, as a rebuild would leave it out.
+  CHECK(
+      !engine.note_written("Resources/animals/quokka.md", std::string(kMaxNoteReadBytes + 1, 'q')));
+  CHECK(engine.search("quokka", 5).empty());
+  CHECK(engine.stats().notes == before - 1);
+
+  // Neither call reads or writes the card.
+  store.seen.clear();
+  const int replaced = store.replaced;
+  engine.note_written("Inbox/later.md", "later\n");
+  engine.note_removed("Inbox/later.md");
+  CHECK(store.seen.empty());
+  CHECK(store.replaced == replaced);
+  CHECK(store.files.count("Inbox/later.md") == 0);
+}
+
 JsonDocument call(pb::mcp::McpServer& server, const pb::mcp::Principal& who,
                   const std::string& tool, const std::string& args) {
   const std::string body = R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":")" +
@@ -722,6 +805,7 @@ int main() {
   test_tokenizer();
   test_index();
   test_engine();
+  test_engine_follows_the_card();
   test_tools();
   test_habits();
   test_habit_history();

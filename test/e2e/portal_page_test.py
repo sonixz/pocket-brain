@@ -36,6 +36,9 @@ import pbexchange as px  # noqa: E402
 
 PBSIM = sys.argv[1] if len(sys.argv) > 1 else "build/host/pbsim"
 PAGE = ROOT / "lib" / "pb_portal" / "web" / "portal.html"
+# What the simulator serves: the page's text (default), or with PB_PORTAL_PAGE=@firmware
+# the gzip bytes and the policy hashes the firmware carries (`make portal-page-firmware`).
+SERVED = os.environ.get("PB_PORTAL_PAGE", str(PAGE))
 FIXTURES = ROOT / "test" / "fixtures" / "exchange"
 PORT = int(os.environ.get("PBSIM_PAGE_PORT", "18795"))
 SHOTS = os.environ.get("PB_PAGE_SHOTS", "")
@@ -62,7 +65,7 @@ class Sim:
         self.log = open(self.log_path, "w", encoding="utf-8")
         self.process = subprocess.Popen(
             [PBSIM, "--port", str(port), "--card", str(self.card), "--state", str(Path(work) / f"tokens-{port}.json"),
-             "--portal-page", str(PAGE)],
+             "--portal-page", SERVED],
             stdin=subprocess.PIPE, stdout=self.log, stderr=subprocess.STDOUT, text=True)
         self.wait_for(r"type `help`")
 
@@ -230,6 +233,7 @@ def main():  # noqa: C901, PLR0915 (one story, told in order)
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
             print("browser: Chromium " + browser.version)
+            print("page served: " + ("the firmware's embedded bytes (gzip)" if SERVED == "@firmware" else SERVED))
             context = browser.new_context(ignore_https_errors=True, accept_downloads=True, locale="en-CA", viewport={"width": 1280, "height": 860})
             tab = Tab(context, sim, errors)
             page = tab.page
@@ -240,6 +244,11 @@ def main():  # noqa: C901, PLR0915 (one story, told in order)
             csp = response.headers.get("content-security-policy", "")
             check("the reader serves the page with a policy that names its script and its style by hash",
                   response.status == 200 and "script-src 'sha256-" in csp and "style-src 'sha256-" in csp and "unsafe" not in csp)
+            if SERVED == "@firmware":
+                # The firmware's bytes: sent gzip, unpacked by the browser into the repository's page.
+                encoding = response.headers.get("content-encoding", "")
+                check("the page comes as the firmware carries it: gzip, and it unpacks to the repository's page",
+                      encoding == "gzip" and response.body() == PAGE.read_bytes(), f"content-encoding: {encoding or 'none'}")
             tab.wait("#code")
             check("the page's script runs under that policy and shows the sign-in form", "Sign in" in tab.text("#signin-go"))
             check("the page says the reader shows no code yet", "not showing a code" in tab.text("#signin-open"))

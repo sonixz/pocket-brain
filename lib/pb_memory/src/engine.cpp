@@ -157,6 +157,17 @@ bool MemoryEngine::index_note(const std::string& path, std::string_view text) {
   return index_.upsert(path, title, tags, body);
 }
 
+bool MemoryEngine::note_written(std::string_view path, std::string_view markdown) {
+  if (!is_note_file(path) || !pb::validate_note_path(path).ok() ||
+      markdown.size() > kMaxNoteReadBytes) {
+    index_.remove(path);  // rebuild() would skip it: an older text must not stay searchable
+    return false;
+  }
+  return index_note(std::string(path), markdown);
+}
+
+bool MemoryEngine::note_removed(std::string_view path) { return index_.remove(path); }
+
 RebuildReport MemoryEngine::rebuild() {
   RebuildReport report;
   index_.clear();
