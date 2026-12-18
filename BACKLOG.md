@@ -46,7 +46,7 @@ In order. Items need the owner's go before they start. Device writes need a new 
         - a USB device without a COM port (a reader in a mode that makes no serial port) is not seen: SetupAPI would see it, at the cost of `ctypes` (refused in D-039 for now);
         - whether a port is held by another program, and the reader's mode and firmware: only by opening the port, which needs its own decision.
     - ~~L018 · Firmware releases and the update assistant, non-destructive~~: done in Loop 018 (D-060 to D-063). Left from it:
-        - **the owner's approval of the real procedure** ([docs/x4pro-update-procedure.md](docs/x4pro-update-procedure.md)), then an `EsptoolExecutor` loop, one phase and one authorisation at a time;
+        - ~~the owner's approval of the real procedure~~: approved on 2026-12-17 (D-063); next, an `EsptoolExecutor` loop, one phase and one authorisation at a time;
         - native Windows esptool, or WSL with usbipd (D-027): the owner's choice;
         - the *release-draft* workflow (draft pre-release on `workflow_dispatch`, published by hand), only after approval;
         - Hub-side backups: a « Backups » list of real dumps with their SHA-256, `flashimg` checks shown in the page;

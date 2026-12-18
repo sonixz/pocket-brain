@@ -476,7 +476,7 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
   - **A real port** has firmware « not read », so its upgrade path cannot pass: on purpose.
 - **Alternatives:** a wizard that writes, which is out of scope; skipping the checks when the owner insists, refused.
 
-## D-063 · The real RC5 → RC6 procedure through the Hub is written and awaits the owner's approval — proposed (2026-12-17), nothing run
+## D-063 · The real RC5 → RC6 procedure through the Hub, in four phases — **approved by the owner on 2026-12-17** (« oui », asked phase by phase); nothing run, each phase still needs its own authorisation when it is run
 - **Choice (proposed), in `docs/x4pro-update-procedure.md`:**
   - **Phases.** Four phases, each with its own authorisation:
     1. identify (`flash-id`);
@@ -485,8 +485,8 @@ Status values: **confirmed** (by the owner), **proposed** (agent recommendation)
     4. the owner looks at the reader.
   - **Rollbacks.** Two, also authorised one by one: RC5's app at 0x10000, or the full backup at 0x0.
   - **The executor.** A future `EsptoolExecutor`: fixed argument lists, five commands, one phase per plan and phrase.
-- **Open for the owner:**
-  - approve, change or refuse the phases;
+- **Approved by the owner (2026-12-17):** the four phases and the two rollbacks as written. This approves the procedure, not its execution: opening the port, reading, writing or resetting still each need the owner's go for that exact phase, at that moment (CLAUDE.md).
+- **Still open for the owner:**
   - native Windows esptool or WSL plus usbipd (D-027);
   - allowing `subprocess` in one module (a change to D-035);
   - whether to make the *release-draft* workflow.

@@ -1,6 +1,6 @@
-# X4 Pro update RC5 → RC6 through Pocket Hub: the real procedure (PROPOSED, not approved)
+# X4 Pro update RC5 → RC6 through Pocket Hub: the real procedure (APPROVED by the owner on 2026-12-17, not run)
 
-Loop 018, 2026-12-17. **Nothing on this page has been run.** Pocket Hub 0.4.0 has only the dry-run executor.
+Loop 018, 2026-12-17. **The owner approved this procedure on 2026-12-17 (D-063). Nothing on this page has been run.** Approving the procedure is not an authorisation to run it: each phase below still needs its own go at the moment it runs. Pocket Hub 0.4.0 has only the dry-run executor.
 
 - Every phase below that touches the reader needs the owner's **own, separate authorisation for that exact phase**. That is the CLAUDE.md rule.
 - The commands are the ones `docs/flash-procedure.md` already established with esptool 5.3.0 (Loop 007a, D-027). This page says how the Hub would drive them, and what it would check between them.
