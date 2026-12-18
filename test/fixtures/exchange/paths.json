@@ -1,0 +1,153 @@
+{
+  "about": "Note paths and whether the reader accepts them (pb::validate_note_path).",
+  "paths": [
+    {
+      "path": "Inbox/idea.md",
+      "ok": true
+    },
+    {
+      "path": "Projects/a/b/c/d/e.md",
+      "ok": true
+    },
+    {
+      "path": "Areas/Habits/2026-12/2026-12-16-day.md",
+      "ok": true
+    },
+    {
+      "path": "Resources/list.json",
+      "ok": true
+    },
+    {
+      "path": "Archives/2025/old note.md",
+      "ok": true
+    },
+    {
+      "path": "Resources/café.md",
+      "ok": true
+    },
+    {
+      "path": "Inbox/a.b.c.md",
+      "ok": true
+    },
+    {
+      "path": "Inbox/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.md",
+      "ok": true
+    },
+    {
+      "path": "",
+      "ok": false
+    },
+    {
+      "path": "Inbox",
+      "ok": false
+    },
+    {
+      "path": "Inbox/",
+      "ok": false
+    },
+    {
+      "path": "idea.md",
+      "ok": false
+    },
+    {
+      "path": "/Inbox/idea.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox//idea.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox/./idea.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox/../idea.md",
+      "ok": false
+    },
+    {
+      "path": "../Inbox/idea.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox\\idea.md",
+      "ok": false
+    },
+    {
+      "path": "inbox/idea.md",
+      "ok": false
+    },
+    {
+      "path": "Notes/idea.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox/.idea.md",
+      "ok": false
+    },
+    {
+      "path": ".pocketbrain/history/Projects/plan.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox/idea.txt",
+      "ok": false
+    },
+    {
+      "path": "Inbox/idea.MD",
+      "ok": false
+    },
+    {
+      "path": "Inbox/idea",
+      "ok": false
+    },
+    {
+      "path": "Inbox/bad:name.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox/what?.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox/a*b.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox/a|b.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox/<a>.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox/\"a\".md",
+      "ok": false
+    },
+    {
+      "path": "Inbox/tab\there.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox/folder /idea.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox/folder./idea.md",
+      "ok": false
+    },
+    {
+      "path": "Inbox/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.md",
+      "ok": false
+    },
+    {
+      "path": "Projects/a/b/c/d/e/f.md",
+      "ok": false
+    },
+    {
+      "path": "Projects/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd/dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.md",
+      "ok": false
+    }
+  ]
+}

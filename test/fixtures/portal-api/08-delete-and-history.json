@@ -1,0 +1,475 @@
+{
+  "schema": "pocket-brain-portal-fixture/1",
+  "name": "Removing a note without erasing it; the versions the portal kept",
+  "about": "notes/delete moves the revision that was read to the trash folder. history/list and history/read give back every version the portal set aside, replaced or deleted. Restoring is an ordinary notes/write of what was read. No route erases.",
+  "card": {
+    "Projects/plan.md": "# Plan\nShip the portal.\n",
+    "Inbox/idea.md": "An idea, not sorted yet.\n"
+  },
+  "steps": [
+    {
+      "note": "sign in",
+      "device": [
+        "open_login"
+      ],
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/session/login",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {
+          "code": "{{code}}",
+          "transport": "bearer"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "token": "{{session}}"
+        }
+      }
+    },
+    {
+      "note": "the session says which routes this reader answers",
+      "request": {
+        "method": "GET",
+        "path": "/portal/api/v1/session",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "authorization": "Bearer {{session}}"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "features": [
+            "notes",
+            "import",
+            "habits",
+            "history",
+            "delete"
+          ]
+        }
+      }
+    },
+    {
+      "note": "nothing was set aside yet",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/history/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 0,
+          "truncated": false,
+          "versions": []
+        }
+      }
+    },
+    {
+      "note": "a replace keeps the replaced version",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md",
+          "content": "# Plan\nShip the portal, then rest.\n",
+          "base_revision": "191168be1a397155da6deeb2ef48dd28cc52605b4514adb203a01984f13ee8ed"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "previous_kept": true,
+          "revision": "371d41884777775c3ffae4b73578c1751593f75432ddbc94d091479a6ce83025"
+        }
+      }
+    },
+    {
+      "note": "and the list shows it",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/history/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 1,
+          "versions": [
+            {
+              "id": "replaced/Projects/plan.191168be1a39.md",
+              "origin": "replaced",
+              "path": "Projects/plan.md",
+              "revision_prefix": "191168be1a39",
+              "size": 24
+            }
+          ]
+        }
+      }
+    },
+    {
+      "note": "a kept version is read by its id",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/history/read",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "id": "replaced/Projects/plan.191168be1a39.md"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": "replaced/Projects/plan.191168be1a39.md",
+          "origin": "replaced",
+          "path": "Projects/plan.md",
+          "size": 24,
+          "revision": "191168be1a397155da6deeb2ef48dd28cc52605b4514adb203a01984f13ee8ed",
+          "intact": true,
+          "content": "# Plan\nShip the portal.\n"
+        }
+      }
+    },
+    {
+      "note": "delete names the revision that was read",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/delete",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md",
+          "base_revision": "191168be1a397155da6deeb2ef48dd28cc52605b4514adb203a01984f13ee8ed"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "revision_mismatch",
+          "current_revision": "371d41884777775c3ffae4b73578c1751593f75432ddbc94d091479a6ce83025"
+        }
+      }
+    },
+    {
+      "note": "delete without a revision is refused",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/delete",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "bad_request"
+        }
+      }
+    },
+    {
+      "note": "delete moves the note to the trash",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/delete",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md",
+          "base_revision": "371d41884777775c3ffae4b73578c1751593f75432ddbc94d091479a6ce83025"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "path": "Projects/plan.md",
+          "deleted": true,
+          "already": false,
+          "kept_as": "deleted/Projects/plan.371d41884777.md"
+        }
+      }
+    },
+    {
+      "note": "the same request again, after a lost answer",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/delete",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md",
+          "base_revision": "371d41884777775c3ffae4b73578c1751593f75432ddbc94d091479a6ce83025"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "deleted": true,
+          "already": true,
+          "kept_as": "deleted/Projects/plan.371d41884777.md"
+        }
+      }
+    },
+    {
+      "note": "the note left the notebook",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/read",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "not_found"
+        }
+      }
+    },
+    {
+      "note": "only the other note is listed",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 1,
+          "notes": [
+            {
+              "path": "Inbox/idea.md"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "note": "both versions of the note are kept",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/history/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 2,
+          "versions": [
+            {
+              "id": "deleted/Projects/plan.371d41884777.md",
+              "origin": "deleted"
+            },
+            {
+              "id": "replaced/Projects/plan.191168be1a39.md",
+              "origin": "replaced"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "note": "restoring starts by reading the kept version",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/history/read",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "id": "deleted/Projects/plan.371d41884777.md"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "path": "Projects/plan.md",
+          "content": "# Plan\nShip the portal, then rest.\n",
+          "revision": "371d41884777775c3ffae4b73578c1751593f75432ddbc94d091479a6ce83025",
+          "intact": true
+        }
+      }
+    },
+    {
+      "note": "and is an ordinary write; here the note is created again",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/write",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": "Projects/plan.md",
+          "content": "# Plan\nShip the portal, then rest.\n"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "created": true,
+          "revision": "371d41884777775c3ffae4b73578c1751593f75432ddbc94d091479a6ce83025"
+        }
+      }
+    },
+    {
+      "note": "the kept versions stay: no route erases",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/history/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "total": 2
+        }
+      }
+    },
+    {
+      "note": "an id cannot name anything else on the card",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/history/read",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "id": "replaced/../../Projects/plan.aaaaaaaaaaaa.md"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "bad_id"
+        }
+      }
+    },
+    {
+      "note": "an id of no kept version",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/history/read",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "id": "replaced/Projects/none.aaaaaaaaaaaa.md"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "not_found"
+        }
+      }
+    },
+    {
+      "note": "a delete outside the notebook is refused",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/notes/delete",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json",
+          "authorization": "Bearer {{session}}"
+        },
+        "body": {
+          "path": ".pocketbrain/history/Projects/plan.md",
+          "base_revision": "191168be1a397155da6deeb2ef48dd28cc52605b4514adb203a01984f13ee8ed"
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "bad_path"
+        }
+      }
+    },
+    {
+      "note": "signed out, nothing answers",
+      "request": {
+        "method": "POST",
+        "path": "/portal/api/v1/history/list",
+        "headers": {
+          "host": "pocketbrain.local:8765",
+          "content-type": "application/json"
+        },
+        "body": {}
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "unauthorized"
+        }
+      }
+    }
+  ]
+}

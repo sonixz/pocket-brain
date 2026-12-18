@@ -11,37 +11,27 @@
 #include "pb/memory/engine.hpp"
 #include "pb/note_path.hpp"
 #include "pb/para.hpp"
+#include "service_internal.hpp"
 
 namespace pb::portal {
 namespace {
 
+using detail::bad_request;
+using detail::conflict;
+using detail::error;
+using detail::json_response;
+using detail::kept_path;
+using detail::parse_object;
+using detail::storage_error;
 using pb::mcp::HttpRequest;
 using pb::mcp::HttpResponse;
 using pb::memory::StoreStatus;
-
-HttpResponse json_response(int status, const JsonDocument& doc) {
-  HttpResponse response;
-  response.status = status;
-  response.headers.emplace_back("Content-Type", "application/json");
-  serializeJson(doc, response.body);
-  add_security_headers(response, kApiCsp);
-  return response;
-}
-
-HttpResponse error(int status, std::string_view code, std::string_view message) {
-  JsonDocument doc;
-  doc["error"] = code;
-  doc["message"] = message;
-  return json_response(status, doc);
-}
 
 HttpResponse method_not_allowed(const char* allow) {
   HttpResponse response = error(405, "method_not_allowed", "this route does not take this method");
   response.headers.emplace_back("Allow", allow);
   return response;
 }
-
-HttpResponse storage_error() { return error(500, "storage_error", "the card refused the request"); }
 
 bool is_json(std::string_view content_type) {
   std::string base;
@@ -91,28 +81,6 @@ void add_limits(JsonObject limits) {
   limits["read_bytes"] = pb::memory::kMaxNoteReadBytes;
   limits["body_bytes"] = kMaxPortalBodyBytes;
   limits["list_page"] = kListPageMax;
-}
-
-// The body of a POST as a JSON object; false when it is not one.
-bool parse_object(std::string_view body, JsonDocument& doc) {
-  return deserializeJson(doc, body) == DeserializationError::Ok && doc.is<JsonObjectConst>();
-}
-
-HttpResponse bad_request(std::string_view message) { return error(400, "bad_request", message); }
-
-// Where the version a write replaces is kept: the note's own path under the
-// history folder, with the start of its revision before the extension, e.g.
-// ".pocketbrain/history/Projects/plan.3f2a9c0d1b7e.md".
-std::string history_path(std::string_view folder, std::string_view path,
-                         std::string_view revision) {
-  const std::size_t dot = path.rfind('.');  // a checked note path always has an extension
-  std::string out(folder);
-  out += '/';
-  out += path.substr(0, dot);
-  out += '.';
-  out += revision.substr(0, 12);
-  out += path.substr(dot);
-  return out;
 }
 
 }  // namespace
@@ -177,9 +145,11 @@ HttpResponse PortalService::handle(const HttpRequest& request) {
   if (route == "session") {
     return request.method == "GET" ? session_status(request) : method_not_allowed("GET");
   }
-  const bool known = route == "session/login" || route == "session/logout" ||
-                     route == "notes/list" || route == "notes/read" || route == "notes/write" ||
-                     route == "import/check";
+  const bool known =
+      route == "session/login" || route == "session/logout" || route == "notes/list" ||
+      route == "notes/read" || route == "notes/write" || route == "notes/delete" ||
+      route == "import/check" || route == "habits/summary" || route == "habits/day" ||
+      route == "habits/day/render" || route == "history/list" || route == "history/read";
   if (!known) {
     return error(404, "not_found", "unknown path");
   }
@@ -232,6 +202,24 @@ HttpResponse PortalService::handle(const HttpRequest& request) {
   if (route == "notes/write") {
     return write_note(request.body);
   }
+  if (route == "notes/delete") {
+    return delete_note(request.body);
+  }
+  if (route == "habits/summary") {
+    return habit_summary(request.body);
+  }
+  if (route == "habits/day") {
+    return habit_day(request.body);
+  }
+  if (route == "habits/day/render") {
+    return render_habit_day(request.body);
+  }
+  if (route == "history/list") {
+    return list_history(request.body);
+  }
+  if (route == "history/read") {
+    return read_history(request.body);
+  }
   return check_import(request.body);
 }
 
@@ -280,6 +268,15 @@ HttpResponse PortalService::session_status(const HttpRequest& request) {
     }
   }
   add_limits(doc["limits"].to<JsonObject>());
+  // The routes this reader answers beyond sessions, so that a client never guesses.
+  JsonArray features = doc["features"].to<JsonArray>();
+  features.add("notes");
+  features.add("import");
+  features.add("habits");
+  features.add("history");
+  if (remover_ != nullptr) {
+    features.add("delete");
+  }
   return json_response(200, doc);
 }
 
@@ -504,16 +501,8 @@ HttpResponse PortalService::write_note(std::string_view body) {
   const bool exists = found == StoreStatus::Ok;
   const std::string current_revision = exists ? note_revision(current) : std::string();
 
-  const auto conflict = [&](std::string_view code, std::string_view message) {
-    JsonDocument doc;
-    doc["error"] = code;
-    doc["message"] = message;
-    if (exists) {
-      doc["current_revision"] = current_revision;
-    } else {
-      doc["current_revision"] = nullptr;
-    }
-    return json_response(409, doc);
+  const auto refuse = [&](std::string_view code, std::string_view message) {
+    return conflict(code, message, exists, current_revision);
   };
   JsonDocument doc;
   doc["path"] = path;
@@ -530,17 +519,16 @@ HttpResponse PortalService::write_note(std::string_view body) {
     return json_response(200, doc);
   }
   if (base.empty() && exists) {
-    return conflict("exists", "a note already has this path; read it and send its revision");
+    return refuse("exists", "a note already has this path; read it and send its revision");
   }
   if (!base.empty() && (!exists || base != current_revision)) {
-    return conflict("revision_mismatch", exists
-                                             ? "the note changed since it was read; read it again"
-                                             : "the note is no longer on the card");
+    return refuse("revision_mismatch", exists ? "the note changed since it was read; read it again"
+                                              : "the note is no longer on the card");
   }
   if (!exists) {
     const StoreStatus made = store_.create(path, content);
     if (made == StoreStatus::Exists) {
-      return conflict("exists", "a note already has this path; read it and send its revision");
+      return refuse("exists", "a note already has this path; read it and send its revision");
     }
     if (made != StoreStatus::Ok) {
       return storage_error();
@@ -549,7 +537,7 @@ HttpResponse PortalService::write_note(std::string_view body) {
     if (!config_.history_folder.empty()) {
       // No overwrite without a copy of what is replaced.
       const StoreStatus saved =
-          store_.create(history_path(config_.history_folder, path, current_revision), current);
+          store_.create(kept_path(config_.history_folder, path, current_revision), current);
       if (saved != StoreStatus::Ok && saved != StoreStatus::Exists) {
         return error(500, "storage_error",
                      "the previous version could not be kept; nothing was changed");

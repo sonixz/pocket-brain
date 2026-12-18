@@ -1,10 +1,10 @@
 # Web portal on the reader: overview and constraints
 
-> Loop 014 · Last reviewed: 2026-12-17
-> A specification and a host-tested core. **Nothing here runs on the reader yet**: no firmware file changed in this loop, and no command was sent to the device.
-> Each claim is marked **Established** (measured or read in the code, with its source), **Decided** (a design choice the owner confirmed on 2026-12-17, D-040 to D-045 in [DECISIONS.md](../DECISIONS.md); it may not be built yet), **Proposed** (a design choice waiting for the owner), **Hypothesis** (believed, not checked) or **Unknown**.
+> Loops 014 and 016 · Last reviewed: 2026-12-17
+> A specification, a host-tested core and, since Loop 016, the portal's own page, tested on a computer against the simulator. **Nothing here runs on the reader yet**: no firmware file changed in these loops, and no command was sent to the device.
+> Each claim is marked **Established** (measured or read in the code, with its source), **Decided** (a design choice the owner confirmed on 2026-12-17, D-040 to D-045 in [DECISIONS.md](../DECISIONS.md); it may not be built yet), **Proposed** (a design choice waiting for the owner: D-046 to D-050), **Hypothesis** (believed, not checked) or **Unknown**.
 
-Companion documents: [API contract](web-portal-api.md) · [security](web-portal-security.md) · [data contract](web-portal-data.md).
+Companion documents: [API contract](web-portal-api.md) · [security](web-portal-security.md) · [data contract](web-portal-data.md) · [exchange format](exchange-format.md), the archive the portal and the Pocket Hub both read and write.
 
 ## 1. What the portal is
 
@@ -36,11 +36,11 @@ flowchart LR
 
 The diagram shows one server with two separate doors. An agent's token opens only `/mcp`; a portal session opens only `/portal`. The Desktop Hub (Loop 013, another work stream) can use either door: MCP as a paired agent, or the portal API as a program signed in with the same kind of code. Both doors end at the same files.
 
-## 2. How a session goes (decided; the reader's screen and the page are not built)
+## 2. How a session goes (decided; the page is built, the reader's screen is not)
 
 1. On the reader the owner opens **Pocket Brain > Web portal**. The reader joins Wi-Fi, starts the server and shows an address, a QR code and an 8-character code, valid for 2 minutes.
 2. On the phone or the computer the owner opens the address (or scans the QR code). The browser warns once that the reader's certificate is self-signed; see [security §2](web-portal-security.md#2-trusting-the-reader-the-certificate-question), this is the one real cost of the design.
-3. The owner types the code. The page is now signed in: it lists notes, opens one, saves an edit, imports a file after checking it.
+3. The owner types the code. The page is now signed in: it lists notes, opens one, saves an edit, shows and corrects the Pocket Habit history, imports a file after showing what it would do, exports the notebook, and brings back a version that was replaced or removed.
 4. After 15 minutes without a request, or when the owner leaves the screen on the reader, the session ends and the server and Wi-Fi stop.
 
 ```mermaid
@@ -64,19 +64,25 @@ sequenceDiagram
 
 The code proves that the person at the browser is the person holding the reader. The cookie then carries the session; the CSRF token proves each request comes from the portal's own page. Both are explained in the security document.
 
-## 3. What Loop 014 delivered, and what it did not
+## 3. What is built, and what is not
+
+Everything marked built runs on a computer: in the host tests, in the simulator, and for the page in a headless browser. None of it is in the firmware.
 
 | Piece | State | Where |
 |---|---|---|
-| Login code, one session at a time, idle and absolute expiry | **Established**: built, host-tested | `lib/pb_portal` `auth.hpp` |
+| Login code, one session at a time, idle and absolute expiry | **Established**: built, host-tested (Loop 014) | `lib/pb_portal` `auth.hpp` |
 | Idle stop of the server (15 min) | **Established** as a tested component; **not wired** into the firmware | `IdleStop` in `auth.hpp` |
 | Request guard: Host, Origin, Sec-Fetch-Site; security headers; page policy with hashes | **Established**: built, host-tested, checked in headless Chromium | `guard.hpp` |
 | Note check before any write (path, size, UTF-8, front matter, Pocket Habit kinds) | **Established**: built, host-tested | `note_check.hpp` |
 | Routes: session, notes list/read/write, import check | **Established**: built, host-tested, driven by curl over pinned HTTPS against the simulator | `service.hpp`, `test/e2e/portal_e2e.sh` |
-| Contract exchanges both sides can replay | **Established**: 6 files, 92 exchanges, no token in them | `test/fixtures/portal-api/` |
-| The portal's own page (the real interface) | **Not built**. `test/e2e/portal_probe.html` is a test page that only signs in and lists notes | later loop |
-| Firmware: screen, QR code, routing in `PocketBrainService`, page in flash | **Not built**, by the owner's order for this mission | later loop, after the owner's go |
-| Habit summary, search, delete, move, export archive | **Specified**, not built | [API §7](web-portal-api.md#7-specified-not-built) |
+| Routes: Pocket Habit history, one day, a correction rendered by the reader's own writer | **Established** (Loop 016), same tests | `service_habits.cpp` |
+| Routes: remove a note to the trash, list and read kept versions | **Established** (Loop 016), same tests | `service_history.cpp` |
+| Contract exchanges both sides can replay | **Established**: 8 files, 126 exchanges, no token in them | `test/fixtures/portal-api/` |
+| **The portal's own page**: notes and editor, conflicts, Pocket Habit history and correction, import, export, kept versions, English and French | **Established** on a computer (Loop 016): its logic by 18 Node tests, the page itself by 89 checks in headless Chromium against the simulator. Other browsers and a real phone: **Unknown** | `lib/pb_portal/web/portal.html`, `test/web/`, `test/e2e/portal_page_test.py` |
+| The exchange format, its reference tool and 22 example files | **Established** (Loop 016): the page and the tool give the same verdicts and write the same bytes | [exchange-format.md](exchange-format.md), `tools/pbexchange/`, `test/fixtures/exchange/` |
+| Import and export in the Pocket Hub | **Not built here**: it belongs to the Hub's work stream, which gets the format, the tool and the examples | [exchange-format.md §9](exchange-format.md#9-for-the-pocket-hub) |
+| Firmware: screen, QR code, routing in `PocketBrainService`, page in flash, removing a note on the card | **Not built**, by the owner's order for these missions | later loop, after the owner's go |
+| Search, move, storage figures, emptying the trash | **Specified**, not built | [API §9](web-portal-api.md#9-specified-not-built) |
 
 ## 4. Constraints of the reader
 
@@ -89,10 +95,10 @@ The reader is an ESP32-S3 with 16 MB of flash, 8 MB of PSRAM and a microSD card.
 | RC5 firmware image | 5,738,624 bytes | **Established**: `STATUS.md` (firmware row), RC5 install of 2026-12-17 |
 | Size gate the project keeps | 6,553,600 bytes (0x640000) | **Established**: `firmware/build.sh`; it is the size of an application slot in `partitions/x4pro-16MB.csv` |
 | Room left under the gate | 814,976 bytes | **Established**: difference of the two |
-| Portal core, compiled for the ESP32-S3 | 47,153 bytes of code in 4 object files | **Established**: `xtensa-esp-elf-g++ 14.2.0 -Os` on `lib/pb_portal/src/*.cpp`, 2026-12-17; compile only, nothing linked or sent |
-| Portal core once linked | at most about 47 KB | **Hypothesis**: the linker drops unused code and shares JSON code the firmware already has; the real figure needs a firmware build |
-| The page, gzip, kept in flash | budget of 64 KB | in flash: **Decided** (§5, D-044); the 64 KB budget is **Proposed** |
-| Total | about 111 KB, 13.6 % of the room left | **Hypothesis** until built |
+| Portal core, compiled for the ESP32-S3 | 104,372 bytes of code in 6 object files (47,153 in 4 files in Loop 014, before the Pocket Habit and kept-version routes) | **Established**: `xtensa-esp-elf-g++ 14.2.0 -Os` on `lib/pb_portal/src/*.cpp`, 2026-12-17; compile only, nothing linked or sent |
+| Portal core once linked | at most about 104 KB | **Hypothesis**: each object file carries its own copy of the JSON code, which the linker shares with what the firmware already has; the real figure needs a firmware build and is expected lower |
+| The page, gzip, kept in flash | 42,587 bytes (151,888 before gzip), under its budget of 64 KB | in flash: **Decided** (§5, D-044); the size is **Established** (`gzip -9` of `lib/pb_portal/web/portal.html`); the 64 KB budget is **Proposed** |
+| Total | about 147 KB, 18 % of the room left | **Hypothesis** until built |
 
 The reader keeps its stock partition table (D-016), where the application slot is 0x7E0000 bytes (`docs/x4pro-flash-map.md`): the project's gate is the tighter of the two limits. The small stock `littlefs` partition (80 KB, subtype 0x83) is not ours and is not used.
 
@@ -145,6 +151,17 @@ The page is one HTML file. Two places can hold it:
 
 **Decided** (D-044): the page ships in the firmware. A card copy is accepted only as a developer option and only if its SHA-256 matches a value the firmware knows. The owner first leaned toward "on the card if possible" for flash economy; the room left (815 KB) makes that economy unnecessary, and the trust difference is real. Asked on 2026-12-17, he agreed: « Pour la page dans le firmware, ça me convient. »
 
+### How the page is made
+
+**Proposed** as D-046; built in Loop 016.
+
+- **One file written by hand**, `lib/pb_portal/web/portal.html`: one style, one script, no library, no build step, no image file. What is in the repository is what the reader will serve, so the policy's hashes are those of a file a person can read.
+- **Its logic is tested from that same file.** The script starts with a part that needs no browser (archives, SHA-256, paths, the import plan, the Pocket Habit tables and forms, the texts). `test/web/portal_logic.test.js` takes it out of the page and runs it with Node's own test runner; nothing is installed. The rest draws the screens and is tested in a browser.
+- **English and French**, chosen from the browser's language and changed with one button. Every text has both, and a test fails when one is missing or unused.
+- **It works on a phone**: one column under 860 px, checked at 390 px wide.
+- **It asks the reader one thing at a time**, because the reader serves one connection at a time, and shows what it is waiting for.
+- **Why not a framework**: a build step would put between the repository and the reader a file nobody reads, and tools the firmware build does not have. The cost is a long file (about 2,350 lines); the limit is that the page shows a note as its Markdown source, with no rendered view.
+
 ## 6. What the firmware integration will need
 
 Listed so the next loop can be planned; none of it is done.
@@ -153,8 +170,8 @@ Listed so the next loop can be planned; none of it is done.
 2. In `PocketBrainService`: route paths under `/portal` to `PortalService`; pass `host`, `cookie`, `x-pb-csrf`, `sec-fetch-site`; raise `max_req_hdr_len`; fill the list of the reader's own names (`pocketbrain.local:8765` and its current IP address with the port).
 3. A **Web portal** entry and screen: address, QR code with the code after `#`, the code in large type, a "disconnect" button, the time left.
 4. A small addition to `MemoryEngine` so the search index follows a note the portal wrote (`NoteIndexer`), instead of rebuilding the index.
-5. `.tmp` recovery before a replace; creation of `.pocketbrain/history/` by the store.
-6. The page itself, gzip, with its policy hash computed at build time.
+5. `.tmp` recovery before a replace; creation of `.pocketbrain/history/` and `.pocketbrain/trash/` by the store; a `NoteRemover` for the card (the firmware's store cannot remove a note today, so the page shows no "move to the trash" until it can: `delete` is absent from `features`).
+6. The page, `lib/pb_portal/web/portal.html`, gzip, with its policy hashes computed at build time by `page_from_html`.
 7. Measurements on the reader, each needing the owner's go: RAM during a 64 KB write, time per request with and without session tickets, behaviour of three browsers, header sizes of real browsers.
 
 ## 7. Working next to the Desktop Hub
@@ -164,10 +181,28 @@ The Desktop Hub (Loop 013, a work stream that runs in parallel) and this portal 
 - A program signs in with `"transport": "bearer"` and then uses exactly the routes a browser uses ([API §3](web-portal-api.md#3-sessions)). There is no second API for the Hub.
 - `test/fixtures/portal-api/*.json` is the shared truth: this repository's C++ test replays it against the real service, and a client in any language can replay it against a stub. `02-program-session.json` is the Hub's case.
 - On a computer the Hub can do what a browser cannot: check the reader's certificate against its pin. That makes the Hub the verified path on a desktop; see [security §2](web-portal-security.md#2-trusting-the-reader-the-certificate-question).
+- **Import and export exist on both sides and exchange the same files.** The portal's page does them alone, in the browser, with no Hub. The Hub is to do them too, from the same contract: [exchange-format.md](exchange-format.md), with a reference tool (`tools/pbexchange/pbexchange.py`) and 22 example files with the verdict each must get (`test/fixtures/exchange/`). An archive made by one must be read by the other; the page's own test already checks that against the reference tool. The Hub's side is that stream's work and is **not built**.
+- The Hub's files and branch are not touched from here.
 
 ## 8. Evidence
 
-| Check | Result (2026-12-17, host only) |
+Loop 016, 2026-12-17, on a computer only:
+
+| Check | Result |
+|---|---|
+| `make test` (ASan, UBSan) | 1,504 checks, 0 failures in six programs; `test_portal` alone: 806 checks, 8 fixtures, 126 exchanges replayed, 37 paths of the exchange format checked against the reader's rule. Then 19 tests of the reference tool and 18 Node tests of the page's logic (seen with Node 20, 22 and 24) |
+| Fixture replay detects a change | 5 deliberate changes to copies of the two new fixtures gave 5 failures |
+| `make e2e` | the agent script still passes; `test/e2e/portal_e2e.sh`: 18 steps pass with curl over pinned HTTPS, the six new routes and the real page served byte for byte included |
+| `make portal-page` (`test/e2e/portal_page_test.py`) | 89 checks pass in headless Chromium 159 against two simulators: sign-in by the link, edit, conflict, trash and restore, Pocket Habit correction, export checked by the reference tool and by Python's `zipfile`, round trip into an empty card, an archive packed by the reference tool, refused archives, French, 390 px wide, no request to another host, no console error. Optional tool, not in CI |
+| This document's section 9, as written | `make sim` with the real page and the default folders, `portal` typed, the printed link opened in headless Chromium: signed in, the code gone from the address bar, an export downloaded and accepted by `pbexchange.py check` |
+| `make lint`, `make format-check`, `make tidy`, `make scan`, `make site` | pass |
+| GitHub Actions on the draft pull request | the first run **failed**: with Node 22 the page's logic tests did not start (`node --test` no longer walks a folder; the computer had Node 20). After the fix, the second run passes its four jobs, with the 18 logic tests run by Node 22.23.5 |
+| `firmware/`, `hub/` and the libraries the firmware compiles | unchanged since Loop 014 (`git diff` is empty) |
+| Other browsers, a real phone, the firmware, the reader | **not run** |
+
+Loop 014, 2026-12-17, host only:
+
+| Check | Result |
 |---|---|
 | `make test` (ASan, UBSan) | 1,167 checks, 0 failures in six programs; `test_portal` alone: 469 checks, 6 fixtures, 92 exchanges replayed |
 | Fixture replay detects a change | 4 deliberate changes to copies of the fixtures gave 8 failures |
@@ -175,14 +210,14 @@ The Desktop Hub (Loop 013, a work stream that runs in parallel) and this portal 
 | `test/e2e/portal_browser_probe.py` | 24 checks pass in headless Chromium 159 (optional tool, not in CI) |
 | Device | not touched |
 
-Full commands and figures are in `loops/014-report.json` and `devlog/loop-014.html`.
+Full commands and figures are in `loops/014-report.json`, `loops/016-report.json`, `devlog/loop-014.html` and `devlog/loop-016.html`.
 
 ## 9. Try it in the simulator
 
 No reader is needed. The simulator plays the reader on your computer, and your terminal plays its screen.
 
 ```sh
-make sim SIM_ARGS="--portal-page test/e2e/portal_probe.html"
+make sim SIM_ARGS="--portal-page lib/pb_portal/web/portal.html"
 ```
 
 In the simulator's terminal, type `portal`. It prints a code and a link, as the reader's screen will show a code and a QR code:
@@ -192,7 +227,15 @@ In the simulator's terminal, type `portal`. It prints a code and a link, as the 
 [device] QR payload: https://localhost:8765/portal#code=XXXX-XXXX
 ```
 
-Open the link in a browser on the same computer. The browser warns about the certificate, because the simulator's certificate is self-signed, as the reader's is ([security §2](web-portal-security.md#2-trusting-the-reader-the-certificate-question)); accept it for this test. The page that opens is a **test page**, not the portal's page: it signs in with the code and lists the notes of `build/pbsim/card`. In the terminal, `portal-status` shows the session and `portal-off` ends it.
+Open the link in a browser on the same computer. The browser warns about the certificate, because the simulator's certificate is self-signed, as the reader's is ([security §2](web-portal-security.md#2-trusting-the-reader-the-certificate-question)); accept it for this test. The page that opens is **the portal's page**, signed in by the code in the link. Its notes are the files of `build/pbsim/card`: put a few `.md` files in `build/pbsim/card/Inbox/` first, or import some. In the terminal, `portal-status` shows the session and `portal-off` ends it.
+
+What to try:
+
+1. **Notes**: open one, change it, save. Change the same file on disk while it is open in the page, then save: the page refuses, shows both versions and lets you choose.
+2. **Export**: download the notebook as a ZIP, open it with any ZIP program, and check it with `python3 tools/pbexchange/pbexchange.py check <file>`.
+3. **Import**: give the page that ZIP again (every note is "already there"), or one of the files of `test/fixtures/exchange/` to see what it refuses and why.
+4. **Pocket Habit**: with notes under `Areas/Habits/`, open a day, correct a value, look at the note the reader would write, save.
+5. **Kept versions**: everything replaced or moved to the trash above is listed, and can be brought back.
 
 A program signs in the same way and gets a bearer token. With the pin the simulator prints when it starts:
 
@@ -205,3 +248,5 @@ curl -s -k --pinnedpubkey "$PIN" https://localhost:8765/portal/api/v1/notes/list
 ```
 
 `-k` only skips the certificate-authority check; `--pinnedpubkey` still refuses any certificate that is not the simulator's. Each `portal` gives a new code, good for one sign-in, and a new sign-in ends the session before it.
+
+The page's own tests: `bash test/web/run.sh` for its logic (part of `make test`; Node 20 or later), and `make portal-page PYTHON=<a Python that has Playwright>` for the page in headless Chromium (optional, not in CI).

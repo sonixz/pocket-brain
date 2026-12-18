@@ -1,10 +1,10 @@
 # Web portal: data contract for notes and Pocket Habit
 
-> Loop 014 · Last reviewed: 2026-12-17
-> What the portal reads and writes on the card, and what it refuses. The portal adds **no new format**: a note is the same plain file whether the reader's screen, an agent or the portal wrote it. The checks of sections 2 to 5 are built in `lib/pb_portal` (`note_check.cpp`, `service.cpp`) and tested on the host; **nothing here runs on the reader yet**.
-> Claims are marked **Established**, **Decided** (confirmed by the owner on 2026-12-17, D-040 to D-045 in [DECISIONS.md](../DECISIONS.md); it may not be built yet), **Proposed**, **Hypothesis** or **Unknown** where they are not plain descriptions of the tested code.
+> Loops 014 and 016 · Last reviewed: 2026-12-17
+> What the portal reads and writes on the card, and what it refuses. The portal adds **no new format for a note**: a note is the same plain file whether the reader's screen, an agent or the portal wrote it. The checks of sections 2 to 6 are built in `lib/pb_portal` and tested on the host; **nothing here runs on the reader yet**.
+> Claims are marked **Established**, **Decided** (confirmed by the owner on 2026-12-17, D-040 to D-045 in [DECISIONS.md](../DECISIONS.md); it may not be built yet), **Proposed** (D-046 to D-050, built on the host in Loop 016 and waiting for the owner), **Hypothesis** or **Unknown** where they are not plain descriptions of the tested code.
 
-Overview: [web-portal.md](web-portal.md) · API: [web-portal-api.md](web-portal-api.md) · security: [web-portal-security.md](web-portal-security.md) · Pocket Habit's notes in full: [pocket-habit.md](pocket-habit.md).
+Overview: [web-portal.md](web-portal.md) · API: [web-portal-api.md](web-portal-api.md) · security: [web-portal-security.md](web-portal-security.md) · archives: [exchange-format.md](exchange-format.md) · Pocket Habit's notes in full: [pocket-habit.md](pocket-habit.md).
 
 ## 1. The card as the portal sees it
 
@@ -12,9 +12,10 @@ Overview: [web-portal.md](web-portal.md) · API: [web-portal-api.md](web-portal-
 Inbox/  Projects/  Areas/  Resources/  Archives/     the notebook: the five PARA folders
 Areas/Habits/                                        Pocket Habit's notes, inside the notebook
 .pocketbrain/history/                                versions the portal replaced; outside the notebook
+.pocketbrain/trash/                                  notes the portal removed; outside the notebook
 ```
 
-Only the five folders are the notebook. Everything else on the card (books, the reader's own files, hidden folders) is invisible to the portal: it cannot be listed, read or written through it. **Established**: every path passes `pb::validate_note_path`, the same guard the agent door uses.
+Only the five folders are the notebook. Everything else on the card (books, the reader's own files, hidden folders) is invisible to the portal: it cannot be listed, read or written through it. **Established**: every path passes `pb::validate_note_path`, the same guard the agent door uses. The one exception is the portal's own two folders of kept versions, which its signed-in owner can list and read, and nothing else can (section 5).
 
 ## 2. Paths
 
@@ -60,7 +61,7 @@ Accepted with a remark (`warnings`), not refused:
 
 What is deliberately **not** checked: Markdown itself. Any text is valid Markdown; the portal does not reformat, normalise line ends or touch a byte of what it is given. What was sent is what is stored, which is what makes the revision meaningful. **Established** `test_note_check`, `test_service_notes`.
 
-## 5. What a replace keeps
+## 5. Conflicts and kept versions
 
 The agent door can create notes and never overwrite one (D-032). The portal can replace, under three conditions.
 
@@ -86,8 +87,10 @@ flowchart TD
 
 Read it as three promises. A note is replaced only by someone who read the version they are replacing. The replaced version is copied aside first, and if that copy cannot be made the replace does not happen. Sending the same write twice is harmless.
 
-- **Where the copy goes**: `.pocketbrain/history/<folders>/<name>.<first 12 characters of its revision>.<ext>`, for example `.pocketbrain/history/Projects/plan.191168be1a39.md`. The folder is hidden, so it is outside the notebook: no agent, no search and no portal route can list or read it. It is plain files; a person recovers one by putting the card in a computer. **Established** `test_service_notes`, e2e step 11.
-- **Its size is not bounded yet.** Every replace adds one file. **Proposed**: the portal's page offers "empty the history", and the reader's screen shows its size; until then it only grows. A portal route to restore a version is **not built**.
+- **Where the copy goes**: `.pocketbrain/history/<folders>/<name>.<first 12 characters of its revision>.<ext>`, for example `.pocketbrain/history/Projects/plan.191168be1a39.md`. The folder is hidden, so it is outside the notebook: no agent and no search can list or read it. It is plain files; a person can also recover one by putting the card in a computer. **Established** `test_service_notes`, e2e step 11.
+- **Removing a note moves it there too** (D-049, **Proposed**): `notes/delete` copies the note to `.pocketbrain/trash/` under the same kind of name, reads the copy back, and only then removes the note; it needs the revision that was read, as a replace does. If the copy cannot be made or checked, the note stays. The search index forgets the note at once, so an agent no longer finds it. **Established** on the host: `test_service_delete_and_history`, fixture 08, e2e step 15.
+- **The signed-in owner can list, read and restore them** (D-049): `history/list` and `history/read` are the only two routes that look under `.pocketbrain/`, each id is checked so that it names a kept version and nothing else, and no route writes there. Restoring is an ordinary write of the kept text to the note's path, which in turn keeps the version it replaces; the kept version stays. An agent's token opens neither route. **Established** fixture 08, e2e step 16, and in the browser test.
+- **The portal never erases, so these two folders only grow.** Every replace and every removal adds one file. Emptying them is on purpose not a portal route yet ([API §9](web-portal-api.md#9-specified-not-built)); until the owner decides, a person does it with the card in a computer. The card keeps no date for a version, so a list by age is not possible without a new file on the card. **Open**.
 - **On the reader, a replace is three steps**, not one: write `<name>.tmp`, remove the old file, rename (`HalNoteStore.cpp`). FAT has no atomic replace. If power fails after the remove, the note exists only as `<name>.tmp`; the copy in the history is intact either way. **Established** from the code. The firmware integration must run the existing `.tmp` recovery for a note before replacing it (**Proposed**, overview §4.3).
 - **The search index** learns of each write through `NoteIndexer`. **Established** in the simulator, where an agent's search finds a note the portal just wrote (e2e step 13); the reader needs a small addition to `MemoryEngine` (**Proposed**).
 
@@ -97,7 +100,7 @@ Read it as three promises. A note is replaced only by someone who read the versi
 |---|---|---|
 | Reader's own screens | yes | the day note only (D-032) |
 | Agent through MCP | yes, with write permission | never |
-| Portal | yes | yes, for the revision that was read, keeping the replaced version |
+| Portal | yes | yes, for the revision that was read, keeping the replaced version; it may also remove a note, to the trash |
 
 Two writers can still meet: an agent creates a note while the portal page shows an older list, or the Pocket Habit screen rewrites today's day note after the page read it. In both cases the portal's write is refused with `409` and the current revision, and the person decides. Nothing is merged automatically. **Established** for the portal's side.
 
@@ -127,41 +130,64 @@ Limits to know:
 
 - A configuration dated in the future is accepted and stays in force until a later one exists: the check knows no clock. **Risk**, small: only the signed-in owner can write one.
 - The check is on the note's own shape. It does not check a day note against the habit configuration in force: a value for a habit that is not tracked is kept in the file and ignored by the trends, as it is today.
-- The parsers are tolerant: a damaged field is dropped, not refused (Pocket Habit's rule, so that old notes keep reading). So a note with one misspelt field passes the check and loses that field's value in the trends. **Proposed** for the real page: edit day notes through a form that writes the fields, not as free text.
-- A clock or time zone wrong on the reader puts its own entries on the wrong day. The portal cannot fix the reader's clock; `GET session` returns the reader's local time so the page can warn. **Established** in the API; the warning itself belongs to the page.
+- The parsers are tolerant: a damaged field is dropped, not refused (Pocket Habit's rule, so that old notes keep reading). So a note with one misspelt field passes the check and loses that field's value in the trends. This is why the page corrects a day through a form and not as free text (below).
+- A clock or time zone wrong on the reader puts its own entries on the wrong day. The portal cannot fix the reader's clock; `GET session` returns the reader's local time, and the page warns when it differs from the browser's by more than five minutes, or is not set. **Established** in the API, in the page's logic test and in the browser test.
 
-## 7. Export and backup
+### Correcting a day through the form
 
-**Decided** (D-044); no route is needed and none is built. A client lists the notebook and reads the notes one by one, then builds a ZIP archive itself (the page in the browser, or the Desktop Hub on the computer). The reader never assembles an archive.
+**Proposed** as D-050; **Established** on the host (`test_service_habits`, fixture 07, e2e step 14, browser test).
 
-Layout of the archive:
-
+```mermaid
+---
+title: Correcting a Pocket Habit day (scope: the page and three portal routes, host-tested) · Last reviewed: 2026-12-17
+---
+sequenceDiagram
+  participant P as Page
+  participant R as Reader (portal)
+  participant C as Card
+  P->>R: habits/day with the date
+  R->>C: read the day's notes
+  R-->>P: fields of the day note, its revision
+  Note over P: the person changes fields in a form
+  P->>R: habits/day/render with the date, the revision read and the fields
+  R-->>P: the note as Pocket Habit's own writer makes it (nothing written)
+  Note over P: the page shows what changes and the note's text
+  P->>R: notes/write with that text and the revision read
+  R->>C: keep the replaced version, then write
+  R-->>P: 200, previous_kept
 ```
-pocket-brain-export.json        the manifest
-Inbox/…  Projects/…  Areas/…  Resources/…  Archives/…     the notes, byte for byte, same paths
-```
 
-```json
-{
-  "format": "pocket-brain-export/1",
-  "exported_at": "2026-12-17T09:05:00-05:00",
-  "device": {"name": "Pocket Brain", "firmware": "0.7.0"},
-  "complete": true,
-  "notes": [{"path": "Projects/plan.md", "size": 24, "sha256": "191168be…"}],
-  "skipped": [{"path": "Resources/big.md", "reason": "too_large"}]
-}
-```
+The page never writes a day note's text itself: it sends the fields, and `day_note_markdown`, the function the reader's own screen uses, writes the note. A value the habit cannot hold is refused before anything is shown. What the person approves is the exact text that is then saved, by the same checked write as any note, so a day note the reader rewrote in the meantime is not overwritten (`409`).
 
-- Because notes are stored byte for byte, the archive without its manifest is already a usable backup: unzip it onto a card.
-- `complete` is false when the list was truncated or a note could not be read; `skipped` says which.
-- **Import** is the reverse, one note at a time: `import/check` for every file, a summary for the person (new, identical, different, refused), then `notes/write` for what they chose, with `base_revision` for the notes that replace one. Identical notes cost nothing: the check says `same`.
-- A CSV of Pocket Habit history is built by the client from `habits/summary` once that route exists ([API §7](web-portal-api.md#7-specified-not-built)), or from the day notes themselves.
-- Time for a full export is **Unknown**: with one request per note and a TLS handshake each, 1,000 notes would take several minutes at today's 0.45 s per call. Keeping the connection open, or session tickets, would change that; both are to be measured on the reader (overview §4.2).
-- Notes larger than 256 KB cannot be read through the portal and are reported as skipped; the card in a computer remains the way to copy them.
+- Timed sessions, and a session still running, are **not** in the form: they are carried over unchanged from the note on the card. Correcting a session is an edit of the note as text.
+- A check-in or a habit log noted by mistake is removed from its day (to the trash); its values then leave the averages. They are not edited through a form.
+- A day with no day note can be given one. The form then writes a note with `source: device`, as the reader does: the writer has no other value, and the trends do not read that field. **Limit**: a day note made in the portal cannot be told from one made on the reader, except by its kept versions.
+- The reader's Pocket Habit screen reads the card each time it opens, so it shows the corrected day the next time it opens. **Hypothesis** for the real reader, where no portal runs yet.
+
+## 7. Export, backup and import
+
+**Decided** (D-044) that it needs no route; **Proposed** in its details (D-047, D-048); **Established** on the host for the page and for the reference tool. The format is its own document, because the Pocket Hub must read and write the same files: **[exchange-format.md](exchange-format.md)**.
+
+| Question | Answer |
+|---|---|
+| Who builds an archive | The client: the page in the browser, or the Hub on the computer. It lists the notes and reads them one by one. The reader never holds an archive |
+| What an archive is | A ZIP (or one JSON file) holding the notes byte for byte at their own paths, and a manifest `pocket-brain-export.json` that lists each note with its size and SHA-256 |
+| Without the manifest | Still a usable backup: unzip it onto a card. An archive without one is imported as "not vouched for" |
+| An export that could not read everything | Says so: `complete` is false and `skipped` names each note and the reason. The page says it too, before the download |
+| Import | The reverse, one note at a time: the client opens the archive, checks each note against the manifest, asks `import/check` for each, shows the person what would be created, replaced, left alone or refused, and writes only what they chose |
+| A note that would replace one | Never ticked for the person. Ticked, it is written with the revision the preview saw: if the note changed on the reader since, it is left alone and reported. The replaced version is kept |
+| Pocket Habit notes in an archive | Left out until the person asks for them with their own tick: they change the history the reader shows |
+| Loose `.md` and `.json` files | Accepted too, into a folder the person chooses |
+| The habit history as a table | CSV or JSON built by the client from `habits/summary`; a report, not something to import ([exchange-format.md §7](exchange-format.md#7-the-pocket-habit-table)) |
+
+- Time for a full export on the reader is **Unknown**: with one request per note and a TLS handshake each, 1,000 notes would take several minutes at today's 0.45 s per call. Keeping the connection open, or session tickets, would change that; both are to be measured on the reader (overview §4.2). The page shows its progress and can be stopped; what it built so far is not offered as a complete export.
+- Notes larger than 256 KB cannot be read through the portal and are reported as skipped; the card in a computer remains the way to copy them. Notes larger than 64 KB can be exported and cannot be imported.
+- The browser holds the whole archive in memory while it builds or reads one. A full notebook (4,000 notes of 64 KB) would be 256 MB: **Risk** on a phone. The Hub has no such limit.
 
 ## 8. What the portal never does to the card
 
-- It never deletes. (A delete route is specified as a move to a trash folder, not built.)
-- It never writes outside the five folders, except the copies it keeps under `.pocketbrain/history/`.
+- It never erases. Removing a note moves it to `.pocketbrain/trash/`; replacing one keeps the replaced version.
+- It never writes outside the five folders, except the copies it keeps under `.pocketbrain/history/` and `.pocketbrain/trash/`.
+- It never changes or removes a kept version.
 - It never changes a note it was not asked to write, and never changes the bytes of one it was.
 - It never reads or writes the reader's settings, books, tokens or keys.

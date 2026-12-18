@@ -202,14 +202,78 @@ echo "the agent's search finds Inbox/from-portal.md"
 code=$(curl -s -o /dev/null -w '%{http_code}' "${MCP[@]}" -H "Origin: $BASE" -H "Authorization: Bearer $AGENT" -d '{"jsonrpc":"2.0","id":3,"method":"ping"}' "$BASE/mcp")
 [ "$code" = 403 ] || fail "/mcp answered the portal page's origin ($code)"
 
-step "14. the owner disconnects the portal on the device"
+step "14. Pocket Habit: the history, one day, and a correction written by the reader's own writer"
+TODAY=$(date +%F)
+DAY="Areas/Habits/${TODAY:0:7}/$TODAY-day.md"
+mkdir -p "$WORK/card/Areas/Habits/${TODAY:0:7}"
+printf -- '---\ntitle: Day %s\ntype: habit-day\ndate: %s\ntime: "21:04"\nsleep_hours: 7\nexercise: 30\nalcohol: 7\nsource: device\ntags: [habits, day]\n---\n# Day %s\n' "$TODAY" "$TODAY" "$TODAY" > "$WORK/card/$DAY"
+[ "$(post habits/summary '{"days":2}' "$TOKEN")" = 200 ] || fail "no habit history"
+grep -q "\"date\":\"$TODAY\"" "$WORK/r" && grep -q '"alcohol":7' "$WORK/r" || fail "the history does not show the day note"
+[ "$(post habits/day "{\"date\":\"$TODAY\"}" "$TOKEN")" = 200 ] || fail "no day view"
+DAYREV=$(field revision "$WORK/r")
+[ "$DAYREV" = "$(sha256sum < "$WORK/card/$DAY" | cut -d' ' -f1)" ] || fail "the day view names another revision than the file's"
+RENDER="{\"date\":\"$TODAY\",\"base_revision\":\"$DAYREV\",\"fields\":{\"values\":{\"exercise\":30,\"alcohol\":0},\"sleep_hours\":7}}"
+[ "$(post habits/day/render "$RENDER" "$TOKEN")" = 200 ] || fail "the correction was not rendered"
+grep -q 'alcohol: 7' "$WORK/card/$DAY" || fail "rendering a correction changed the card"
+# The note's text, still as a JSON string, goes back unchanged into the write.
+TEXT=$(sed -n 's/.*"content":"\(\(\\.\|[^"\\]\)*\)".*/\1/p' "$WORK/r")
+[ -n "$TEXT" ] || fail "no note text in the rendered correction"
+[ "$(post notes/write "{\"path\":\"$DAY\",\"content\":\"$TEXT\",\"base_revision\":\"$DAYREV\"}" "$TOKEN")" = 200 ] || fail "the correction was not saved"
+grep -q '"kind":"habit-day"' "$WORK/r" && grep -q '"previous_kept":true' "$WORK/r" || fail "the day note was not replaced as a day note"
+grep -q 'alcohol: 0' "$WORK/card/$DAY" && grep -q 'source: device' "$WORK/card/$DAY" || fail "the card does not hold the corrected day note"
+grep -q 'alcohol: 7' "$WORK/card/.pocketbrain/history/Areas/Habits/${TODAY:0:7}/$TODAY-day.${DAYREV:0:12}.md" || fail "the replaced day note was not kept"
+[ "$(post habits/day/render "$RENDER" "$TOKEN")" = 409 ] || fail "a correction made from the old version was rendered"
+[ "$(post habits/day/render "{\"date\":\"$TODAY\",\"base_revision\":\"$(sha256sum < "$WORK/card/$DAY" | cut -d' ' -f1)\",\"fields\":{\"values\":{\"alcohol\":100}}}" "$TOKEN")" = 422 ] || fail "a value out of range was rendered"
+echo "day note corrected: alcohol 7 -> 0, previous version kept"
+
+step "15. removing a note moves it to the trash; nothing is erased"
+NOTE="Inbox/from-portal.md"
+NOTEREV=$(sha256sum < "$WORK/card/$NOTE" | cut -d' ' -f1)
+[ "$(post notes/delete "{\"path\":\"$NOTE\"}" "$TOKEN")" = 400 ] || fail "a delete without a revision was accepted"
+[ "$(post notes/delete "{\"path\":\"$NOTE\",\"base_revision\":\"$REV\"}" "$TOKEN")" = 409 ] || fail "a delete of another revision was accepted"
+[ -e "$WORK/card/$NOTE" ] || fail "a refused delete removed the note"
+[ "$(post notes/delete "{\"path\":\"$NOTE\",\"base_revision\":\"$NOTEREV\"}" "$TOKEN")" = 200 ] || fail "delete refused"
+cat "$WORK/r"; echo
+[ ! -e "$WORK/card/$NOTE" ] || fail "the note is still in the notebook"
+TRASHED="$WORK/card/.pocketbrain/trash/Inbox/from-portal.${NOTEREV:0:12}.md"
+[ "$(sha256sum < "$TRASHED" | cut -d' ' -f1)" = "$NOTEREV" ] || fail "the trash does not hold the note, byte for byte"
+[ "$(post notes/delete "{\"path\":\"$NOTE\",\"base_revision\":\"$NOTEREV\"}" "$TOKEN")" = 200 ] || fail "the same delete sent again was refused"
+grep -q '"already":true' "$WORK/r" || fail "a repeated delete did not say so"
+search() { curl -s "${MCP[@]}" -H "Authorization: Bearer $AGENT" -H 'MCP-Protocol-Version: 2026-07-28' -H 'Mcp-Method: tools/call' -H 'Mcp-Name: pb_memory_search' \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"pb_memory_search\",\"arguments\":{\"query\":\"zucchini\"},$META}}" "$BASE/mcp"; }
+search > "$WORK/r"
+grep -q 'from-portal' "$WORK/r" && fail "an agent still finds the removed note"
+grep -q 'pocketbrain' "$WORK/r" && fail "an agent sees the trash"
+echo "the agent's search no longer finds it, and does not see the trash"
+
+step "16. the kept versions: listed, read, and restored by an ordinary write"
+[ "$(post history/list '{}' "$TOKEN")" = 200 ] || fail "no list of kept versions"
+cat "$WORK/r"; echo
+grep -q "\"id\":\"deleted/Inbox/from-portal.${NOTEREV:0:12}.md\"" "$WORK/r" || fail "the removed note is not listed"
+grep -q "\"id\":\"replaced/Projects/plan.${REV:0:12}.md\"" "$WORK/r" || fail "the replaced note is not listed"
+grep -q '"total":3' "$WORK/r" || fail "not exactly the three versions set aside so far"
+[ "$(post history/read '{"id":"replaced/../../Projects/plan.md"}' "$TOKEN")" = 400 ] || fail "an id outside the kept versions was accepted"
+[ "$(post history/read '{"id":"replaced/Projects/plan.000000000000.md"}' "$TOKEN")" = 404 ] || fail "an unknown kept version was found"
+[ "$(post history/read "{\"id\":\"deleted/Inbox/from-portal.${NOTEREV:0:12}.md\"}" "$TOKEN")" = 200 ] || fail "the kept version cannot be read"
+grep -q "\"revision\":\"$NOTEREV\"" "$WORK/r" && grep -q '"intact":true' "$WORK/r" || fail "the kept version is not the note that was removed"
+TEXT=$(sed -n 's/.*"content":"\(\(\\.\|[^"\\]\)*\)".*/\1/p' "$WORK/r")
+[ "$(post notes/write "{\"path\":\"$NOTE\",\"content\":\"$TEXT\"}" "$TOKEN")" = 200 ] || fail "restore refused"
+[ "$(sha256sum < "$WORK/card/$NOTE" | cut -d' ' -f1)" = "$NOTEREV" ] || fail "the restored note is not the one that was removed"
+[ -e "$TRASHED" ] || fail "restoring erased the kept version"
+search > "$WORK/r"
+grep -q 'Inbox/from-portal.md' "$WORK/r" || fail "the agent's search does not find the restored note"
+[ "$(post history/list '{}' "$AGENT")" = 401 ] || fail "an agent token listed the kept versions"
+echo "restored, byte for byte; the kept version is still there"
+
+step "17. the owner disconnects the portal on the device"
 echo "portal-off" >&3
 for _ in $(seq 50); do grep -q 'Portal disconnected' "$WORK/pbsim.log" && break; sleep 0.1; done
 [ "$(post notes/list '{}' "$TOKEN")" = 401 ] || fail "the session survived the device's disconnect"
 echo "session ended"
 
-step "15. the reader's header limit and its idle stop, simulated"
-"$PBSIM" --port "$PORT2" --card "$WORK/card" --state "$WORK/tokens2.json" --max-header-bytes 1024 --idle-stop-s 4 \
+step "18. the real page, the reader's header limit and its idle stop, simulated"
+PAGE="$HERE/../../lib/pb_portal/web/portal.html"
+"$PBSIM" --port "$PORT2" --card "$WORK/card" --state "$WORK/tokens2.json" --portal-page "$PAGE" --max-header-bytes 1024 --idle-stop-s 4 \
   < "$WORK/device2" > "$WORK/pbsim2.log" 2>&1 &
 PID2=$!
 exec 4> "$WORK/device2"
@@ -219,6 +283,17 @@ for _ in $(seq 100); do PIN2=$(sed -n 's/.*certificate pin \(sha256\/\/[A-Za-z0-
 code=000
 for _ in $(seq 50); do code=$(command curl -sk --pinnedpubkey "$PIN2" -o /dev/null -w '%{http_code}' "https://localhost:$PORT2/portal/api/v1/session" || true); [ "$code" = 200 ] && break; sleep 0.1; done
 [ "$code" = 200 ] || fail "second pbsim does not answer ($code)"
+command curl -sk --pinnedpubkey "$PIN2" -D "$WORK/h2" -o "$WORK/page" "https://localhost:$PORT2/portal"
+cmp -s "$WORK/page" "$PAGE" || fail "the page served is not lib/pb_portal/web/portal.html, byte for byte"
+# The policy names exactly this page's script and style: nothing else may run.
+HASHES=$(python3 -I -c 'import base64, hashlib, sys
+page = open(sys.argv[1], encoding="utf-8").read()
+for tag in ("script", "style"):
+    text = page.split("<" + tag + ">", 1)[1].split("</" + tag + ">", 1)[0]
+    print(tag + "-src \x27sha256-" + base64.b64encode(hashlib.sha256(text.encode()).digest()).decode() + "\x27")' "$PAGE")
+while IFS= read -r want; do grep -i '^content-security-policy:' "$WORK/h2" | grep -qF "$want" || fail "the policy does not name the page's own $want"; done <<< "$HASHES"
+grep -i '^content-security-policy:' "$WORK/h2" | grep -q "unsafe" && fail "the page's policy allows something unsafe"
+echo "the real page is served as it is ($(wc -c < "$PAGE") bytes), under a policy that names its script and its style"
 PADDING=$(printf 'x%.0s' $(seq 1100))
 code=$(command curl -sk --pinnedpubkey "$PIN2" -o /dev/null -w '%{http_code}' -H "X-Padding: $PADDING" "https://localhost:$PORT2/portal/api/v1/session")
 [ "$code" = 431 ] || fail "headers above the limit were accepted ($code)"

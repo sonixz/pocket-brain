@@ -1,0 +1,39 @@
+{
+  "format": "pocket-brain-export/1",
+  "exported_at": "2026-12-17T09:05:00-05:00",
+  "generator": "make_fixtures",
+  "complete": true,
+  "notes": [
+    {
+      "path": "Areas/Habits/2026-12/2026-12-16-day.md",
+      "size": 164,
+      "sha256": "14b71c477003a41253a6f1801a9d367011a95d69c691c12bfbe5a78090e4002f",
+      "content": "---\ntitle: Day 2026-12-16\ntype: habit-day\ndate: 2026-12-16\ntime: \"21:04\"\nsleep_hours: 7\nday: 6\nexercise: 30\nsource: device\ntags: [habits, day]\n---\n# Day 2026-12-16\n"
+    },
+    {
+      "path": "Inbox/idea.md",
+      "size": 25,
+      "sha256": "702733d3b9d86a741021ce6796a85580b1a2a622d4d805eba6b5f28cc5310775",
+      "content": "An idea, not sorted yet.\n"
+    },
+    {
+      "path": "Projects/plan.md",
+      "size": 59,
+      "sha256": "63961786d794c7ce3b9126f7baedad450d12603d48f07379d2ac3fbf9cf502ee",
+      "content": "---\ntitle: Plan\ntags: [portal]\n---\n# Plan\nShip the portal.\n"
+    },
+    {
+      "path": "Resources/café.md",
+      "size": 39,
+      "sha256": "488d3f2a10e5953df2835e90faf5b73b2b985163dfca9d549fadcff508e11a73",
+      "content": "# Café\nUn allongé, s'il vous plaît.\n"
+    },
+    {
+      "path": "Resources/list.json",
+      "size": 26,
+      "sha256": "f415c3384fccde5729f09c1b3c6addf5ef0071202b1422fefe9108ddee237bb5",
+      "content": "{\"books\": [\"one\", \"two\"]}\n"
+    }
+  ],
+  "skipped": []
+}

@@ -1,0 +1,443 @@
+{
+  "format": "pocket-brain-export/1",
+  "files": {
+    "bad-bundle-format.json": {
+      "archive": "bad_manifest",
+      "container": "json"
+    },
+    "bad-bundle.json": {
+      "archive": "ok",
+      "container": "json",
+      "manifest": true,
+      "complete": false,
+      "notes": [
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "ok",
+          "size": 25,
+          "sha256": "702733d3b9d86a741021ce6796a85580b1a2a622d4d805eba6b5f28cc5310775"
+        },
+        {
+          "path": "Projects/plan.md",
+          "verdict": "hash_mismatch"
+        },
+        {
+          "path": "../escape.md",
+          "verdict": "bad_path"
+        },
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "duplicate_path"
+        },
+        {
+          "path": "Resources/short.md",
+          "verdict": "size_mismatch"
+        },
+        {
+          "path": "Resources/nothing.md",
+          "verdict": "missing"
+        }
+      ],
+      "ignored": []
+    },
+    "bad-hash.zip": {
+      "archive": "ok",
+      "container": "zip",
+      "manifest": true,
+      "complete": true,
+      "notes": [
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "ok",
+          "size": 25,
+          "sha256": "702733d3b9d86a741021ce6796a85580b1a2a622d4d805eba6b5f28cc5310775"
+        },
+        {
+          "path": "Projects/plan.md",
+          "verdict": "hash_mismatch"
+        }
+      ],
+      "ignored": []
+    },
+    "bad-manifest-notes.zip": {
+      "archive": "bad_manifest",
+      "container": "zip"
+    },
+    "bad-manifest.zip": {
+      "archive": "bad_manifest",
+      "container": "zip"
+    },
+    "bad-paths.zip": {
+      "archive": "ok",
+      "container": "zip",
+      "manifest": true,
+      "complete": true,
+      "notes": [
+        {
+          "path": "../escape.md",
+          "verdict": "bad_path"
+        },
+        {
+          "path": "Projects/../x.md",
+          "verdict": "bad_path"
+        },
+        {
+          "path": "/abs.md",
+          "verdict": "bad_path"
+        },
+        {
+          "path": "Inbox/.hidden.md",
+          "verdict": "bad_path"
+        },
+        {
+          "path": "Outside/x.md",
+          "verdict": "bad_path"
+        },
+        {
+          "path": "Inbox/bad:name.md",
+          "verdict": "bad_path"
+        },
+        {
+          "path": "Inbox/x.txt",
+          "verdict": "bad_path"
+        },
+        {
+          "path": "Projects\\win.md",
+          "verdict": "bad_path"
+        },
+        {
+          "path": "Inbox/trailing /x.md",
+          "verdict": "bad_path"
+        },
+        {
+          "path": "plan.md",
+          "verdict": "bad_path"
+        },
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "ok",
+          "size": 25,
+          "sha256": "702733d3b9d86a741021ce6796a85580b1a2a622d4d805eba6b5f28cc5310775"
+        }
+      ],
+      "ignored": []
+    },
+    "bad-size.zip": {
+      "archive": "ok",
+      "container": "zip",
+      "manifest": true,
+      "complete": true,
+      "notes": [
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "size_mismatch"
+        }
+      ],
+      "ignored": []
+    },
+    "cut.zip": {
+      "archive": "not_an_archive",
+      "container": "zip"
+    },
+    "damaged.zip": {
+      "archive": "ok",
+      "container": "zip",
+      "manifest": true,
+      "complete": true,
+      "notes": [
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "damaged"
+        },
+        {
+          "path": "Projects/plan.md",
+          "verdict": "damaged"
+        },
+        {
+          "path": "Resources/cut.md",
+          "verdict": "damaged"
+        },
+        {
+          "path": "Resources/long.md",
+          "verdict": "damaged"
+        }
+      ],
+      "ignored": []
+    },
+    "duplicate.zip": {
+      "archive": "ok",
+      "container": "zip",
+      "manifest": true,
+      "complete": true,
+      "notes": [
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "ok",
+          "size": 25,
+          "sha256": "702733d3b9d86a741021ce6796a85580b1a2a622d4d805eba6b5f28cc5310775"
+        },
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "duplicate_path"
+        },
+        {
+          "path": "Inbox/IDEA.md",
+          "verdict": "duplicate_path"
+        }
+      ],
+      "ignored": []
+    },
+    "good-bundle.json": {
+      "archive": "ok",
+      "container": "json",
+      "manifest": true,
+      "complete": true,
+      "notes": [
+        {
+          "path": "Areas/Habits/2026-12/2026-12-16-day.md",
+          "verdict": "ok",
+          "size": 164,
+          "sha256": "14b71c477003a41253a6f1801a9d367011a95d69c691c12bfbe5a78090e4002f"
+        },
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "ok",
+          "size": 25,
+          "sha256": "702733d3b9d86a741021ce6796a85580b1a2a622d4d805eba6b5f28cc5310775"
+        },
+        {
+          "path": "Projects/plan.md",
+          "verdict": "ok",
+          "size": 59,
+          "sha256": "63961786d794c7ce3b9126f7baedad450d12603d48f07379d2ac3fbf9cf502ee"
+        },
+        {
+          "path": "Resources/café.md",
+          "verdict": "ok",
+          "size": 39,
+          "sha256": "488d3f2a10e5953df2835e90faf5b73b2b985163dfca9d549fadcff508e11a73"
+        },
+        {
+          "path": "Resources/list.json",
+          "verdict": "ok",
+          "size": 26,
+          "sha256": "f415c3384fccde5729f09c1b3c6addf5ef0071202b1422fefe9108ddee237bb5"
+        }
+      ],
+      "ignored": []
+    },
+    "good-deflated.zip": {
+      "archive": "ok",
+      "container": "zip",
+      "manifest": true,
+      "complete": true,
+      "notes": [
+        {
+          "path": "Areas/Habits/2026-12/2026-12-16-day.md",
+          "verdict": "ok",
+          "size": 164,
+          "sha256": "14b71c477003a41253a6f1801a9d367011a95d69c691c12bfbe5a78090e4002f"
+        },
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "ok",
+          "size": 25,
+          "sha256": "702733d3b9d86a741021ce6796a85580b1a2a622d4d805eba6b5f28cc5310775"
+        },
+        {
+          "path": "Projects/plan.md",
+          "verdict": "ok",
+          "size": 59,
+          "sha256": "63961786d794c7ce3b9126f7baedad450d12603d48f07379d2ac3fbf9cf502ee"
+        },
+        {
+          "path": "Resources/café.md",
+          "verdict": "ok",
+          "size": 39,
+          "sha256": "488d3f2a10e5953df2835e90faf5b73b2b985163dfca9d549fadcff508e11a73"
+        },
+        {
+          "path": "Resources/list.json",
+          "verdict": "ok",
+          "size": 26,
+          "sha256": "f415c3384fccde5729f09c1b3c6addf5ef0071202b1422fefe9108ddee237bb5"
+        }
+      ],
+      "ignored": []
+    },
+    "good-stored.zip": {
+      "archive": "ok",
+      "container": "zip",
+      "manifest": true,
+      "complete": true,
+      "notes": [
+        {
+          "path": "Areas/Habits/2026-12/2026-12-16-day.md",
+          "verdict": "ok",
+          "size": 164,
+          "sha256": "14b71c477003a41253a6f1801a9d367011a95d69c691c12bfbe5a78090e4002f"
+        },
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "ok",
+          "size": 25,
+          "sha256": "702733d3b9d86a741021ce6796a85580b1a2a622d4d805eba6b5f28cc5310775"
+        },
+        {
+          "path": "Projects/plan.md",
+          "verdict": "ok",
+          "size": 59,
+          "sha256": "63961786d794c7ce3b9126f7baedad450d12603d48f07379d2ac3fbf9cf502ee"
+        },
+        {
+          "path": "Resources/café.md",
+          "verdict": "ok",
+          "size": 39,
+          "sha256": "488d3f2a10e5953df2835e90faf5b73b2b985163dfca9d549fadcff508e11a73"
+        },
+        {
+          "path": "Resources/list.json",
+          "verdict": "ok",
+          "size": 26,
+          "sha256": "f415c3384fccde5729f09c1b3c6addf5ef0071202b1422fefe9108ddee237bb5"
+        }
+      ],
+      "ignored": []
+    },
+    "missing.zip": {
+      "archive": "ok",
+      "container": "zip",
+      "manifest": true,
+      "complete": true,
+      "notes": [
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "ok",
+          "size": 25,
+          "sha256": "702733d3b9d86a741021ce6796a85580b1a2a622d4d805eba6b5f28cc5310775"
+        },
+        {
+          "path": "Projects/plan.md",
+          "verdict": "missing"
+        }
+      ],
+      "ignored": []
+    },
+    "not-an-archive.zip": {
+      "archive": "not_an_archive",
+      "container": "zip"
+    },
+    "not-text.zip": {
+      "archive": "ok",
+      "container": "zip",
+      "manifest": true,
+      "complete": true,
+      "notes": [
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "ok",
+          "size": 25,
+          "sha256": "702733d3b9d86a741021ce6796a85580b1a2a622d4d805eba6b5f28cc5310775"
+        },
+        {
+          "path": "Resources/latin.md",
+          "verdict": "not_text"
+        }
+      ],
+      "ignored": []
+    },
+    "plain-text.md": {
+      "archive": "not_an_archive",
+      "container": ""
+    },
+    "plain.zip": {
+      "archive": "ok",
+      "container": "zip",
+      "manifest": false,
+      "complete": false,
+      "notes": [
+        {
+          "path": "Projects/plan.md",
+          "verdict": "ok",
+          "size": 59,
+          "sha256": "63961786d794c7ce3b9126f7baedad450d12603d48f07379d2ac3fbf9cf502ee"
+        },
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "ok",
+          "size": 25,
+          "sha256": "702733d3b9d86a741021ce6796a85580b1a2a622d4d805eba6b5f28cc5310775"
+        },
+        {
+          "path": "Elsewhere/x.md",
+          "verdict": "bad_path"
+        }
+      ],
+      "ignored": [
+        "readme.txt"
+      ]
+    },
+    "too-large.zip": {
+      "archive": "ok",
+      "container": "zip",
+      "manifest": true,
+      "complete": true,
+      "notes": [
+        {
+          "path": "Resources/big.md",
+          "verdict": "too_large"
+        },
+        {
+          "path": "Resources/bomb.md",
+          "verdict": "too_large"
+        },
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "ok",
+          "size": 25,
+          "sha256": "702733d3b9d86a741021ce6796a85580b1a2a622d4d805eba6b5f28cc5310775"
+        }
+      ],
+      "ignored": []
+    },
+    "unlisted.zip": {
+      "archive": "ok",
+      "container": "zip",
+      "manifest": true,
+      "complete": true,
+      "notes": [
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "ok",
+          "size": 25,
+          "sha256": "702733d3b9d86a741021ce6796a85580b1a2a622d4d805eba6b5f28cc5310775"
+        }
+      ],
+      "ignored": [
+        "Projects/plan.md",
+        "notes.txt"
+      ]
+    },
+    "unsupported.zip": {
+      "archive": "ok",
+      "container": "zip",
+      "manifest": true,
+      "complete": true,
+      "notes": [
+        {
+          "path": "Inbox/idea.md",
+          "verdict": "unsupported"
+        },
+        {
+          "path": "Projects/plan.md",
+          "verdict": "unsupported"
+        }
+      ],
+      "ignored": []
+    },
+    "zip64.zip": {
+      "archive": "unsupported_archive",
+      "container": "zip"
+    }
+  }
+}
