@@ -30,6 +30,21 @@ NOTES = {
 }
 
 
+def has_compressed_entry(data: bytes) -> bool:
+    """True when the central directory of a ZIP lists an entry packed with deflate (method 8)."""
+    at = data.find(b"PK\x01\x02")
+    while at != -1 and at + 12 <= len(data):
+        if int.from_bytes(data[at + 10 : at + 12], "little") == 8:
+            return True
+        at = data.find(b"PK\x01\x02", at + 4)
+    return False
+
+
+def unpacked(data: bytes) -> dict:
+    """Each entry of a ZIP with its verdict and its unpacked bytes."""
+    return {entry.name: px.zip_read(data, entry, px.MAX_NOTE_BYTES * 8) for entry in px.zip_entries(data)}
+
+
 def verdicts(report):
     """A report without its free-text messages: what the contract fixes."""
     plain = {key: value for key, value in report.items() if key != "message"}
@@ -64,7 +79,27 @@ class ExampleFiles(unittest.TestCase):
                 make_fixtures.main([folder])
             for file in sorted(Path(folder).iterdir()):
                 with self.subTest(file.name):
-                    self.assertEqual(file.read_bytes(), (FIXTURES / file.name).read_bytes())
+                    made, kept = file.read_bytes(), (FIXTURES / file.name).read_bytes()
+                    if made != kept and has_compressed_entry(kept):
+                        # A compressed entry holds what zlib made of the text, and another zlib
+                        # (zlib-ng, for one) packs the same text into other bytes. Such a file
+                        # must then hold the same things, entry by entry, once unpacked.
+                        self.assertEqual(unpacked(made), unpacked(kept))
+                        self.assertEqual(px.read_archive(made), px.read_archive(kept))
+                    else:
+                        self.assertEqual(made, kept)
+
+    def test_a_file_packed_by_another_zlib_is_still_the_same_example(self):
+        """The comparison above must tell a repacked example from a changed one."""
+        kept = (FIXTURES / "good-deflated.zip").read_bytes()
+        self.assertTrue(has_compressed_entry(kept))
+        self.assertFalse(has_compressed_entry((FIXTURES / "good-stored.zip").read_bytes()))
+        notes = px.read_archive(kept)[1]
+        repacked = px.write_archive(notes, exported_at=STAMP, deflate=True)
+        self.assertEqual(unpacked(repacked).keys(), unpacked(kept).keys())
+        changed = dict(notes)
+        changed["Projects/plan.md"] = changed["Projects/plan.md"] + b"One more line.\n"
+        self.assertNotEqual(unpacked(px.write_archive(changed, exported_at=STAMP, deflate=True)), unpacked(repacked))
 
     def test_the_three_good_examples_hold_the_same_notes(self):
         first = None

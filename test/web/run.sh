@@ -10,7 +10,7 @@ if ! command -v node > /dev/null 2>&1; then
     echo "portal page logic: Node is not installed, and CI may not skip these tests" >&2
     exit 1
   fi
-  echo "portal page logic: SKIPPED, Node is not installed (node --test test/web/)"
+  echo "portal page logic: SKIPPED, Node is not installed (bash test/web/run.sh needs Node 20 or later)"
   exit 0
 fi
 major=$(node -p 'process.versions.node.split(".")[0]')
@@ -22,5 +22,19 @@ if [ "$major" -lt 20 ]; then
   echo "portal page logic: SKIPPED, Node $major is too old (20 or later)"
   exit 0
 fi
-out=$(node --test test/web/ 2>&1) || { echo "$out"; exit 1; }
-echo "portal page logic: $(echo "$out" | sed -n 's/^# pass \([0-9]*\)$/\1/p') tests passed with Node $(node -p process.versions.node)"
+# The files are named one by one: Node 20 walks a folder given to --test, Node 22
+# and later take it for a module and fail with "Cannot find module".
+files=(test/web/*.test.js)
+if [ ! -e "${files[0]}" ]; then
+  echo "portal page logic: no test file under test/web" >&2
+  exit 1
+fi
+out=$(node --test --test-reporter=tap "${files[@]}" 2>&1) || { echo "$out"; exit 1; }
+passed=$(echo "$out" | sed -n 's/^# pass \([0-9]*\)$/\1/p')
+# A count that is missing or zero must not pass for a tested page.
+if [ -z "$passed" ] || [ "$passed" -eq 0 ]; then
+  echo "$out"
+  echo "portal page logic: the runner reported no passed test" >&2
+  exit 1
+fi
+echo "portal page logic: $passed tests passed with Node $(node -p process.versions.node)"
