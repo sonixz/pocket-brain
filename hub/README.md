@@ -2,7 +2,7 @@
 
 The Desktop Hub of Pocket Brain: a page on your own computer (Windows or Linux) to see the reader and, in later versions, to back it up, restore it and install a firmware on it with your confirmation at every step.
 
-**This version (0.4.0, Loop 018) never touches a device.** The readers on its bench are simulated, and the only way to "run" an operation is a dry run that lists the steps it would take. The page says so in every section, in a strip that never leaves the screen.
+**The page of this version (0.5.0, Loop 019) never touches a device.** Only the terminal command `hardware` can, one phase at a time, after you type its phrase ([the real phases](#the-real-phases-terminal-only)). The readers on its bench are simulated, and the only way to "run" an operation is a dry run that lists the steps it would take. The page says so in every section, in a strip that never leaves the screen.
 
 **New in 0.4.0: firmware releases and an update assistant.** In Firmware, « Look on GitHub » lists the published releases of Pocket Brain and checks each one's manifest; « Download » brings one to this computer only after checking its size, SHA-256, image header and its fit to the X4 Pro. The update assistant then names eight checks (reader, firmware it runs, hardware, release, starting point, backup) and, when all pass, fills the dry-run rehearsal. A plan can now name only an image the Hub verified. See [firmware releases](#firmware-releases-and-the-update-assistant).
 
@@ -127,6 +127,23 @@ python -m pocket_hub import-release <folder> [--data-dir <folder>]
 
 `firmware/release.sh` runs the second and the first for you. No GitHub Release exists yet: publishing one is the owner's act ([docs/firmware-releases.md](../docs/firmware-releases.md) §4). The real install is written for approval in [docs/x4pro-update-procedure.md](../docs/x4pro-update-procedure.md) and is not run by this version.
 
+## The real phases (terminal only)
+
+The procedure the owner approved (D-063, [docs/x4pro-update-procedure.md](../docs/x4pro-update-procedure.md)) runs from a Windows terminal, one phase per command. Each command prints the plan and asks for its phrase; anything else stops it before the reader is touched.
+
+```bat
+py -m pip install esptool==5.3.0
+python -m pocket_hub hardware identify --port COM7
+python -m pocket_hub hardware backup --port COM7
+python -m pocket_hub hardware flash rc6 --port COM7
+```
+
+- `identify`: `flash-id` only. Expects 16MB, manufacturer 0b, device 4018.
+- `backup`: reads the 16 MB twice and compares. It keeps one file and a record in the Hub's data folder (`backups\`). It checks the partition table, that otadata boots 0x10000, and that the app is ESP32-S3.
+- `flash <tag>`: writes a release verified on this computer at 0x10000, then verifies it. It needs a backup from this Hub less than 24 h old that still passes its checks. The image's SHA-256 is recomputed just before.
+
+Every event goes to `journal.jsonl`. esptool's output is dropped, because it carries the chip's MAC address. The port must be listed as « possibly your X4 Pro ». Restore is not in the Hub. **Built and tested against a fake esptool; not yet run on the reader.**
+
 ## What the simulated readers do not do
 
 The list of readers is a simulation, chosen in the page (Device) or with `--scenario`. In this version:
@@ -147,7 +164,8 @@ The list of readers is a simulation, chosen in the page (Device) or with `--scen
 | Listens on 127.0.0.1 only; no option to change it | `server.HOST`, the only bind address | `test_listens_on_loopback_only`, `test_bind_address_is_the_loopback_constant`, `test_no_wildcard_address` |
 | A new random key at every launch; every API call needs it | cookie (HttpOnly, SameSite=Strict) or `Authorization: Bearer` | `test_api_needs_token`, `test_token_is_random_per_launch` |
 | Other sites cannot drive it | `Host` check (421), `Origin` check (403), JSON only (415), strict CSP | `test_wrong_host_is_421`, `test_cross_origin_post_refused` |
-| No way to reach hardware or run a program | no `subprocess`, `serial`, `esptool`, `ctypes`… import; one executor, the dry run | `test_no_forbidden_import`, `test_only_dry_run_executor` |
+| The page cannot reach hardware; one module may run esptool | no `serial`, `esptool`, `ctypes`… import anywhere; `subprocess` only in `esptool_exec.py`, `run` with `shell=False`, five esptool commands, no erase or eFuse string; the page's executor is the dry run | `test_no_forbidden_import`, `test_programs_only_esptool_and_only_known_commands`, `test_only_dry_run_executor` |
+| A real phase runs only after its phrase, stops at the first doubt | `hardware.py`, `esptool_exec.py`, `dump.py` | `tests/test_hardware.py` |
 | The registry is only read, in one place | `winreg` imported in `usb.py` only, with `OpenKey`, `EnumKey`, `EnumValue`, `QueryValueEx`, `KEY_READ`; no `open()`, no device path | `test_registry_is_only_read`, `test_no_forbidden_import` |
 | A real port carries no identifier and is never planned | `usb.list_ports` returns port, USB ids and a careful name; plans read the simulated bench only | `test_no_serial_number_or_instance_name_comes_out`, `test_a_real_port_can_never_be_planned`, `test_the_real_usb_list_is_read_only_asked_for_and_kept_apart` |
 | The network is GitHub only, read only | `urllib` imported in `releases.py` only; HTTPS, GET, four GitHub hosts (redirects included), no token, size caps | `test_network_only_in_the_releases_module`, `test_releases_reach_only_github_and_only_read`, `test_only_https_on_github_hosts` |
