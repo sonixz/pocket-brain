@@ -20,6 +20,9 @@ import {
   jobView,
   journalRows,
   modeKey,
+  myCheckView,
+  myDeviceView,
+  myJobView,
   parseRoute,
   parts,
   phraseMatches,
@@ -40,6 +43,8 @@ import {
   usableReleases,
   secondsLeft,
   sourceMode,
+  realOffered,
+  stripMode,
   usbButton,
   usbPortView,
   usbSummary,
@@ -86,6 +91,12 @@ const state = {
   takeError: "", // a refusal key
   job: null, // the backup job being followed (GET /api/jobs/<id>)
   records: [], // GET /api/backups
+  my: null, // GET /api/mydevice: the real reader (Loop 024)
+  myCheck: null, // the last answer of POST /api/mydevice/prepare
+  myDeadline: 0,
+  myBusy: false,
+  myError: "", // a refusal key
+  myJob: null, // the real job being followed (GET /api/mydevice/jobs/<id>)
 };
 const planners = {};
 const drawn = {};
@@ -289,6 +300,7 @@ function refresh() {
       if (state.scenarios.length === 0) state.scenarios = (await api("/api/scenarios")).scenarios;
       if (!state.rules) state.rules = await api("/api/rules");
       if (status.backup && status.backup !== "off") state.records = (await api("/api/backups")).records;
+      state.my = realOffered(status) ? await api("/api/mydevice") : null;
       if ((state.local === null || state.localStale) && status.releases && status.releases !== "off") {
         state.localStale = false;
         state.local = (await api("/api/firmware")).releases; // import-release may have replaced a folder
@@ -318,8 +330,22 @@ function stale() {
 function renderChrome() {
   const m = mode();
   const strip = $("strip");
-  strip.dataset.mode = m === "unknown" ? "unknown" : "simulation";
-  if (m === "unknown") {
+  const sm = stripMode(state.status, state.myJob);
+  strip.dataset.mode = m === "unknown" ? "unknown" : sm === "real" ? "real" : "simulation";
+  if (sm === "real") {
+    const port = String(state.myJob.port || "");
+    $("strip-mode").textContent = t("strip.real.mode");
+    $("strip-main").textContent = t("strip.real.main", { port });
+    $("strip-sub").textContent = t("strip.real.sub");
+    $("strip-real-value").textContent = t("strip.real.chosen", { port });
+  } else if (sm === "simulation_real") {
+    for (const node of strip.querySelectorAll("[data-i18n]")) node.textContent = staticText(node);
+    $("strip-main").textContent = t("strip.simreal.main");
+    $("strip-sub").textContent = t("strip.simreal.sub");
+    const chosen = state.my && state.my.chosen;
+    const summary = usbSummary(state.usb);
+    $("strip-real-value").textContent = chosen ? t("strip.real.chosen", { port: chosen }) : t(summary.key, summary.params);
+  } else if (m === "unknown") {
     $("strip-mode").textContent = t("strip.unknown.mode");
     $("strip-main").textContent = t("strip.unknown.main", {
       source: String(state.status.device_source),
@@ -841,6 +867,228 @@ function againUpdate() {
   state.updError = "";
   renderUpdate();
   $("upd-check").focus();
+}
+
+// --- « My device »: the real reader, on the owner's click (Loop 024) ------------------------------
+
+function renderMyDevice() {
+  const view = myDeviceView(state.my, state.conn, Date.now() / 1000);
+  const off = $("my-off");
+  off.hidden = view.on;
+  off.textContent = view.on ? "" : t(view.offKey || "my.off.off");
+  $("my-on").hidden = !view.on;
+  if (!view.on) return;
+
+  const busy = state.myBusy || view.running || Boolean(state.myJob && myJobView(state.myJob)?.running);
+  const box = $("my-ports");
+  const signature = `${state.lang}|${view.ports.map((p) => `${p.port}:${p.ident}:${p.ids}`).join(",")}`;
+  if (drawn.myPorts !== signature) {
+    drawn.myPorts = signature; // drawn again only when the list changes, so the keyboard keeps its place
+    box.replaceChildren(
+      ...view.ports.map((p) => {
+        const label = el("label", "choice");
+        const input = el("input");
+        input.type = "radio";
+        input.name = "my-port";
+        input.value = p.port;
+        const words = el("span");
+        words.append(el("strong", "", t("my.port.option", { port: p.port, ident: t(p.ident) })), el("small", "", p.ids ? t("my.port.ids", { ids: p.ids }) : t(p.explain)));
+        label.append(input, words);
+        return label;
+      }),
+    );
+  }
+  for (const input of box.querySelectorAll("input")) {
+    input.checked = input.value === view.chosen; // never checked unless the owner chose it
+    input.disabled = busy;
+  }
+  $("my-ports-empty").hidden = view.ports.length > 0;
+  $("my-forget").hidden = !view.chosen || busy;
+  $("my-look").disabled = busy;
+  $("my-hint").textContent = view.hintKey ? t(view.hintKey, { minutes: view.identifiedMinutes ?? 0 }) : "";
+  $("my-identify").disabled = busy || !view.canIdentify;
+  $("my-backup").disabled = busy || !view.canBackup;
+
+  const error = $("my-error");
+  error.hidden = !state.myError;
+  error.textContent = state.myError ? t(state.myError) : "";
+
+  const check = state.myJob ? null : myCheckView(state.myCheck);
+  $("my-verdict").hidden = !check;
+  if (check) $("my-verdict").textContent = t(check.verdict, check.params);
+  $("my-checks").replaceChildren(
+    ...(check ? check.checks : []).map((c) => {
+      const row = el("li");
+      if (!c.ok) row.setAttribute("data-fail", "");
+      const words = el("div");
+      words.append(el("p", "", `${t(c.ok ? "upd.ok" : "upd.no")} ${t(`my.check.${c.id}`)}`), serverText("p", "check-found", c.found));
+      row.append(icon(c.ok ? "i-check" : "i-cross"), words);
+      return row;
+    }),
+  );
+  const plan = check && check.ready ? check.plan : null;
+  $("my-confirm").hidden = !plan;
+  if (plan) {
+    $("my-warn").textContent = t(`my.warn.${check.kind}`, { port: check.port });
+    $("my-plan-id").textContent = plan.id.slice(0, 12);
+    $("my-phrase").textContent = plan.phrase;
+    $("my-steps").replaceChildren(...plan.steps.map((step) => el("li", "", step)));
+    $("my-start-label").textContent = t(`my.start.${check.kind}`, { port: check.port });
+    $("my-start").disabled = state.myBusy || !phraseMatches($("my-typed").value, plan.phrase);
+    tickMy();
+  }
+
+  const job = myJobView(state.myJob);
+  $("my-job").hidden = !job;
+  if (job) {
+    $("my-job-title").textContent = t(`my.job.${job.kind}`, { port: job.port });
+    $("my-stages").replaceChildren(
+      ...job.stages.map((stage) => {
+        const row = el("li");
+        row.dataset.state = stage.state;
+        if (stage.state === "failed") row.setAttribute("data-fail", "");
+        const words = el("div");
+        words.append(el("p", "", t(`my.stage.${stage.id}`)), el("p", "check-found", t(`take.state.${stage.state}`)));
+        row.append(icon(STAGE_ICONS[stage.state]), words);
+        return row;
+      }),
+    );
+    $("my-result").hidden = job.running;
+    $("my-again").hidden = job.running;
+    if (!job.running) {
+      $("my-result").toggleAttribute("data-fail", !job.ok);
+      $("my-result-title").textContent = t(job.resultKey);
+      $("my-result-message").textContent = job.message;
+      $("my-result-record").textContent = job.record ? t("my.record.where", { file: job.record.file }) : "";
+    }
+  }
+
+  $("my-records-empty").hidden = view.records.length > 0;
+  $("my-records").replaceChildren(
+    ...view.records.map((r) => {
+      const row = el("li");
+      if (!r.ok) row.setAttribute("data-fail", "");
+      const words = el("div");
+      const when = new Date(r.takenAt * 1000).toLocaleString(state.lang);
+      words.append(
+        el("p", "", t("my.record", { when, size: number(r.bytes), sha: r.short })),
+        el("p", "check-found", r.ok ? t("my.record.ok") : t("my.record.failed", { checks: r.failed.join(", ") })),
+        serverText("p", "check-found", r.file),
+      );
+      row.append(icon(r.ok ? "i-check" : "i-cross"), words);
+      return row;
+    }),
+  );
+  $("my-chain").textContent = view.journal.length ? t(view.chainOk ? "my.chain.ok" : "my.chain.bad") : t("my.journal.empty");
+  $("my-journal").replaceChildren(
+    ...view.journal.map((e) => {
+      const when = new Date(Number(e.at) * 1000).toLocaleTimeString(state.lang);
+      return serverText("li", "check-found", t("my.journal.entry", { when, event: String(e.event), code: `${e.code} ${e.detail || ""}`.trim() }));
+    }),
+  );
+}
+
+function tickMy() {
+  const view = myCheckView(state.myCheck);
+  if (!view || !view.ready || state.myJob) return;
+  const left = secondsLeft(state.myDeadline, performance.now());
+  $("my-expiry").textContent = left > 0 ? t("plan.expires", { time: formatCountdown(left) }) : t("plan.expired");
+  if (left === 0) $("my-start").disabled = true;
+}
+
+async function myCall(path, body) {
+  try {
+    return await api(path, body);
+  } catch (err) {
+    if (!(err instanceof HubError)) throw err;
+    state.myError = refusalKey(err.code);
+    announce(t(state.myError));
+    return null;
+  }
+}
+
+async function chooseMyPort(port) {
+  if (state.myBusy) return;
+  state.myBusy = true;
+  state.myError = "";
+  state.myCheck = null;
+  const answer = await myCall("/api/mydevice/choose", { port });
+  if (answer) {
+    state.my = answer;
+    announce(t("my.chosen", { port: answer.chosen }));
+  }
+  state.myBusy = false;
+  await refresh();
+}
+
+async function forgetMyPort() {
+  if (state.myBusy) return;
+  state.myError = "";
+  state.myCheck = null;
+  const answer = await myCall("/api/mydevice/forget", {});
+  if (answer) {
+    state.my = answer;
+    announce(t("my.forgotten"));
+  }
+  await refresh();
+}
+
+async function runMyCheck(kind) {
+  if (state.myBusy) return;
+  state.myBusy = true;
+  state.myError = "";
+  state.myCheck = null;
+  state.myJob = null;
+  $("my-typed").value = "";
+  renderMyDevice();
+  const answer = await myCall("/api/mydevice/prepare", { kind });
+  state.myCheck = answer;
+  const view = myCheckView(answer);
+  if (view) {
+    if (view.ready) state.myDeadline = performance.now() + planLifetime(state.rules, answer.expires_at, Date.now()) * 1000;
+    announce(t(view.verdict, view.params));
+  }
+  state.myBusy = false;
+  await refresh();
+  if (view && view.ready) $("my-typed").focus();
+}
+
+async function startMy() {
+  const view = myCheckView(state.myCheck);
+  if (state.myBusy || !view || !view.ready) return;
+  state.myBusy = true;
+  state.myError = "";
+  renderMyDevice();
+  const answer = await myCall("/api/mydevice/start", { plan_id: view.plan.id, phrase: $("my-typed").value });
+  state.myBusy = false;
+  if (!answer) {
+    if (state.myError === "refusal.plan_expired" || state.myError === "refusal.unknown_plan") state.myCheck = null;
+    renderMyDevice();
+    return;
+  }
+  state.myJob = answer.job;
+  $("my-typed").value = "";
+  announce(t("my.started"));
+  render();
+  $("my-job").focus();
+  followMyJob(answer.job.id);
+}
+
+async function followMyJob(jobId) {
+  const answer = await myCall(`/api/mydevice/jobs/${encodeURIComponent(jobId)}`);
+  if (!answer) {
+    renderMyDevice();
+    return;
+  }
+  state.myJob = answer.job;
+  const view = myJobView(answer.job);
+  render();
+  if (view && view.running) {
+    window.setTimeout(() => followMyJob(jobId), 500);
+    return;
+  }
+  if (view) announce(t(view.resultKey));
+  await refresh();
 }
 
 // --- taking a backup: prechecks, plan, phrase, job --------------------------------------------------
@@ -1448,6 +1696,7 @@ function render() {
   renderUpdate();
   renderTake();
   renderRecords();
+  renderMyDevice();
   renderRules();
   renderSettings();
   for (const planner of Object.values(planners)) planner.update();
@@ -1562,6 +1811,34 @@ function start() {
   });
   $("take-cancel").addEventListener("click", () => cancelTake());
   $("take-again").addEventListener("click", () => againTake());
+  $("my-ports").addEventListener("change", (ev) => {
+    if (ev.target.name === "my-port") chooseMyPort(ev.target.value);
+  });
+  $("my-look").addEventListener("click", () => refresh());
+  $("my-forget").addEventListener("click", () => forgetMyPort());
+  $("my-identify").addEventListener("click", () => runMyCheck("identify"));
+  $("my-backup").addEventListener("click", () => runMyCheck("backup"));
+  $("my-confirm").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    startMy();
+  });
+  $("my-typed").addEventListener("input", () => {
+    const view = myCheckView(state.myCheck);
+    $("my-start").disabled = state.myBusy || !view || !view.ready || !phraseMatches($("my-typed").value, view.plan.phrase);
+  });
+  $("my-cancel").addEventListener("click", () => {
+    state.myCheck = null;
+    state.myError = "";
+    $("my-typed").value = "";
+    announce(t("my.cancelled"));
+    renderMyDevice();
+  });
+  $("my-again").addEventListener("click", () => {
+    state.myJob = null;
+    state.myCheck = null;
+    render();
+    $("my-identify").focus();
+  });
   $("journal-more").addEventListener("click", () => {
     state.journalAll = !state.journalAll;
     renderJournal();
@@ -1581,6 +1858,7 @@ function start() {
     for (const planner of Object.values(planners)) planner.tick(false);
     tickTake();
     tickUpdate();
+    tickMy();
   }, 1000);
 
   applyRoute(false);

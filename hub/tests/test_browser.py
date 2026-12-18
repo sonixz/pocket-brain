@@ -733,6 +733,92 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.text(french, "#h-fw-rel"), "Versions publiées")
         self.assertEqual(self.text(french, '#rel-local > li [data-slot="state"]'), "Vérifiée")
 
+    def with_my_device(self, outcome: str = "works", read_s: float = 0.15) -> Path:
+        """« My device » with a made-up port list and the simulated esptool as its runner (Loop 024)."""
+        from pocket_hub.backup_flow import SimulatedEsptool
+        from pocket_hub.mydevice import MyDevice
+
+        from .test_mydevice import FakePorts, FakeRunner
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        if outcome == "port_silent":
+            factory: Any = lambda: FakeRunner("port_silent")  # noqa: E731
+        else:
+            factory = lambda: SimulatedEsptool(outcome, read_s=read_s)  # noqa: E731
+        self.server.mydevice = MyDevice(FakePorts(), Path(folder.name), factory, ("esptool",))
+        return Path(folder.name)
+
+    def my_action(self, page: Any, button: str, checks: int) -> None:
+        page.click(button)
+        page.wait_for_selector("#my-confirm:not([hidden])")
+        self.assertEqual(page.locator("#my-checks > li").count(), checks)
+        self.assertEqual(page.locator("#my-checks > li[data-fail]").count(), 0)
+        self.assertTrue(self.text(page, "#my-warn").startswith("REAL:"))
+        self.assertTrue(page.is_disabled("#my-start"), "no phrase typed yet")
+        page.fill("#my-typed", self.text(page, "#my-phrase"))
+        page.click("#my-start")
+
+    def test_my_device_is_off_unless_the_hub_offers_it(self) -> None:
+        page = self.open("device")
+        self.assertFalse(page.locator("#my-off").is_hidden())
+        self.assertIn("Real actions are off", self.text(page, "#my-off"))
+        self.assertTrue(page.locator("#my-identify").is_hidden())
+        self.assertEqual(self.text(page, "#strip-main"), "Hardware actions are disabled in this version.")
+
+    def test_my_device_identifies_then_backs_up_a_reader_only_after_each_phrase(self) -> None:
+        data = self.with_my_device()
+        page = self.open("device")
+        page.wait_for_selector("#my-ports input[value=COM7]")
+        self.assertEqual(page.locator("#my-ports input:checked").count(), 0, "no port chosen for the owner")
+        self.assertTrue(page.is_disabled("#my-identify"))
+        self.assertIn("Choose a port first", self.text(page, "#my-hint"))
+        self.assertEqual(self.text(page, "#strip-mode"), "Simulation")
+        self.assertIn("Only « My device » reaches your real reader", self.text(page, "#strip-main"))
+        self.assertEqual(self.text(page, ".tag.realact"), "Real · your reader")
+
+        page.check("#my-ports input[value=COM7]")
+        page.wait_for_function("() => !document.querySelector('#my-identify').disabled")
+        self.assertTrue(page.is_disabled("#my-backup"), "a backup needs an identify first")
+        self.assertIn("COM7 chosen", self.text(page, "#strip-real-value"))
+        self.my_action(page, "#my-identify", 4)
+        page.wait_for_selector("#my-result:not([hidden])")
+        self.assertIn("Identified", self.text(page, "#my-result-title"))
+        page.click("#my-again")
+        page.wait_for_function("() => !document.querySelector('#my-backup').disabled")
+
+        self.my_action(page, "#my-backup", 7)
+        page.wait_for_selector('#strip[data-mode="real"]')
+        self.assertEqual(self.text(page, "#strip-mode"), "Real")
+        self.assertIn("A real action is running on your reader on COM7", self.text(page, "#strip-main"))
+        self.assertTrue(page.locator('#my-ports input[value="COM4"]').is_disabled())
+        page.wait_for_selector("#my-result:not([hidden])", timeout=20000)
+        self.assertIn("Real backup kept", self.text(page, "#my-result-title"))
+        page.wait_for_selector('#strip[data-mode="simulation"]')
+        page.wait_for_function("() => document.querySelectorAll('#my-records > li').length === 1")
+        self.assertEqual(len(list((data / "backups").glob("*.bin"))), 1)
+        self.assertNotIn(str(data), page.content())
+        self.assertGreaterEqual(page.locator("#my-journal > li").count(), 4)
+
+    def test_my_device_explains_a_port_that_does_not_answer_and_a_port_that_is_not_a_reader(self) -> None:
+        self.with_my_device("port_silent")
+        page = self.open("device?lang=fr")
+        page.wait_for_selector("#my-ports input[value=COM4]")
+        page.check("#my-ports input[value=COM4]")
+        page.wait_for_function("() => document.querySelector('#my-hint').textContent.includes('X4 Pro')")
+        self.assertTrue(page.is_disabled("#my-identify"))
+        page.check("#my-ports input[value=COM7]")
+        page.wait_for_function("() => !document.querySelector('#my-identify').disabled")
+        page.click("#my-identify")
+        page.wait_for_selector("#my-confirm:not([hidden])")
+        self.assertTrue(self.text(page, "#my-warn").startswith("RÉEL"))
+        page.fill("#my-typed", self.text(page, "#my-phrase"))
+        page.click("#my-start")
+        page.wait_for_selector("#my-result[data-fail]:not([hidden])")
+        self.assertIn("esptool n'a pas pu joindre la liseuse", self.text(page, "#my-result-title"))
+        page.click("#my-again")
+        self.assertTrue(page.is_disabled("#my-backup"))
+
     def test_a_folder_imported_while_the_page_is_open_shows_its_new_image(self) -> None:
         """Loop 023a: a rebuilt release replaces the kept one from a terminal; the old digest must go."""
         import hashlib
@@ -980,7 +1066,8 @@ class BrowserTests(unittest.TestCase):
     def launch(self, port: int) -> tuple[subprocess.Popen[str], str]:
         """Starts the real command, as its user would, and returns it with the address it prints."""
         hub = subprocess.Popen(
-            [sys.executable, "-m", "pocket_hub", "serve", "--port", str(port)],
+            # --no-hardware: a test never holds the real runner, even on the owner's Windows (D-070)
+            [sys.executable, "-m", "pocket_hub", "serve", "--port", str(port), "--no-hardware"],
             cwd=HUB_DIR,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -1214,12 +1301,43 @@ class BrowserTests(unittest.TestCase):
         upd.locator("#update").scroll_into_view_if_needed()
         shot(upd, "firmware-rollback-1280")
 
+        self.with_my_device(read_s=1.0)
+        my = self.open("device")
+        my.wait_for_selector("#my-ports input[value=COM7]")
+        my.locator("#mydev").scroll_into_view_if_needed()
+        my.screenshot(path=str(out / "mydevice-nothing-chosen-1280.png"))
+        my.check("#my-ports input[value=COM7]")
+        my.wait_for_function("() => !document.querySelector('#my-identify').disabled")
+        self.my_action(my, "#my-identify", 4)
+        my.wait_for_selector("#my-result:not([hidden])")
+        my.click("#my-again")
+        my.wait_for_function("() => !document.querySelector('#my-backup').disabled")
+        my.click("#my-backup")
+        my.wait_for_selector("#my-confirm:not([hidden])")
+        my.fill("#my-typed", self.text(my, "#my-phrase"))
+        my.locator("#my-confirm").scroll_into_view_if_needed()
+        my.screenshot(path=str(out / "mydevice-backup-plan-1280.png"))
+        my.click("#my-start")
+        my.wait_for_selector('#strip[data-mode="real"]')
+        my.wait_for_selector('#my-stages li[data-state="running"]')
+        my.screenshot(path=str(out / "mydevice-backup-running-1280.png"))
+        my.wait_for_selector("#my-result:not([hidden])", timeout=20000)
+        my.locator("#my-job").scroll_into_view_if_needed()
+        my.screenshot(path=str(out / "mydevice-backup-done-1280.png"))
+        my_fr = self.open("device", width=390, height=844, scheme="dark", locale="fr-CA")
+        my_fr.wait_for_selector("#my-ports input[value=COM7]")
+        my_fr.click("#my-identify") if not my_fr.is_disabled("#my-identify") else None
+        my_fr.wait_for_selector("#my-confirm:not([hidden])")
+        my_fr.locator("#my-confirm").scroll_into_view_if_needed()
+        my_fr.wait_for_function("() => document.fonts.status === 'loaded'")
+        my_fr.screenshot(path=str(out / "mydevice-identify-390-dark-fr.png"))
+
         gate = self.browser.new_context(**ENGLISH_LIGHT_DESKTOP).new_page()
         self.addCleanup(gate.context.close)
         gate.goto(f"{self.base}/")
         gate.wait_for_function("() => document.fonts.status === 'loaded'")
         gate.screenshot(path=str(out / "no-key-1280.png"))
-        self.assertGreaterEqual(len(list(out.glob("*.png"))), 15)
+        self.assertGreaterEqual(len(list(out.glob("*.png"))), 20)
 
 
 if __name__ == "__main__":

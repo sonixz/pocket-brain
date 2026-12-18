@@ -8,6 +8,7 @@ serial port, load native code, or listen anywhere but 127.0.0.1.
 from __future__ import annotations
 
 import ast
+import re
 import unittest
 from pathlib import Path
 
@@ -279,7 +280,8 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(executors, ["DryRunExecutor"])
 
     def test_the_page_never_reaches_a_real_esptool(self) -> None:
-        """Only the terminal command may build the runner that starts esptool (D-065, Loop 020)."""
+        """Only cli.py builds the runner that starts esptool (D-065, Loop 020). Since Loop 024 (D-070)
+        it hands one to « My device » too; the page's simulated flows never get it."""
         allowed = {"esptool_exec.py", "hardware.py", "cli.py"}
         for path in python_files():
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -289,6 +291,27 @@ class SafetyTests(unittest.TestCase):
                 self.assertIn(path.name, allowed, path.name)
         flow = (PACKAGE / "backup_flow.py").read_text(encoding="utf-8")
         self.assertNotIn("subprocess", flow.split('"""', 2)[-1])
+
+    def test_the_page_reaches_the_real_reader_only_through_my_device(self) -> None:
+        """Loop 024 (D-070): identify and backup only, a runner handed in, never built there."""
+        from pocket_hub import mydevice
+
+        self.assertEqual(mydevice.BUILT, ("identify", "backup"))
+        self.assertEqual(set(mydevice.LATER), {"flash_app", "restore"})
+        text = (PACKAGE / "mydevice.py").read_text(encoding="utf-8")
+        tree = ast.parse(text)
+        imported = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+        imported |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+        self.assertNotIn("SubprocessRunner", imported)
+        self.assertNotIn("subprocess", imported)
+        code = text.split('"""', 2)[-1]
+        for pattern in (r"write-flash", r"verify-flash", r"\berase", r"\befuse", r"SimulatedEsptool"):
+            self.assertIsNone(re.search(pattern, code, re.IGNORECASE), pattern)
+        for name in ("backup_flow.py", "server.py", "operations.py"):
+            other = (PACKAGE / name).read_text(encoding="utf-8")
+            self.assertNotIn("SubprocessRunner", other, name)
+        flow = (PACKAGE / "backup_flow.py").read_text(encoding="utf-8")
+        self.assertNotIn("mydevice", flow)  # the rehearsals never reach the real reader's module
 
     def test_frontend_holds_no_key(self) -> None:
         web = PACKAGE / "web"
