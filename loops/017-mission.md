@@ -1,7 +1,8 @@
-# Loop 016 — Pocket Hub sees the real serial ports, read-only, on Windows · Pocket Brain
+# Loop 017 — Pocket Hub sees the real serial ports, read-only, on Windows · Pocket Brain
 
-> Mission rendered by loop0 · 2026-12-17 · save as `loops/016-mission.md` before building
-> Project: `pocket-brain` · Loop: `loop-016` · Repository: existing — inspect before changing · Size: medium
+> Mission rendered by loop0 · 2026-12-17 · save as `loops/017-mission.md` before building
+> Built as Loop 016 and renumbered 017 on 2026-12-17: the reader's portal (another agent, pull request #10) holds 016.
+> Project: `pocket-brain` · Loop: `loop-017` · Repository: existing — inspect before changing · Size: medium
 
 ## Objective
 Give Pocket Hub a real, read-only view of the serial ports plugged into the owner's Windows computer: COM port, USB vendor and product ids, and a careful name (at most « possibly an X4 Pro »), kept visibly apart from the simulated bench, without opening any port and without any path to write, erase or flash.
@@ -64,9 +65,9 @@ Follow the loop described in `LOOP.md` at the repository root: **Mission** → *
 - [ ] All hub tests pass on WSL and on native Windows; CI green on Ubuntu and Windows
 - [ ] Docs say plainly that the list has not been seen with the reader plugged in
 - [ ] Real use: the application launched and its main flows used through its window (not only through tests that call the code directly), with screenshots or transcripts in the devlog; what is handed to the user to use (a link, a command, a password) is tried exactly as it is written to them; if that cannot run here, the check is `not_run`, carried over and named in the summary.
-- [ ] This mission is saved as `loops/016-mission.md` and the report as `loops/016-report.json`.
+- [ ] This mission is saved as `loops/017-mission.md` and the report as `loops/017-report.json`.
 - [ ] The project documents listed in `LOOP.md` and their diagrams are updated wherever this loop changed what they describe.
-- [ ] If the devlog standard is on: `devlog/loop-016.html` tells this loop and is linked from `devlog/index.html`.
+- [ ] If the devlog standard is on: `devlog/loop-017.html` tells this loop and is linked from `devlog/index.html`.
 
 ## Risks and unknowns
 - Opening an ESP32-S3 port can reset it through DTR/RTS: hence no port is opened at all
@@ -79,12 +80,12 @@ Follow the loop described in `LOOP.md` at the repository root: **Mission** → *
 The honest reporting rules in `LOOP.md` apply: a test is `passed` only if you ran it and saw it pass; anything not executed is `not_run`. Only the user accepts a loop.
 
 ## Report
-Write `loops/016-report.json` (format in `LOOP.md`), starting from these values, then give the user a short summary. Do not add a status or acceptance field.
+Write `loops/017-report.json` (format in `LOOP.md`), starting from these values, then give the user a short summary. Do not add a status or acceptance field.
 
 ```json
 {
   "schemaVersion": "loop0.report/1",
   "projectId": "pocket-brain",
-  "loopId": "loop-016"
+  "loopId": "loop-017"
 }
 ```

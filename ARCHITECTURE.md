@@ -1,6 +1,6 @@
 # Architecture · Pocket Brain
 
-> Last reviewed: 2026-12-17 (Loops 013, 015 and 016) for the Desktop Hub: its component row and its section below. 2026-12-17 (Loop 011) for Pocket Habit on the device: its component rows and its section below. The rest was last reviewed on 2026-12-15 (Loop 004) and does not yet cover Loops 005 to 010; [STATUS.md](STATUS.md) is current. Built: `lib/pb_core` (Loop 001); `lib/pb_mcp`, `tools/pbsim`, the X4 Pro firmware skeleton (Loop 002); `lib/pb_memory` and the CrossPoint-based firmware build in `firmware/` (Loop 003); `lib/pb_tls`, pinned HTTPS, `pb-pair` and the device agent server (Loop 004). Everything marked *proposed* is a plan (see [DECISIONS.md](DECISIONS.md)).
+> Last reviewed: 2026-12-17 (Loops 013, 015 and 017) for the Desktop Hub: its component row and its section below. 2026-12-17 (Loop 011) for Pocket Habit on the device: its component rows and its section below. The rest was last reviewed on 2026-12-15 (Loop 004) and does not yet cover Loops 005 to 010; [STATUS.md](STATUS.md) is current. Built: `lib/pb_core` (Loop 001); `lib/pb_mcp`, `tools/pbsim`, the X4 Pro firmware skeleton (Loop 002); `lib/pb_memory` and the CrossPoint-based firmware build in `firmware/` (Loop 003); `lib/pb_tls`, pinned HTTPS, `pb-pair` and the device agent server (Loop 004). Everything marked *proposed* is a plan (see [DECISIONS.md](DECISIONS.md)).
 
 ## Vision in one paragraph
 
@@ -135,11 +135,11 @@ Details: [docs/pocket-habit.md](docs/pocket-habit.md).
 
 ## Desktop Hub (Pocket Hub)
 
-Pocket Hub is the part of Pocket Brain that runs on the owner's computer, Windows or Linux, in the same repository (`hub/`, decision of 2026-12-17 recorded in D-035). It will back up the reader, restore it, install a firmware with a human confirmation, and later hold an assistant. **Loop 013 built only its base: the devices are simulated and the only executor is a dry run. Loop 015 rebuilt its page as a dashboard with six sections; it changed nothing in what the Hub can do. Loop 016 added a read-only list of the real serial ports on Windows, read from the registry, kept apart from the simulated bench (D-039).**
+Pocket Hub is the part of Pocket Brain that runs on the owner's computer, Windows or Linux, in the same repository (`hub/`, decision of 2026-12-17 recorded in D-035). It will back up the reader, restore it, install a firmware with a human confirmation, and later hold an assistant. **Loop 013 built only its base: the devices are simulated and the only executor is a dry run. Loop 015 rebuilt its page as a dashboard with six sections; it changed nothing in what the Hub can do. Loop 017 added a read-only list of the real serial ports on Windows, read from the registry, kept apart from the simulated bench (D-039).**
 
 ```mermaid
 ---
-title: Pocket Hub, parts and trust boundaries (scope - Loops 013, 015 and 016 as built, dashed = later loops, not built) · Last reviewed 2026-12-17
+title: Pocket Hub, parts and trust boundaries (scope - Loops 013, 015 and 017 as built, dashed = later loops, not built) · Last reviewed 2026-12-17
 ---
 flowchart LR
   owner([Owner])
@@ -171,7 +171,7 @@ flowchart LR
   assistant -. HTTPS, key never in the page .-> openai
 ```
 
-The diagram shows what exists and where the lines stop. Solid arrows are built and tested: the page talks only to its own server on 127.0.0.1; the server hands every operation to the operations layer, which hands it to the dry-run executor. Dashed parts are later loops, each needing its own decision: nothing built today has a path to the reader or to the internet. It matters because a firmware write is the one action that can brick the reader, so the code that could do it is not written until the owner decides. The read-only list (Loop 016) is the one built part that sees the real world, and it sees it second-hand: it reads what Windows recorded about the ports it created, never the reader itself, and no port is opened. It feeds only the « Your reader » card; the operations layer never reads it, so a real port cannot become the target of a plan. It leaves out the RC6 web portal on the reader, which is a separate component, and the inside of the page, which is the next diagram.
+The diagram shows what exists and where the lines stop. Solid arrows are built and tested: the page talks only to its own server on 127.0.0.1; the server hands every operation to the operations layer, which hands it to the dry-run executor. Dashed parts are later loops, each needing its own decision: nothing built today has a path to the reader or to the internet. It matters because a firmware write is the one action that can brick the reader, so the code that could do it is not written until the owner decides. The read-only list (Loop 017) is the one built part that sees the real world, and it sees it second-hand: it reads what Windows recorded about the ports it created, never the reader itself, and no port is opened. It feeds only the « Your reader » card; the operations layer never reads it, so a real port cannot become the target of a plan. It leaves out the RC6 web portal on the reader, which is a separate component, and the inside of the page, which is the next diagram.
 
 ### The page (Loop 015)
 

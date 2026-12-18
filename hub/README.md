@@ -2,11 +2,11 @@
 
 The Desktop Hub of Pocket Brain: a page on your own computer (Windows or Linux) to see the reader and, in later versions, to back it up, restore it and install a firmware on it with your confirmation at every step.
 
-**This version (0.3.0, Loop 016) never touches a device.** The readers on its bench are simulated, and the only way to "run" an operation is a dry run that lists the steps it would take. The page says so in every section, in a strip that never leaves the screen.
+**This version (0.3.0, Loop 017) never touches a device.** The readers on its bench are simulated, and the only way to "run" an operation is a dry run that lists the steps it would take. The page says so in every section, in a strip that never leaves the screen.
 
 **New in 0.3.0: a read-only list of the real serial ports, on Windows.** In Device, « Look for a reader » reads the list of COM ports Windows keeps in its registry, with their USB ids, and says carefully what each may be: at most « Possibly your X4 Pro ». It opens no port, so it sends nothing to a reader, and it cannot tell the reader's firmware or mode. A listed port is never a device on the bench: no plan, rehearsal or confirmation can name it. See [the read-only USB list](#the-read-only-usb-list-windows).
 
-![Device: the simulated bench on the left, « Your reader » on the right with COM5 listed as « Possibly your X4 Pro », USB ids 303A:1001, firmware not read (made-up registry, for the test)](../devlog/img/loop-016/device-usb-1280.png)
+![Device: the simulated bench on the left, « Your reader » on the right with COM5 listed as « Possibly your X4 Pro », USB ids 303A:1001, firmware not read (made-up registry, for the test)](../devlog/img/loop-017/device-usb-1280.png)
 
 ![The Home section: a strip that says SIMULATION, four cards, the first steps and three things to know](../devlog/img/loop-015/home-1280.png)
 
@@ -75,7 +75,7 @@ The page is tested in three layers. Only the first needs nothing but Python.
 pip install playwright && playwright install chromium
 cd hub && python -m unittest tests.test_browser -v
 # POCKET_HUB_CHROMIUM=/path/to/chromium   use this browser instead of Playwright's own
-# POCKET_HUB_SHOTS=../devlog/img/loop-016 also write the devlog's screenshots
+# POCKET_HUB_SHOTS=../devlog/img/loop-017 also write the devlog's screenshots
 ```
 
 ## The read-only USB list (Windows)
@@ -102,7 +102,7 @@ What it does not do:
 - **It does not watch.** The list is read when you press the button, never in the background. Plug the reader in, then press it again.
 - **It never makes a port a target.** Plans look only at the simulated bench: a port's name is refused as `no_device`, and the planners offer simulated readers only.
 - **Windows only, in this version.** On Linux and elsewhere the button is off and says so. On WSL, a reader attached with `usbipd` leaves Windows's list while it is attached.
-- **Not checked yet with the reader plugged in.** On the owner's computer (2026-12-17) the list showed the built-in COM1 and four Bluetooth links, and the registry held an old `303A:1001` entry for COM7, which was not listed because the reader was not plugged in. With the reader plugged in, it should show as « Possibly your X4 Pro » on its COM port: that is the next check, by hand.
+- **Seen with the reader plugged in, by the owner (2026-12-17):** COM7, `303A:1001`, « Possibly your X4 Pro », firmware « not read », port left closed. Without the reader the same computer lists only its built-in COM1 and four Bluetooth links.
 
 ## What the simulated readers do not do
 

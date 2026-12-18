@@ -1,15 +1,15 @@
 {
   "schemaVersion": "loop0.report/1",
   "projectId": "pocket-brain",
-  "loopId": "loop-016",
-  "summary": "Pocket Hub 0.3.0 lists the real serial ports of a Windows computer, read-only: in Device, « Look for a reader » reads the COM ports Windows has now and the USB ids behind each from the registry (KEY_READ only), names each carefully (303A:1001 = « Possibly your X4 Pro », never more; adapters, Bluetooth links and built-in ports named as such; an ambiguous port is « unknown »), and shows them in the « Your reader » card and the strip's REAL DEVICE line, apart from the simulated bench. No port is opened, so nothing reaches the reader and its firmware and mode are « not read ». No serial number or instance name is returned, kept or shown. A real port can never be the target of a plan. winreg is allowed in one module only, with five functions, under a new safety test (D-039, proposed). Built on the head of draft pull request #11 in branch am/pocket-brain-hub-usb-readonly, without changing #9's or #11's branches. Checked: 103 tests on WSL (15 in headless Chromium, 30 page-logic tests in Node) and 103 on native Windows (Python 3.13, a read of the real registry included); the exact command given to the owner run on the owner's Windows and its address used: 127.0.0.1:8780 answered and listed COM1 (built in) and COM3 to COM6 (Bluetooth). NOT CHECKED: the list with the reader plugged in; the reader's old registry entry (COM7, 303A:1001, under Enum\\USB\\VID_303A&PID_1001&MI_00) shows the layout the code reads, but the reader was not plugged in. CI green on draft pull request #12 (six of six, run 50184731465). No device command. The loop is not marked accepted: only the owner can say so.",
+  "loopId": "loop-017",
+  "summary": "Pocket Hub 0.3.0 lists the real serial ports of a Windows computer, read-only: in Device, « Look for a reader » reads the COM ports Windows has now and the USB ids behind each from the registry (KEY_READ only), names each carefully (303A:1001 = « Possibly your X4 Pro », never more; adapters, Bluetooth links and built-in ports named as such; an ambiguous port is « unknown »), and shows them in the « Your reader » card and the strip's REAL DEVICE line, apart from the simulated bench. No port is opened, so nothing reaches the reader and its firmware and mode are « not read ». No serial number or instance name is returned, kept or shown. A real port can never be the target of a plan. winreg is allowed in one module only, with five functions, under a new safety test (D-039, proposed). Built on the head of draft pull request #11 in branch am/pocket-brain-hub-usb-readonly, without changing #9's or #11's branches. Checked: 103 tests on WSL (15 in headless Chromium, 30 page-logic tests in Node) and 103 on native Windows (Python 3.13, a read of the real registry included); the exact command given to the owner run on the owner's Windows and its address used: 127.0.0.1:8780 answered and listed COM1 (built in) and COM3 to COM6 (Bluetooth). With the reader plugged in, checked by the owner by hand on 2026-12-17: COM7, 303A:1001, « Possibly your X4 Pro », firmware not read, port closed. Numbered 016 when built; renumbered 017 because the reader's portal (another agent) holds 016. CI green on draft pull request #12 (six of six, run 50184731465). No device command. The loop is not marked accepted: only the owner can say so.",
   "delivered": [
     "hub/pocket_hub/usb.py: list_ports() over a Registry protocol; WindowsRegistry (winreg, KEY_READ) on Windows only; careful identification (possible_x4pro, espressif_other, serial_adapter, other_usb, bluetooth, builtin, unknown); limits on keys read; UsbLister with states read-only, unsupported, off.",
     "Server: GET /api/usb (read on each call, behind the launch key); usb_listing in /api/status. CLI: --no-usb and a banner line saying whether real ports are listed. Version 0.3.0.",
     "Page: the « Your reader » card becomes real and read-only (solid ink, an open dot, never the checkerboard); « Look for a reader » works on Windows and is off elsewhere with its reason; each port with its name, an explanation, its USB ids and « Firmware: not read: the port stays closed »; the strip's REAL DEVICE line follows the last listing; Settings shows whether real ports are listed; English and French. The bench, the scenarios, core.sourceMode and the planners are unchanged.",
     "Tests: tests/test_usb.py (made-up registries, including the owner's layout; privacy with made-up instance names; a real port refused by the planner; /api/usb over real HTTP; a read of the real registry on Windows only); test_safety.py (winreg only in usb.py, only five names, no open(), no device path); core.test.mjs (button states, careful names, strip line); test_browser.py (the list read on a click and kept apart, English and French, no claim words in any section).",
     "Loop 015 carry-over: the keyboard browser test now ends a section's walk when the focus leaves the section; it failed on #11's own head in this environment (Assistant has no control, so Tab went round to the top).",
-    "Docs: hub/README.md (the read-only USB list, its table of names, what it does not do), ARCHITECTURE.md (diagram and text), DECISIONS.md D-039, STATUS.md, BACKLOG.md item 15, loops/TRACKER.md, devlog/loop-016.html with screenshots, one taken on the owner's Windows."
+    "Docs: hub/README.md (the read-only USB list, its table of names, what it does not do), ARCHITECTURE.md (diagram and text), DECISIONS.md D-039, STATUS.md, BACKLOG.md item 15, loops/TRACKER.md, devlog/loop-017.html with screenshots, one taken on the owner's Windows."
   ],
   "changedFiles": [
     "hub/pocket_hub/usb.py",
@@ -32,11 +32,11 @@
     "STATUS.md",
     "BACKLOG.md",
     "loops/TRACKER.md",
-    "loops/016-mission.md",
-    "loops/016-report.json",
-    "devlog/loop-016.html",
+    "loops/017-mission.md",
+    "loops/017-report.json",
+    "devlog/loop-017.html",
     "devlog/index.html",
-    "devlog/img/loop-016/"
+    "devlog/img/loop-017/"
   ],
   "decisions": [
     "D-039 · Pocket Hub lists the real serial ports read-only, from the Windows registry, apart from the simulated bench. Decided by the owner (2026-12-17): a real, read-only detection on Windows, COM ports and USB ids, careful identification, real and simulated clearly apart, tests with stand-ins, no flash, write or erase. Proposed by this loop: winreg in one module with KEY_READ and five functions; no port opened; « Possibly your X4 Pro » at most; no identifier kept; its own address and card, read on a click; Windows only, on by default, --no-usb; refused alternatives: pyserial, PowerShell or WMI, ctypes and SetupAPI, mixing real and simulated, polling."
@@ -45,7 +45,7 @@
     {
       "command": "POCKET_HUB_CHROMIUM=<chromium 1255> make hub-test PYTHON=<venv>/python (WSL, Python 3.12, Node 20, Playwright 1.66)",
       "result": "passed",
-      "notes": "Ran 103 tests, OK (skipped=2: the screenshot test without POCKET_HUB_SHOTS, and the real-registry test, Windows only). 15 in headless Chromium, 30 Node tests run inside test_web_logic. With POCKET_HUB_SHOTS the screenshots of devlog/img/loop-016 were written by the same suite."
+      "notes": "Ran 103 tests, OK (skipped=2: the screenshot test without POCKET_HUB_SHOTS, and the real-registry test, Windows only). 15 in headless Chromium, 30 Node tests run inside test_web_logic. With POCKET_HUB_SHOTS the screenshots of devlog/img/loop-017 were written by the same suite."
     },
     {
       "command": "python -m unittest tests.test_browser, three runs in a row (WSL)",
@@ -75,7 +75,7 @@
     {
       "command": "Real use in a browser on the owner's Windows (Playwright, French): Device, « Chercher une liseuse »",
       "result": "passed",
-      "notes": "« Windows liste 5 ports série », each « Réel · lecture seule », COM1 « Un port intégré à cet ordinateur », COM3..COM6 « Un lien série Bluetooth », USB ids « aucun », firmware « Pas lu : le port reste fermé »; strip SIMULATION and REAL DEVICE « 5 ports série ; aucun ne ressemble à une X4 Pro ». Screenshot devlog/img/loop-016/device-usb-windows-real.png."
+      "notes": "« Windows liste 5 ports série », each « Réel · lecture seule », COM1 « Un port intégré à cet ordinateur », COM3..COM6 « Un lien série Bluetooth », USB ids « aucun », firmware « Pas lu : le port reste fermé »; strip SIMULATION and REAL DEVICE « 5 ports série ; aucun ne ressemble à une X4 Pro ». Screenshot devlog/img/loop-017/device-usb-windows-real.png."
     },
     {
       "command": "make scan",
@@ -83,9 +83,9 @@
       "notes": "324 files clean, after the made-up serial number of the tests was rewritten so that it does not look like a MAC address (the scan caught the first version)."
     },
     {
-      "command": "Pocket Hub with the reader plugged in into Windows",
-      "result": "not_run",
-      "notes": "The reader was not plugged in during this loop and no device action is authorised. Expected: its COM port listed as « Possibly your X4 Pro », 303A:1001. A check by hand for the owner."
+      "command": "Pocket Hub with the reader plugged in into Windows: the owner's own check by hand (2026-12-17)",
+      "result": "passed",
+      "notes": "Reported by the owner after the loop: « Validation utilisateur réelle réussie sous Windows : COM7, 303A:1001, Peut-être ta X4 Pro, firmware Pas lu, port fermé. » The reader was listed on COM7 with ids 303A:1001 and named « Possibly your X4 Pro »; its firmware shown as not read; no port opened. Run by the owner, not by the agent; no identifier recorded."
     },
     {
       "command": "CI on draft pull request #12, run 50184731465 (commit aefa367)",
@@ -98,12 +98,11 @@
     "Stacking: this branch sits on #11, which sits on #9, which sits on #8. Merging must go in that order, each with the owner's go; this pull request is then pointed at the branch below it. No merge was made."
   ],
   "remainingWork": [
-    "Owner: plug the reader into Windows (not attached to WSL), start the Hub, press « Look for a reader », and say what the list shows. Until then the detection of the X4 Pro is not validated on hardware.",
-    "Owner: confirm or change D-039 (proposed), and say whether Loop 016 is accepted.",
+    "Owner: confirm or change D-039 (proposed), and say whether Loop 017 is accepted.",
     "Later: Linux listing from /sys (read-only); devices without a COM port (would need SetupAPI and ctypes); a port held by another program, the mode and the firmware (would need opening the port: its own decision)."
   ],
   "recommendedNextSteps": [
-    "The hardware check above, by hand, then M7 (backup, restore and flash against a fake flasher) if the owner gives its go.",
+    "M7-style work on the Hub's firmware side (catalogue, verified downloads, rehearsed update), as the owner asked on 2026-12-17.",
     "Merge order when the owner decides: #8, then #9, then #11, then this one, each retargeted in turn."
   ],
   "reportedAt": "2026-12-17T18:55:00-05:00",

@@ -38,10 +38,10 @@ In order. Items need the owner's go before they start. Device writes need a new 
         - the browser tests in CI, if a 150 MB Chromium per run is worth it;
         - the three other moods of the face are drawn from the reader's numbers by hand: generate them from `tools/brand/mark.py` as the mark is;
         - **found in Loop 015, not fixed:** the Hub measures a plan's five minutes and a backup's age with the time of day (`time.time`). On the development machine that clock was seen jumping by 62 seconds and back every five seconds; a plan can then expire a minute early or late. The page's countdown no longer depends on it; the Hub's own expiry should use a steady clock, and keep the time of day for the journal only;
-        - ~~when a real device source arrives~~: done differently in Loop 016 (D-039): the real ports have their own card and address, so `sourceMode` and the bench did not change; the list is read on a click, not on a timer.
+        - ~~when a real device source arrives~~: done differently in Loop 017 (D-039): the real ports have their own card and address, so `sourceMode` and the bench did not change; the list is read on a click, not on a timer.
     - **M7 · Backup, restore and flash in the Hub, against a fake flasher**: the executor that would call esptool, tested only against a stand-in; a real run is a separate authorisation.
-    - ~~L016 · Real, read-only USB listing on Windows~~: done in Loop 016 (D-039): COM ports and USB ids from the registry, careful names, no port opened, apart from the bench. Left from it:
-        - **seen with the reader plugged in**: not done yet. On the owner's computer the list showed COM1 and four Bluetooth links; the reader's old entry (COM7, `303A:1001`) was in the registry but the reader was not plugged in. A check by hand: plug it in (not attached to WSL), press « Look for a reader », expect « Possibly your X4 Pro » on its COM port;
+    - ~~L017 · Real, read-only USB listing on Windows~~: done in Loop 017 (D-039): COM ports and USB ids from the registry, careful names, no port opened, apart from the bench. Left from it:
+        - ~~seen with the reader plugged in~~: done by the owner on 2026-12-17 (COM7, `303A:1001`, « Possibly your X4 Pro »);
         - the Linux side (`/sys/class/tty/*/device`, read-only), never opening a port;
         - a USB device without a COM port (a reader in a mode that makes no serial port) is not seen: SetupAPI would see it, at the cost of `ctypes` (refused in D-039 for now);
         - whether a port is held by another program, and the reader's mode and firmware: only by opening the port, which needs its own decision.
