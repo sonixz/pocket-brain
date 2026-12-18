@@ -142,7 +142,7 @@ python -m pocket_hub hardware flash rc6 --port COM7
 - `backup`: reads the 16 MB twice and compares. It keeps one file and a record in the Hub's data folder (`backups\`). It checks the partition table, that otadata boots 0x10000, and that the app is ESP32-S3.
 - `flash <tag>`: writes a release verified on this computer at 0x10000, then verifies it. It needs a backup from this Hub less than 24 h old that still passes its checks. The image's SHA-256 is recomputed just before.
 
-Every event goes to `journal.jsonl`. esptool's output is dropped, because it carries the chip's MAC address. The port must be listed as « possibly your X4 Pro ». Restore is not in the Hub. **Built and tested against a fake esptool; not yet run on the reader.**
+Every event goes to `journal.jsonl`. esptool's output is dropped, because it carries the chip's MAC address. The port must be listed as « possibly your X4 Pro ». Restore is not in the Hub. **Built and tested against a fake esptool. `identify` ran on the owner's reader on 2026-12-17 (16MB, 0x0b, 0x4018, as expected); `backup` and `flash` have not run.** With the Microsoft Store Python, the data folder is redirected under `%LOCALAPPDATA%\Packages\PythonSoftwareFoundation.Python.3.13_…\LocalCache\Local\PocketHub`; use `--data-dir` to pick another.
 
 ## What the simulated readers do not do
 

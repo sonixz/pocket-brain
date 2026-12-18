@@ -131,4 +131,6 @@ Before phase 3 it checks again:
 **The page stays a simulation.** Hub 0.5.0 serves the same dry-run page; the real phases exist only in this terminal command.
 
 - **No physical step is ever automated past a refusal**, and the Hub never retries a write on its own.
-- **Nothing here has been run on the reader.** Each phase needs the owner's go at the moment it runs.
+- **Phase 1 run on the owner's reader, 2026-12-17, on the owner's go:** native Windows, esptool 5.3.0, `hardware identify --port COM7` (port listed as 303A:1001, « possibly your X4 Pro »). Result: flash-id 16MB, manufacturer 0x0b, device 0x4018, as expected; the reader restarted. Journal: planned, confirmed, executed; no MAC kept. Phases 2 and 3 not run.
+- **Phases 2 and 3 need the owner's go**, each at the moment it runs.
+- **Where the data folder really is:** with the Microsoft Store Python, Windows redirects `%LOCALAPPDATA%\PocketHub` to `%LOCALAPPDATA%\Packages\PythonSoftwareFoundation.Python.3.13_<id>\LocalCache\Local\PocketHub`. Journal and backups go there. Pass `--data-dir` to choose another folder.

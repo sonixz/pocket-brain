@@ -106,6 +106,7 @@ pocket-hub: refused (wrong_phrase): The phrase does not match: type it exactly a
 <li>On native Windows, <code>python -m pocket_hub hardware identify --port COM9</code>: refused, « not listed as "possibly your X4 Pro" … Nothing was opened ».
   <ul><li>The first try showed garbled « » in the French console, so the command now prints ASCII quotes.</li></ul></li>
 <li><code>python -m pocket_hub hardware --help</code> on Windows: shown as above.</li>
+<li><strong>Afterwards, on the owner's go:</strong> esptool 5.3.0 installed on Windows. A first <code>identify --port COM7</code> was refused because the reader was not plugged in (« not listed … Nothing was opened »). Plugged in, it passed: 16MB, 0x0b, 0x4018. The text esptool really prints matched what the executor reads.</li>
 <li><strong>Not run:</strong>
   <ul>
   <li>the command on COM7 with the reader: it would start esptool;</li>
@@ -122,7 +123,7 @@ pocket-hub: refused (wrong_phrase): The phrase does not match: type it exactly a
 <tr><td>Native Windows, Python 3.13</td><td>182 passed</td></tr>
 <tr><td>ruff, format, mypy, <code>make scan</code>, diagram lint</td><td>Clean (344 files)</td></tr>
 <tr><td>CI on draft pull request #15</td><td>Six of six green</td></tr>
-<tr><td>On the reader</td><td><strong>Not run, on purpose.</strong></td></tr>
+<tr><td>On the reader, phase 1 (identify), on the owner's go</td><td><strong>Passed</strong> on native Windows: esptool 5.3.0, COM7, flash-id 16MB / 0x0b / 0x4018, the reader restarted; journal planned, confirmed, executed, no MAC kept. Backup and flash not run.</td></tr>
 </table>
 
 <h2>What is left</h2>
