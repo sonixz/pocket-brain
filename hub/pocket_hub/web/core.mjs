@@ -427,6 +427,21 @@ const UPDATE_RESULTS = [
   "unknown_plan",
 ];
 
+export const ROLLBACK_CHECKS = ["device", "hardware", "backup_kept", "backup_passes", "backup_fresh", "esptool", "no_job"];
+const ROLLBACK_RESULTS = [
+  "restored", "write_failed", "verify_failed", "wrong_flash", "backup_unknown", "backup_check_failed",
+  "file_error", "plan_expired", "device_changed", "unknown_plan",
+];
+
+/** The body of POST /api/rollback/prepare: the reader and a kept backup's file name, never a path. */
+export function rollbackRequest(deviceId, backup, outcome) {
+  return {
+    device_id: String(deviceId || ""),
+    backup: String(backup || ""),
+    outcome: UPDATE_OUTCOMES.includes(outcome) ? outcome : "works",
+  };
+}
+
 /** The body of POST /api/update/prepare. The backup is named by its file name, never by a path. */
 export function updateRequest(deviceId, tag, backup, outcome) {
   return {
@@ -445,11 +460,13 @@ export function backupChoices(records) {
     .sort((a, b) => b.takenAt - a.takenAt);
 }
 
-/** The server's checks, in its order, with the words to show, and the plan when all passed. */
+/** The server's checks, in its order, with the words to show, and the plan when all passed.
+ * Serves the install and the rollback rehearsal: a rollback's plan is a ``restore``. */
 export function updateView(answer) {
   if (!answer || !Array.isArray(answer.checks)) return null;
+  const rollback = Boolean(answer.plan && answer.plan.request && answer.plan.request.kind === "restore");
   const checks = answer.checks.map((c) => ({
-    id: UPDATE_CHECKS.includes(c.id) ? c.id : "unknown",
+    id: UPDATE_CHECKS.includes(c.id) || ROLLBACK_CHECKS.includes(c.id) ? c.id : "unknown",
     ok: c.ok === true,
     found: String(c.found ?? ""),
   }));
@@ -459,9 +476,10 @@ export function updateView(answer) {
   return {
     checks,
     ready,
+    rollback,
     plan: ready ? { id: String(plan.id), phrase: plan.phrase, steps: (plan.steps || []).map(String) } : null,
     expiresAt: ready ? Number(answer.expires_at) || 0 : 0,
-    verdict: ready ? "upd.verdict.ready" : failed === 1 ? "upd.verdict.one" : "upd.verdict.many",
+    verdict: ready ? (rollback ? "rb.verdict.ready" : "upd.verdict.ready") : failed === 1 ? "upd.verdict.one" : "upd.verdict.many",
     params: { n: failed, from: String(answer.from || "?"), to: String(answer.to || "?") },
   };
 }
@@ -502,28 +520,33 @@ export function phraseMatches(typed, phrase) {
   return typeof phrase === "string" && phrase.length > 0 && String(typed || "").trim() === phrase;
 }
 
-/** A job of GET /api/jobs/<id> (a backup or an install), as the page shows it. */
+/** A job of GET /api/jobs/<id> (a backup, an install or a rollback rehearsal), as the page shows it. */
 export function jobView(job) {
   if (!job || typeof job.id !== "string") return null;
+  const rollback = job.kind === "restore";
   const install = job.kind === "flash_app";
+  const writes = install || rollback;
   const byId = Object.fromEntries((job.stages || []).map((s) => [s.id, s.state]));
-  const stages = (install ? UPDATE_STAGES : BACKUP_STAGES).map((id) => {
+  const stages = (writes ? UPDATE_STAGES : BACKUP_STAGES).map((id) => {
     const value = byId[id];
     return { id, state: ["waiting", "running", "done", "failed"].includes(value) ? value : "waiting" };
   });
   const running = job.state === "running";
   const result = job.result || null;
   const code = result ? String(result.code || "") : "";
-  const record = result && result.record && !install ? recordView(result.record) : null;
-  const known = install ? UPDATE_RESULTS : BACKUP_RESULTS;
-  const prefix = install ? "upd" : "take";
+  const record = result && result.record && !writes ? recordView(result.record) : null;
+  const known = rollback ? ROLLBACK_RESULTS : install ? UPDATE_RESULTS : BACKUP_RESULTS;
+  const prefix = rollback ? "rb" : install ? "upd" : "take";
   return {
     id: job.id,
     install,
+    rollback,
     running,
-    ok: job.state === "done" && code === (install ? "flashed" : "backed_up"),
+    // After an install, finished or not, the page offers to rehearse the rollback to the backup.
+    canRollBack: install && !running,
+    ok: job.state === "done" && code === (rollback ? "restored" : install ? "flashed" : "backed_up"),
     stages,
-    stagePrefix: install ? "upd.stage" : "take.stage",
+    stagePrefix: rollback ? "rb.stage" : install ? "upd.stage" : "take.stage",
     resultKey: running ? "" : `${prefix}.result.${known.includes(code) ? code : "other"}`,
     message: result ? String(result.message || "") : "",
     record,

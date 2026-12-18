@@ -155,7 +155,7 @@ flowchart LR
     sim[devices.py: simulated devices, 5 scenarios]
     real[esptool_exec.py: 5 esptool commands; the real runner from the terminal only]
     term[hardware command: one phase, a typed phrase]
-    bflow[backup_flow.py: backup and install jobs from the page, simulated reader and esptool]
+    bflow[backup_flow.py: backup, install and rollback rehearsal jobs from the page, simulated reader and esptool]
     simstore[(simulated/backups: read-only files, never served)]
     usb[usb.py: read-only list of COM ports, on demand, Windows]
     registry[(Windows registry, read with KEY_READ)]

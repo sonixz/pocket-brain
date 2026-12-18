@@ -265,6 +265,29 @@ class UpdateHttpTests(unittest.TestCase):
         self.assertEqual(job["result"]["code"], "flashed")
         self.assertNotIn(str(self.data), json.dumps(job))
 
+    def test_backup_then_rollback_through_the_api(self) -> None:
+        self.assertEqual(self.call("GET", "/api/status")[1]["rollback"], "simulated")
+        _, ready = self.call("POST", "/api/backup/prepare", {"device_id": "sim-x4pro-1"})
+        _, started = self.call(
+            "POST", "/api/backup/start", {"plan_id": ready["plan"]["id"], "phrase": ready["plan"]["phrase"]}
+        )
+        self.follow(started["job"]["id"])  # within the same second as another test's: one file
+        backup = self.call("GET", "/api/backups")[1]["records"][0]["file"]
+        status, ready = self.call(
+            "POST", "/api/rollback/prepare", {"device_id": "sim-x4pro-1", "backup": backup}
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(ready["ready"], ready)
+        status, started = self.call(
+            "POST", "/api/rollback/start", {"plan_id": ready["plan"]["id"], "phrase": ready["plan"]["phrase"]}
+        )
+        self.assertEqual(status, 202)
+        job = self.follow(started["job"]["id"])
+        self.assertEqual((job["kind"], job["result"]["code"]), ("restore", "restored"))
+        self.assertNotIn(str(self.data), json.dumps(job))
+        status, answer = self.call("POST", "/api/rollback/prepare", {"device_id": "sim-x4pro-1", "backup": 3})
+        self.assertEqual((status, answer["error"]), (409, "bad_request"))
+
     def test_bad_fields_are_refused(self) -> None:
         status, answer = self.call(
             "POST", "/api/update/prepare", {"device_id": 1, "tag": "rc6", "backup": ""}

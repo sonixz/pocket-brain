@@ -181,7 +181,9 @@ def _serve(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     print(f"Pocket Hub {__version__} (simulated devices; hardware actions disabled)")
     print(f"Real USB ports: {USB_WORDS[usb.state]}")
     print(f"Backups from the page: simulated reader and esptool, files in {backups.folder}")
-    print("Installs from the page: simulated reader and esptool, nothing is written to any reader")
+    print(
+        "Installs and rollbacks from the page: simulated reader and esptool, nothing is written to any reader"
+    )
     print(
         "Firmware releases: "
         + ("this computer only (--offline)" if args.offline else "GitHub Releases, read only, when you ask")

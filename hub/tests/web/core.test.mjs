@@ -481,3 +481,32 @@ test("recordView: what failed, never more than the Hub sent", () => {
   assert.equal(view.ok, false);
   assert.equal(core.recordView({}), null);
 });
+
+test("rollback (Loop 023): request, checks and job are the rehearsal's own", () => {
+  assert.deepEqual(core.rollbackRequest("sim-x4pro-1", "x4pro-1.bin", "erase"), {
+    device_id: "sim-x4pro-1",
+    backup: "x4pro-1.bin",
+    outcome: "works",
+  });
+  const checks = core.ROLLBACK_CHECKS.map((id) => ({ id, ok: true, found: "" }));
+  const plan = { id: "f".repeat(64), phrase: "restore sim-x4pro-1 ffff", steps: ["write from 0x0"], request: { kind: "restore" } };
+  const view = core.updateView({ checks, ready: true, plan, expires_at: 1 });
+  assert.equal(view.rollback, true);
+  assert.equal(view.verdict, "rb.verdict.ready");
+  assert.equal(view.checks.find((c) => c.id === "backup_fresh").id, "backup_fresh");
+  assert.equal(core.updateView({ checks, ready: true, plan: { ...plan, request: { kind: "flash_app" } } }).rollback, false);
+  const job = { id: "j1", kind: "restore", state: "running", stages: [{ id: "write", state: "running" }] };
+  const running = core.jobView(job);
+  assert.equal(running.rollback, true);
+  assert.equal(running.stagePrefix, "rb.stage");
+  assert.equal(running.canRollBack, false);
+  assert.deepEqual(running.stages.map((s) => s.id), core.UPDATE_STAGES);
+  assert.equal(core.jobView({ ...job, state: "done", result: { code: "restored" } }).ok, true);
+  assert.equal(core.jobView({ ...job, state: "failed", result: { code: "write_failed" } }).resultKey, "rb.result.write_failed");
+  assert.equal(core.jobView({ ...job, state: "failed", result: { code: "erased" } }).resultKey, "rb.result.other");
+  // A rollback is offered after an install, whether it finished or failed, never during it.
+  const install = { id: "j2", kind: "flash_app", stages: [] };
+  assert.equal(core.jobView({ ...install, state: "running" }).canRollBack, false);
+  assert.equal(core.jobView({ ...install, state: "failed", result: { code: "verify_failed" } }).canRollBack, true);
+  assert.equal(core.jobView({ ...install, state: "done", result: { code: "flashed" } }).canRollBack, true);
+});

@@ -192,6 +192,35 @@ def _offset(text: str, field: str) -> int:
     return int(text, 16)
 
 
+_KEYS = {
+    "": {
+        "format",
+        "tag",
+        "version",
+        "channel",
+        "name",
+        "pocket_brain_commit",
+        "crosspoint_commit",
+        "image",
+        "hardware",
+        "install",
+        "upgrade_from",
+        "files",
+        "provenance",
+    },
+    "image.": {"file", "bytes", "sha256", "offset"},
+    "hardware.": {"board", "chip", "flash_bytes", "app_offset", "app_max_bytes"},
+    "install.": {"method", "keeps"},
+}
+_FILE_KEYS = {"name", "bytes", "sha256"}
+
+
+def _only(data: Mapping[str, Any], allowed: set[str], where: str) -> None:
+    """A field this Hub does not know is refused: it might ask for something the Hub would not do."""
+    unknown = sorted(set(data) - allowed)
+    _need(not unknown, where + ",".join(unknown)[:60], "unknown field")
+
+
 def parse_manifest(raw: bytes) -> Manifest:
     """Strict reading of ``pocket-brain-firmware/1``. Unknown formats and missing fields refuse."""
     if len(raw) > MAX_MANIFEST_BYTES:
@@ -209,6 +238,8 @@ def parse_manifest(raw: bytes) -> Manifest:
     image = _obj(data, "image")
     hardware = _obj(data, "hardware")
     install = _obj(data, "install")
+    for where, part in (("", data), ("image.", image), ("hardware.", hardware), ("install.", install)):
+        _only(part, _KEYS[where], where)
     _need(image.get("file") == IMAGE_NAME, "image.file", f"must be {IMAGE_NAME}")
     image_offset = _offset(_str(image, "offset", "image."), "image.offset")
     app_offset = _offset(_str(hardware, "app_offset", "hardware."), "hardware.app_offset")
@@ -226,6 +257,7 @@ def parse_manifest(raw: bytes) -> Manifest:
     files = []
     for index, entry in enumerate(files_raw):
         _need(isinstance(entry, Mapping), f"files[{index}]", "must be an object")
+        _only(entry, _FILE_KEYS, f"files[{index}].")
         files.append(
             (
                 _str(entry, "name", f"files[{index}].", _FILE),
