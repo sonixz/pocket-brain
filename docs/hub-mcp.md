@@ -90,6 +90,12 @@ Read from agent B's code (`lib/pb_mcp`, `docs/security-tls-secrets.md`) at Loop 
 - **A reader that stops its server** after 15 minutes without an authenticated request (D-054, proposed) answers nothing. The page says « no answer », and the owner opens Pocket Brain on the reader again.
 - **The Hub does not keep an MCP session.** Each call is one HTTPS connection.
 - **Only IPv4 for now.** An IPv6 link-local address is refused.
+- **The page follows agent B's interface notes** (`docs/hub-reader-interface-needs.md`, commit `fef77b6` on its branch):
+  - a countdown while the owner approves;
+  - « the reader answered at <time> », never « connected »;
+  - the token id to find this computer in the reader's list;
+  - no battery, memory or time-before-stop, since the reader has no tool for them.
+- **One gap.** After a 429 the page says « try again in a minute », not the reader's `Retry-After` seconds.
 
 ## Open questions
 

@@ -11,7 +11,8 @@
     "Page: write block and « MCP / My device » panel, strings EN/FR, strip « Real write », CSS in brand ink; Node and browser tests; devlog screenshots.",
     "Docs: docs/hub-mcp.md, docs/hub-hardware.md (writes), docs/contracts/hub-reader.md, docs/contracts/hub-ux.md, docs/pocket-habit-ai-builder-integration.md, D-072 to D-075, README, STATUS, ARCHITECTURE (diagram linted), TRACKER, devlog/loop-025.html.",
     "A real serve on Windows with a throw-away data folder: version 0.10.0, writes_open False, reader_mcp simulated, token protection dpapi-user; no port opened, nothing paired.",
-    "Aligned with agent B's reader contract reader-mcp/1 (commit 96149cd on its branch, read without checkout) and its answers of 2026-12-18: a tool is callable only with the Hub's list AND readOnlyHint; pairing polls every 3 s and gives up after the reader's 120 s window (404 counts as expired); « Forget » says where to revoke on the reader. Documented in docs/contracts/hub-reader.md."
+    "Aligned with agent B's reader contract reader-mcp/1 (commit 96149cd on its branch, read without checkout) and its answers of 2026-12-18: a tool is callable only with the Hub's list AND readOnlyHint; pairing polls every 3 s and gives up after the reader's 120 s window (404 counts as expired); « Forget » says where to revoke on the reader. Documented in docs/contracts/hub-reader.md.",
+    "After agent B's interface notes (docs/hub-reader-interface-needs.md, fef77b6): the pairing shows a countdown from the Hub's clock, and a reachable reader says when it last answered, never « connected ». Two race conditions the UX stream reported under load are fixed: the page draws the checks before it announces the verdict, and a test waits for Refresh's own announcement."
   ],
   "changedFiles": [
     "ARCHITECTURE.md",
@@ -68,7 +69,7 @@
     {
       "command": "python -m unittest discover -s tests -t . (WSL, Chromium headless shell, both real RC6 folders)",
       "result": "passed",
-      "notes": "314 tests, 3 skipped (Windows registry, DPAPI, screenshots when POCKET_HUB_SHOTS is unset). One earlier full run hit the known flaky test_an_unplugged_reader_is_explained_and_leaves_no_file; alone it passed 3 of 3, and the next full runs passed."
+      "notes": "314 tests, 3 skipped (Windows registry, DPAPI, screenshots when POCKET_HUB_SHOTS is unset). Under load, once each: test_an_unplugged_reader_is_explained_and_leaves_no_file (before its fix) and test_my_device_installs_only_after_the_lock_sentence_and_the_phrase (cause not found; passed 3 of 3 alone and in 3 full runs after)."
     },
     {
       "command": "python -m unittest discover -s tests -t . (native Windows, Python 3.13, both real RC6 folders)",
@@ -78,7 +79,7 @@
     {
       "command": "node --test hub/tests/web/core.test.mjs hub/tests/web/strings.test.mjs (Node 20 and Node 24)",
       "result": "passed",
-      "notes": "52 of 52 on each."
+      "notes": "53 of 53 on each."
     },
     {
       "command": "python -m unittest tests.test_reader_mcp",
@@ -111,9 +112,9 @@
       "notes": "3 diagrams, no issue."
     },
     {
-      "command": "GitHub Actions on draft pull request #23 (run 50417345202 on 85af2d3, run 50419627324 on e2f2c81)",
+      "command": "GitHub Actions on draft pull request #23 (runs 50417345202, 50419627324, 50421401996, 50430661741)",
       "result": "passed",
-      "notes": "Run 50417345202 failed: mypy in both Pocket Hub jobs (tests not type-checked locally; two Windows-only ignores). Fixed in e2f2c81: run 50419627324 passed 6 of 6 jobs, Pocket Hub on Ubuntu and Windows included. The follow-up commit (pairing give-up, docs) is checked by its own run."
+      "notes": "Run 50417345202 (85af2d3) failed on mypy over the tests; fixed in e2f2c81: run 50419627324 green 6 of 6; 50421401996 (101c4f1) and 50430661741 (396d3fc) green 6 of 6. Later commits are checked by their own runs."
     }
   ],
   "blockers": [
@@ -125,7 +126,9 @@
     "Agent B answered the seven questions; client self-revoke and scopes in tools/list are planned in its contract and need firmware.",
     "A first real read-only pairing on the owner's click, once the reader's server is known to answer.",
     "Rebase with the UX stream (Loop 027) on the shared page files; the owner decides the order.",
-    "Replay the Hub's simulated reader against agent B's recorded exchanges (fixtures 01, 02, 05, 06, group protocol) with its probe."
+    "Replay the Hub's simulated reader against agent B's recorded exchanges (fixtures 01, 02, 05, 06, group protocol) with its probe.",
+    "Watch two browser tests seen flaky once under load: test_my_device_installs_only_after_the_lock_sentence_and_the_phrase (cause unknown) and test_a_backup_is_checked_confirmed_followed_and_listed (fixed by drawing before announcing; to confirm under load).",
+    "After a 429, show the reader's Retry-After seconds (the page says « a minute »)."
   ],
   "recommendedNextSteps": [
     "The owner reads D-072 to D-075 and the write lock in the devlog, then decides.",

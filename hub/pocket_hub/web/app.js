@@ -1202,7 +1202,7 @@ function renderMcp() {
   $("mcp-sim-decide").hidden = !view.simWaiting;
   $("mcp-pair").hidden = view.paired;
   $("mcp-pair-go").disabled = busy || !view.canPair;
-  $("mcp-pair-state").textContent = view.pending ? t("mcp.pair.pending") : state.mcpNote;
+  $("mcp-pair-state").textContent = view.pending ? t("mcp.pair.pending", { seconds: view.secondsLeft }) : state.mcpNote;
   $("mcp-paired").textContent = view.token
     ? t("mcp.paired", { id: view.token.id, scopes: view.token.scopes.join(", "), protection: t(view.protectionKey) }) +
       (view.readOnlyToken ? "" : ` ${t("mcp.paired.wide")}`)
@@ -1214,7 +1214,7 @@ function renderMcp() {
   const rows = [];
   if (!st.checked) rows.push(serverText("li", "check-found", t("mcp.status.none")));
   else {
-    rows.push(mcpRow(st.reachable, st.reachable ? t("mcp.status.reachable") : t("mcp.status.unreachable", { message: st.error ? t(refusalKey(st.error)) : st.message })));
+    rows.push(mcpRow(st.reachable, st.reachable ? t("mcp.status.reachable", { time: new Date(st.checkedAt * 1000).toLocaleTimeString(state.lang) }) : t("mcp.status.unreachable", { message: st.error ? t(refusalKey(st.error)) : st.message })));
     rows.push(mcpRow(st.authKey === "mcp.auth.accepted", t(st.authKey)));
     if (st.server) rows.push(mcpRow(true, t("mcp.status.server", { server: st.server })));
     if (st.instructions) rows.push(mcpRow(true, t("mcp.status.instructions", { text: st.instructions })));
@@ -1327,7 +1327,7 @@ async function mcpPair() {
   state.mcpNote = "";
   const answer = await mcpDo("pair", { code: $("mcp-code").value.trim() });
   if (!answer) return;
-  announce(t("mcp.pair.pending"));
+  announce(t("mcp.pair.pending", { seconds: mcpView(state.mcp, state.conn).secondsLeft }));
   mcpPoll(0);
 }
 

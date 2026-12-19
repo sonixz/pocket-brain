@@ -385,6 +385,12 @@ class ReaderMcp:
             else None,
             "protection": self.store.protection if self.mode == "real" else "memory-only (simulated)",
             "pairing": dict(self.pairing) if self.pairing else None,
+            # Said by the Hub's own clock, so the page shows a countdown without trusting the browser's.
+            "pairing_seconds_left": max(
+                0, int(PAIRING_GIVE_UP_S - (self.clock() - float(self.pairing.get("started_at", 0))))
+            )
+            if self.pairing
+            else 0,
             "sim_code": self.sim.code if self.mode == "simulated" else None,
             "sim_waiting": bool(
                 self.mode == "simulated" and self.sim.pairing and self.sim.pairing["status"] == "pending"

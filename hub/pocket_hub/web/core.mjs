@@ -741,11 +741,13 @@ export function mcpView(view, conn) {
     readOnlyToken: Boolean(token) && token.scopes.length > 0 && token.scopes.every((s) => s === "read"),
     protectionKey: `mcp.protection.${["dpapi-user", "file-0600-not-encrypted"].includes(view && view.protection) ? view.protection : "memory"}`,
     pending: on && Boolean(view.pairing) && view.pairing.status === "pending",
+    secondsLeft: on && view.pairing ? Math.max(0, Math.floor(Number(view.pairing_seconds_left) || 0)) : 0,
     simCode: on && mode === "simulated" && typeof view.sim_code === "string" ? view.sim_code : "",
     simWaiting: on && view.sim_waiting === true,
     canPair: on && !paired && !(real && !view.target),
     status: {
       checked: Number(status.checked_at) > 0,
+      checkedAt: Number(status.checked_at) || 0, // « when it last answered », never « connected »
       reachable: status.reachable === true,
       authKey: `mcp.auth.${MCP_AUTH.includes(status.auth) ? status.auth : "unknown"}`,
       server: String(status.server || ""),

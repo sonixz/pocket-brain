@@ -136,7 +136,9 @@ class SimulatedTests(unittest.TestCase):
         mcp = ReaderMcp(self.data, SecretStore(self.data, use_dpapi=False), clock=lambda: clock[0])
         mcp.pair(mcp.sim.code)
         clock[0] += 60
-        self.assertIsNotNone(mcp.poll()["pairing"])
+        view = mcp.poll()
+        self.assertIsNotNone(view["pairing"])
+        self.assertEqual(view["pairing_seconds_left"], 65)  # the Hub's clock, not the browser's
         clock[0] += 70  # 130 s: past the reader's 120 s window
         with self.assertRaises(Refused) as err:
             mcp.poll()  # refused here, without asking the reader again

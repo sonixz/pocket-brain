@@ -674,3 +674,11 @@ test("an answer is real only when the Hub says real and not simulated", () => {
   assert.equal(core.refusalKey("wrong_pin"), "refusal.wrong_pin");
   assert.equal(core.refusalKey("not_read_only"), "refusal.not_read_only");
 });
+
+test("pairing shows the Hub's countdown, and a reachable reader says when it answered", () => {
+  const view = core.mcpView({ mode: "simulated", pairing: { status: "pending" }, pairing_seconds_left: 97.6, status: { checked_at: 1700000000, reachable: true } }, "ok");
+  assert.equal(view.pending, true);
+  assert.equal(view.secondsLeft, 97);
+  assert.equal(view.status.checkedAt, 1700000000);
+  assert.equal(core.mcpView({ mode: "simulated", pairing_seconds_left: 50 }, "ok").secondsLeft, 0, "no pairing, no countdown");
+});
