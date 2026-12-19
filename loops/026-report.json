@@ -174,7 +174,7 @@
     {
       "command": "GitHub Actions on the draft pull request",
       "result": "passed",
-      "notes": "Run 50435742135 on 68f4fba, the last commit that changes code (pull request #24): 6 jobs of 6 green. In its log: test_profile 14,830 checks with 0 failures, 85 profiles and 10 scenarios with 0 differences, the schema's 85 examples with 0 differences, the contract replayed (70 matched and 3 skipped as a read-only client, 73 matched with the refused writes), « MCP CONTRACT PASS », 604 files clean, and the firmware built twice to c1943c59…b9d5b2. Run 50431673350 on fef77b6 was green too, 6 of 6. The commit that carries this line changes the report and the devlog only; its own run is on the pull request."
+      "notes": "Run 50435742135 on 68f4fba, the last commit that changes code (pull request #24): 6 jobs of 6 green. In its log: test_profile 14,830 checks with 0 failures, 85 profiles and 10 scenarios with 0 differences, the schema's 85 examples with 0 differences, the contract replayed (70 matched and 3 skipped as a read-only client, 73 matched with the refused writes), « MCP CONTRACT PASS », 604 files clean, and the firmware built twice to c1943c59…b9d5b2. Run 50431673350 on fef77b6 was green too, 6 of 6. Run 50438263040 on 6c5edb6, a commit that changes the report and the devlog only: 5 jobs of 6 at the first attempt. The Hub's job on Ubuntu failed on one test of hub/ (tests.test_mydevice, « every event goes to the journal file »: 1 line counted where 2 were expected), and passed when that job alone was run again on the same code: 6 of 6. Read in the Hub's code, not reproduced: the job is marked done just before its last journal line is written, and the test reads the file in between. The file belongs to the Hub stream, which was told; nothing under hub/ was changed here. The commit that carries this line changes the report and the devlog only; its own run is on the pull request."
     },
     {
       "command": "The contract against a real reader",
@@ -209,6 +209,7 @@
     "Owner, with Loop 028's stream: whether « returned » may be said the first time a goal is ever met; where a camping period is stored (its rule M10: every declared period counts).",
     "Firmware work, each step with its own go: link the judge; compute from the firmware's own HabitHistory (the prototype's 90-day history took 36.7 to 101.6 KB on a 64-bit computer, too much for the reader); measure on the reader; the day's mode; the camping period note; the tools of stages 1 and 2.",
     "The four known defects of the reader's MCP server are documented, not corrected: no firmware change in this loop.",
+    "Hub stream: one of its tests is intermittent in CI (tests.test_mydevice, the journal file read just after a job ends); it failed once in the four times that job ran on this branch (three runs and one re-run), and was green when run again. Not this loop's to change.",
     "Carried over from Loop 022a, unchanged: RC6 has never started on a reader; no real MCP client was connected to an RC6 server; the owner's answers on D-051 to D-056.",
     "Not observed: mDNS on the owner's network; the contract against a real reader; the engine's memory on an ESP32."
   ],
@@ -217,7 +218,7 @@
     "Hub stream: keep replaying its client or mock with test/e2e/reader_mcp_contract.py; UX stream: keep its judge on contracts/pocket-habit-profile/1/expected.json.",
     "When the owner approves stage 1: a firmware loop that links the judge and adds the two read-only tools, with the memory measured on the reader under the owner's go."
   ],
-  "reportedAt": "2026-12-18T22:35:00-05:00",
+  "reportedAt": "2026-12-18T22:55:00-05:00",
   "submittedBy": "Claude Code (Fable 5.2), session Pocket Brain — RC6 Portail ESP32 — Agent B AUTO",
   "cost": {
     "durationSeconds": null,
