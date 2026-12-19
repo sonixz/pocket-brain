@@ -47,7 +47,7 @@ Read from agent B's code (`lib/pb_mcp`, `docs/security-tls-secrets.md`) at Loop 
 |---|---|---|
 | Find the reader | `GET /.well-known/pocket-brain` | 200: name, endpoints, protocol versions, `pairing_open`, `tls_pin` |
 | Ask to pair | `POST /pair {code, client_name: "Pocket Hub (read-only)", scopes: ["read"]}` | 202 `{request_id, poll}`; 403 wrong code; 409 already asked or no pairing session; 410 expired |
-| Wait for the owner | `GET /pair/<request_id>` every 2 s | 200 pending; 200 approved with `token` (once), `token_id`, `scopes`; 403 denied; 410 expired |
+| Wait for the owner | `GET /pair/<request_id>` every 3 s, at most 125 s (the reader's 120 s window) | 200 pending; 200 approved with `token` (once, 60 s to pick it up), `token_id`, `scopes`; 403 denied; 410 or 404 expired |
 | Say hello | `POST /mcp initialize`, `MCP-Protocol-Version: 2025-11-25`, Bearer | `serverInfo`, `instructions` (the idle-stop rule) |
 | List tools | `POST /mcp tools/list` | the tools this token may call, with `annotations.readOnlyHint` |
 | Read | `POST /mcp tools/call` with one of `pb_list_places`, `pb_list_notes`, `pb_memory_search`, `pb_read_note` | `content` text, `isError` |
@@ -65,9 +65,9 @@ Read from agent B's code (`lib/pb_mcp`, `docs/security-tls-secrets.md`) at Loop 
   - `test_pair_and_read_over_pinned_https` and `test_simulated_flow_over_http_and_the_token_never_in_an_answer` search every answer and every file for it.
   - The browser test searches the page for it.
 - **It stays apart from the AI key.** It is a separate entry from `openai-api-key`, which is reserved for the AI Builder. The builder must never read `reader-mcp-token` ([contracts/hub-ux.md](contracts/hub-ux.md)).
-- **Rotation.** « Forget this Hub's token » drops it here and names its id, for revoking on the reader. Agent B's contract reader-mcp/1 says revocation is done by the owner on the reader, one agent at a time, and that the token then gets 401. A forgotten token stays valid on the reader until it is revoked there. Pairing again gives a new token.
+- **Rotation.** « Forget this Hub's token » drops it here and names its id, for revoking on the reader. There is no request by which a client gives its own token back (agent B, reader-mcp/1; planned, needs firmware). Revocation is the owner's: on the reader, Pocket Brain lists the paired agents by name and token id, and a second press on one revokes it; the token then gets 401. The page says exactly that. A forgotten token stays valid on the reader until it is revoked there. Pairing again gives a new token.
   - A new pin (the reader made a new key) also drops the old token.
-  - There is no request for a client to revoke its own token on the reader; that is a question to agent B.
+  - When the reader makes a new identity it drops every token itself (agent B, from `PocketBrainService.cpp`).
 - **Read-only first.** The Hub asks for `read`. If the reader grants more, the page says so and still calls read tools only.
 
 ## Tests and their limits
@@ -93,5 +93,5 @@ Read from agent B's code (`lib/pb_mcp`, `docs/security-tls-secrets.md`) at Loop 
 
 ## Open questions
 
-- Agent B: a way for a client to revoke its own token, and scopes in `tools/list`. The other questions are answered by agent B's contract reader-mcp/1 (commit `96149cd`, summarised in [contracts/hub-reader.md](contracts/hub-reader.md)). The Hub's mock has not yet been replayed against its 73 recorded exchanges.
+- Agent B answered every question (reader-mcp/1, commit `96149cd`, and a message of 2026-12-18, summarised in [contracts/hub-reader.md](contracts/hub-reader.md)). Client self-revoke and scopes in `tools/list` are planned there, not built. The Hub's mock has not yet been replayed against agent B's recorded exchanges (fixtures 01, 02, 05, 06, group `protocol`).
 - The owner: the DPAPI choice (D-075), and whether the panel should start in real mode once a reader has been paired.

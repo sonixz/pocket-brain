@@ -931,7 +931,7 @@ class BrowserTests(unittest.TestCase):
 
         page.click("#mcp-forget")
         page.wait_for_function(
-            "() => document.querySelector('#mcp-pair-state').textContent.includes('revoke the token')"
+            "() => document.querySelector('#mcp-pair-state').textContent.includes('list of agents')"
         )
         self.assertIn("Not paired", self.text(page, "#mcp-paired"))
 

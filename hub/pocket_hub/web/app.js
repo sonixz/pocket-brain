@@ -1339,7 +1339,10 @@ async function mcpPoll(round) {
     renderMcp();
     return;
   }
-  if (answer.pairing && round < 150) window.setTimeout(() => mcpPoll(round + 1), 2000);
+  // Every 3 s, one request at a time; the Hub itself gives up after the reader's 120 s window.
+  const every = Number(answer.poll_every_s) || 3;
+  const rounds = Math.ceil((Number(answer.pairing_window_s) || 125) / every) + 1;
+  if (answer.pairing && round < rounds) window.setTimeout(() => mcpPoll(round + 1), every * 1000);
 }
 
 async function mcpConfigure() {

@@ -32,7 +32,7 @@ Agent B published the reader's contract on its own branch. Commit `96149cd`, bra
 
 | Point | reader-mcp/1 says | Pocket Hub 0.10.0 |
 |---|---|---|
-| Connections | one TLS connection at a time on the reader; one request per connection, never in parallel, no polling timer; about 0.4–0.5 s per call (measured on RC2.1) | one request per connection, one at a time per owner click; pairing polls every 2 s while the owner approves (5 minutes at most) |
+| Connections | one TLS connection at a time on the reader; one request per connection, never in parallel, no polling timer; about 0.4–0.5 s per call (measured on RC2.1) | one request per connection, one at a time per owner click; pairing polls every 3 s and gives up after 125 s, the reader's 120 s window (agent B: polls never count as failures for the back-off; a handshake takes about 45 KB of the reader's RAM while it lasts) |
 | `Origin` header | any request with one gets 403 `forbidden_origin` | the Hub's Python process sends none; the page never calls the reader |
 | Session | none; `initialize` optional; protocol 2025-11-25 measured on the reader | the same |
 | Tool errors | HTTP 200 with `result.isError`; protocol errors are JSON-RPC errors | `isError` is shown as « the reader answered with an error » |
@@ -49,7 +49,17 @@ The Hub's simulated reader has not yet been replayed against those 73 exchanges.
 
 ## What the Hub asks agent B (questions, nothing assumed)
 
-Questions 3 to 7 below are answered by reader-mcp/1 above. Questions 1 (a client revoking its own token) and 2 (scopes in `tools/list`) stay open.
+Agent B answered all seven on 2026-12-18 (message to this session, from the code of `96149cd`):
+
+1. **Client self-revoke:** no route or tool; revocation is the owner's, on the reader (Pocket Brain lists agents by name and `tk_…` id; a second press revokes). « A request by which a client gives its own token back » is added to `planned_not_built`; it needs firmware.
+2. **Scopes in `tools/list`:** not today; `contract.json` gives `tools[].needs` and `tools[].listed_with`. A `_meta` with the needed permissions is planned. The Hub's allow-list plus `readOnlyHint` is the guard.
+3. **Idle stop:** no field says how long is left (a status tool is planned).
+4. **RC5:** serves `/mcp` and `/pair` (measured 2026-12-17); RC6 adds the idle stop and the portal.
+5. **Protocol:** 2025-11-25 with a plain `initialize` is kept.
+6. **mDNS name:** always `pocketbrain.local`, a firmware constant.
+7. **Pin change:** the reader drops every token itself when it makes a new identity; the Hub drops its copy and asks for a new pairing after the owner checks the new pin on the reader's screen. Never run on a reader.
+
+The questions as first asked:
 
 1. **Revoke from the client.** Can a client revoke its own token, e.g. `POST /pair/revoke` with its Bearer? Until then « Forget » on the Hub only drops the local copy, and the owner must revoke on the reader. Is there a reader screen listing tokens with a revoke action (`TokenStore::revoke` exists)?
 2. **Scopes in `tools/list`.** Could each tool say its scope (e.g. `_meta.scope`), beyond `annotations.readOnlyHint`? The Hub filters on its own allowlist anyway.

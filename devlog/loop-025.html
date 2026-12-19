@@ -71,21 +71,24 @@ mcp mode simulated | paired False | protection memory-only (simulated) | target 
 <h2>Tests</h2>
 <table>
   <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
-  <tr><td>Hub suite on WSL, Chromium, both real folders</td><td class="r">passed</td><td>312 tests, 2 skipped (Windows registry, DPAPI).</td></tr>
-  <tr><td>Hub suite on native Windows, both real folders</td><td class="r">passed</td><td>312 tests, 3 skipped (screenshots, Node, POSIX file mode). DPAPI and pinned HTTPS ran.</td></tr>
+  <tr><td>Hub suite on WSL, Chromium, both real folders</td><td class="r">passed</td><td>314 tests, 3 skipped (Windows registry, DPAPI, screenshots unless asked).</td></tr>
+  <tr><td>Hub suite on native Windows, both real folders</td><td class="r">passed</td><td>314 tests, 3 skipped. DPAPI and pinned HTTPS ran.</td></tr>
   <tr><td>The page's logic, Node 20 and Node 24</td><td class="r">passed</td><td>52 of 52 on each.</td></tr>
   <tr><td>My device writes: module and API</td><td class="r">passed</td><td>38 tests in <code>test_mydevice.py</code>, simulated esptool and fake runners.</td></tr>
-  <tr><td>The reader link: simulated, rules, secret store, real path, HTTP</td><td class="r">passed</td><td>22 tests. The real path runs against a local HTTPS server whose EC P-256 certificate openssl makes at test time.</td></tr>
+  <tr><td>The reader link: simulated, rules, secret store, real path, HTTP</td><td class="r">passed</td><td>24 tests. The real path runs against a local HTTPS server whose EC P-256 certificate openssl makes at test time.</td></tr>
   <tr><td>Browser: install after the lock, the reader link end to end, a public address refused in French</td><td class="r">passed</td><td>3 tests plus screenshots.</td></tr>
   <tr><td>Safety rules changed on purpose</td><td class="r">passed</td><td><code>ctypes</code> only in <code>secret_store.py</code> (DPAPI); sockets to the reader only in <code>mcp_link.py</code>; the page's four actions.</td></tr>
-  <tr><td>ruff, mypy, <code>make scan</code></td><td class="r">passed</td><td>Clean.</td></tr>
+  <tr><td>ruff, mypy, <code>make scan</code></td><td class="r">passed</td><td>Clean. mypy over the package and the tests, as CI runs it, also as if on Windows.</td></tr>
+  <tr><td>GitHub Actions on draft PR #23</td><td class="r">passed</td><td>Run 50417345202 (<code>85af2d3</code>) failed on mypy over the tests; fixed in <code>e2f2c81</code>, run 50419627324: 6 of 6 jobs, Hub on Ubuntu and Windows included.</td></tr>
 </table>
+<h2>Agent B's contract, applied</h2>
+<p>During the loop, agent B published the reader's MCP contract (reader-mcp/1, commit <code>96149cd</code> on its branch) and answered the Hub's seven questions. Three changes followed. A tool is callable only if it is in the Hub's list <em>and</em> the reader marks it <code>readOnlyHint</code>. Pairing asks every 3 s and gives up after the reader's 120 s window. « Forget » says where the owner revokes the token on the reader. There is no way yet for a client to give its own token back: that needs firmware. See <a href="../docs/contracts/hub-reader.md">docs/contracts/hub-reader.md</a>.</p>
 <h2>What is still not done</h2>
 <ul>
   <li>Anything on the reader. The owner clicks the first real identify, backup, install, restore or pairing.</li>
   <li>Whether the reader's MCP server answers on RC5 or RC6 was never measured.</li>
   <li>D-072 to D-075 wait for the owner, as do D-069, D-070, D-071, D-051 to D-056, D-067 and D-068.</li>
-  <li>The contracts have to be handed over through the owner: this session cannot write to agent B's session.</li>
+  <li>The Hub's simulated reader has not yet been replayed against agent B's recorded exchanges.</li>
 </ul>
 </main>
 </body>

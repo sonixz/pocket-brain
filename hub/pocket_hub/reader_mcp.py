@@ -52,6 +52,8 @@ READ_TOOLS: dict[str, dict[str, str]] = {
     "pb_list_places": {},
 }
 MAX_TEXT = 8000  # the answer shown in the page is cut there
+PAIRING_GIVE_UP_S = 125  # the reader's 120 s window, plus one poll
+POLL_EVERY_S = 3  # one handshake costs the reader about 45 KB of its RAM while it lasts
 CONFIG_FILE = "reader-mcp.json"
 
 
@@ -195,6 +197,12 @@ class ReaderMcp:
     def poll(self) -> dict[str, Any]:
         if not self.pairing:
             raise Refused("no_pairing", "No pairing is waiting.")
+        # The reader keeps a request only until its 120 s pairing window ends (reader-mcp/1, agent B):
+        # past that, asking again costs the reader a handshake for nothing.
+        if self.clock() - float(self.pairing.get("started_at", 0)) > PAIRING_GIVE_UP_S:
+            self.pairing = None
+            self._note("pair_expired", "gave up after the reader's pairing window")
+            raise Refused("pairing_expired", "The code expired. On the reader, open Pair agent again.")
         status, answer = self._send("GET", f"/pair/{self.pairing['id']}")
         state = str(answer.get("status", ""))
         if status == 200 and state == "approved" and isinstance(answer.get("token"), str):
@@ -218,7 +226,7 @@ class ReaderMcp:
         elif state == "pending" and status == 200:
             pass
         else:
-            ended = {403: "denied", 410: "expired"}.get(status, "ended")
+            ended = {403: "denied", 410: "expired", 404: "expired"}.get(status, "ended")
             self.pairing = None
             self._note("pair_" + ended, "")
             raise Refused(
@@ -385,6 +393,8 @@ class ReaderMcp:
             "tools": list(self.tools),
             "read_tools": sorted(READ_TOOLS),
             "scopes_asked": SCOPES,
+            "poll_every_s": POLL_EVERY_S,
+            "pairing_window_s": PAIRING_GIVE_UP_S,
             "journal": self.journal.entries()[-12:],
             "chain_ok": self.journal.verify(self.journal.entries()),
         }

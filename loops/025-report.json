@@ -10,7 +10,8 @@
     "secret_store.py: one entry per secret (reader-mcp-token; openai-api-key reserved), DPAPI on Windows, 0600 file elsewhere said not encrypted.",
     "Page: write block and « MCP / My device » panel, strings EN/FR, strip « Real write », CSS in brand ink; Node and browser tests; devlog screenshots.",
     "Docs: docs/hub-mcp.md, docs/hub-hardware.md (writes), docs/contracts/hub-reader.md, docs/contracts/hub-ux.md, docs/pocket-habit-ai-builder-integration.md, D-072 to D-075, README, STATUS, ARCHITECTURE (diagram linted), TRACKER, devlog/loop-025.html.",
-    "A real serve on Windows with a throw-away data folder: version 0.10.0, writes_open False, reader_mcp simulated, token protection dpapi-user; no port opened, nothing paired."
+    "A real serve on Windows with a throw-away data folder: version 0.10.0, writes_open False, reader_mcp simulated, token protection dpapi-user; no port opened, nothing paired.",
+    "Aligned with agent B's reader contract reader-mcp/1 (commit 96149cd on its branch, read without checkout) and its answers of 2026-12-18: a tool is callable only with the Hub's list AND readOnlyHint; pairing polls every 3 s and gives up after the reader's 120 s window (404 counts as expired); « Forget » says where to revoke on the reader. Documented in docs/contracts/hub-reader.md."
   ],
   "changedFiles": [
     "ARCHITECTURE.md",
@@ -67,12 +68,12 @@
     {
       "command": "python -m unittest discover -s tests -t . (WSL, Chromium headless shell, both real RC6 folders)",
       "result": "passed",
-      "notes": "312 tests, 3 skipped (Windows registry, DPAPI, screenshots when POCKET_HUB_SHOTS is unset); with POCKET_HUB_SHOTS set, 312 with 2 skipped."
+      "notes": "314 tests, 3 skipped (Windows registry, DPAPI, screenshots when POCKET_HUB_SHOTS is unset). One earlier full run hit the known flaky test_an_unplugged_reader_is_explained_and_leaves_no_file; alone it passed 3 of 3, and the next full runs passed."
     },
     {
       "command": "python -m unittest discover -s tests -t . (native Windows, Python 3.13, both real RC6 folders)",
       "result": "passed",
-      "notes": "312 tests, 3 skipped. The DPAPI round trip and the pinned HTTPS tests (openssl from Git for Windows) ran."
+      "notes": "314 tests, 3 skipped. The DPAPI round trip and the pinned HTTPS tests (openssl from Git for Windows) ran."
     },
     {
       "command": "node --test hub/tests/web/core.test.mjs hub/tests/web/strings.test.mjs (Node 20 and Node 24)",
@@ -82,7 +83,7 @@
     {
       "command": "python -m unittest tests.test_reader_mcp",
       "result": "passed",
-      "notes": "22 tests: simulated flow, LAN rules, secret store, the real path against a local HTTPS server with an EC P-256 certificate made by openssl at test time (wrong pin sends nothing), HTTP routes; the token searched in every answer and file."
+      "notes": "24 tests: simulated flow, LAN rules, secret store, the real path against a local HTTPS server with an EC P-256 certificate made by openssl at test time (wrong pin sends nothing), HTTP routes; the token searched in every answer and file. Includes the readOnlyHint rule and the pairing give-up."
     },
     {
       "command": "python -m unittest tests.test_mydevice",
@@ -95,14 +96,14 @@
       "notes": "Rules changed on purpose: ctypes only in secret_store.py (DPAPI calls only); socket, ssl, http.client only in mcp_link.py; the page's four actions."
     },
     {
-      "command": "ruff format --check, ruff check, mypy (hub)",
+      "command": "ruff format --check, ruff check, mypy (hub; mypy over pocket_hub and tests as CI runs it, also with --platform win32)",
       "result": "passed",
-      "notes": "Clean, 20 source files."
+      "notes": "Clean, 39 source files. The first CI run failed on mypy (the tests were not type-checked locally, and two Windows-only ignores); fixed in e2f2c81."
     },
     {
       "command": "make scan",
       "result": "passed",
-      "notes": "496 files clean."
+      "notes": "497 files clean."
     },
     {
       "command": "loop0 lint_diagrams (ARCHITECTURE Hub diagram, docs/hub-mcp.md, AI Builder doc)",
@@ -110,21 +111,21 @@
       "notes": "3 diagrams, no issue."
     },
     {
-      "command": "GitHub Actions on the draft pull request",
-      "result": "not_run",
-      "notes": "Runs after the push; the result is added in a follow-up docs commit."
+      "command": "GitHub Actions on draft pull request #23 (run 50417345202 on 85af2d3, run 50419627324 on e2f2c81)",
+      "result": "passed",
+      "notes": "Run 50417345202 failed: mypy in both Pocket Hub jobs (tests not type-checked locally; two Windows-only ignores). Fixed in e2f2c81: run 50419627324 passed 6 of 6 jobs, Pocket Hub on Ubuntu and Windows included. The follow-up commit (pairing give-up, docs) is checked by its own run."
     }
   ],
   "blockers": [
     "No blocker stopped this loop. Every real action (identify, backup, install, restore, pairing) is the owner's click, never this session's.",
-    "The contracts for agent B and the UX stream must be handed over through the owner: this session cannot write to agent B's session."
+    "The UX contract (docs/contracts/hub-ux.md) is to be confirmed with the UX stream and the owner; agent B replied directly and its answers are recorded."
   ],
   "remainingWork": [
     "The owner's decisions: D-072 to D-075, and D-069, D-070, D-071, D-051 to D-056, D-067, D-068.",
-    "Agent B: the seven questions in docs/contracts/hub-reader.md (client self-revoke, scopes in tools/list, idle stop, whether RC5 serves /mcp, protocol version, mDNS name, pin change).",
+    "Agent B answered the seven questions; client self-revoke and scopes in tools/list are planned in its contract and need firmware.",
     "A first real read-only pairing on the owner's click, once the reader's server is known to answer.",
     "Rebase with the UX stream (Loop 027) on the shared page files; the owner decides the order.",
-    "CI evidence for this branch."
+    "Replay the Hub's simulated reader against agent B's recorded exchanges (fixtures 01, 02, 05, 06, group protocol) with its probe."
   ],
   "recommendedNextSteps": [
     "The owner reads D-072 to D-075 and the write lock in the devlog, then decides.",

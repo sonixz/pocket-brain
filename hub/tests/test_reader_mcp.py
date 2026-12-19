@@ -131,6 +131,18 @@ class SimulatedTests(unittest.TestCase):
         self.assertEqual(err.exception.code, "pairing_expired")
         self.assertFalse(self.mcp.view()["paired"])
 
+    def test_the_hub_stops_asking_after_the_readers_pairing_window(self) -> None:
+        clock = [1000.0]
+        mcp = ReaderMcp(self.data, SecretStore(self.data, use_dpapi=False), clock=lambda: clock[0])
+        mcp.pair(mcp.sim.code)
+        clock[0] += 60
+        self.assertIsNotNone(mcp.poll()["pairing"])
+        clock[0] += 70  # 130 s: past the reader's 120 s window
+        with self.assertRaises(Refused) as err:
+            mcp.poll()  # refused here, without asking the reader again
+        self.assertEqual(err.exception.code, "pairing_expired")
+        self.assertIsNone(mcp.view()["pairing"])
+
     def test_only_read_tools_and_known_arguments_are_sent(self) -> None:
         self.paired()
         for name in ("pb_capture_note", "pb_habit_log", "pb_habit_setup", "pb_habit_summary", "anything"):
