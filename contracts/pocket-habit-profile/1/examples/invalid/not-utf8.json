@@ -1,0 +1,127 @@
+{
+  "format": "pocket-habit-profile/1",
+  "id": "everyday",
+  "name": {
+    "en": "Everyday",
+    "fr": "Quotidien"
+  },
+  "summary": {
+    "en": "Read a little on most days and keep the evenings light.",
+    "fr": "Lire un peu presque tous les jours et garder des soirées légères."
+  },
+  "habits": [
+    {
+      "key": "reading",
+      "label": "Read�ing",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "exercise",
+      "label": "Exercise",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "family",
+      "label": "Family",
+      "unit": "yes/no",
+      "kind": "good",
+      "step": 0
+    },
+    {
+      "key": "stretching",
+      "label": "Stretching",
+      "unit": "count",
+      "kind": "good",
+      "step": 0
+    },
+    {
+      "key": "alcohol",
+      "label": "Alcohol",
+      "unit": "count",
+      "kind": "bad",
+      "step": 0
+    },
+    {
+      "key": "scrolling",
+      "label": "Scroll",
+      "unit": "minutes",
+      "kind": "bad",
+      "step": 10
+    }
+  ],
+  "weekend_days": [
+    "sat",
+    "sun"
+  ],
+  "modes": {
+    "weekday": {
+      "budget_minutes": 60,
+      "routine": "full"
+    },
+    "weekend": {
+      "budget_minutes": 90,
+      "routine": "full"
+    },
+    "camping": {
+      "budget_minutes": 30,
+      "routine": "short"
+    }
+  },
+  "goals": [
+    {
+      "habit": "reading",
+      "count": "days",
+      "amounts": {
+        "weekday": 20,
+        "weekend": 30,
+        "camping": 20
+      },
+      "days_per_week": 5
+    },
+    {
+      "habit": "exercise",
+      "count": "total",
+      "amounts": {
+        "weekday": 20,
+        "weekend": 40
+      }
+    },
+    {
+      "habit": "family",
+      "count": "days",
+      "amounts": {
+        "weekday": 1,
+        "weekend": 1
+      },
+      "days_per_week": 3,
+      "minutes_each": 10
+    }
+  ],
+  "limits": [
+    {
+      "habit": "alcohol",
+      "amounts": {
+        "weekday": 0,
+        "weekend": 2,
+        "camping": 2
+      },
+      "days_per_week": 5
+    },
+    {
+      "habit": "scrolling",
+      "amounts": {
+        "weekday": 30,
+        "weekend": 45
+      },
+      "days_per_week": 5
+    }
+  ],
+  "consistency": {
+    "window_days": 28,
+    "weeks": 4
+  }
+}

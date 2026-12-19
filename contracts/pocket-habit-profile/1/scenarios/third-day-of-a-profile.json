@@ -1,0 +1,216 @@
+{
+  "title": "The third day of a profile, after two weeks of notes made before it",
+  "shows": "C9, C3, C4: the profile was installed on Wednesday 16 June. What was noted on the 8th, the 14th and the 15th stays in the notes and adds to no week, no total and no done day; the week's open days begin on the 16th. C6: days noted belong to no goal, so those days do count among the days noted. C7.2: today counts among the open days only once it is done. Reading and exercise are done today: three open days, they are « building ». The three others are not done today: two open days, they are « starting ». A yes/no goal logged as 0 is noted and not done; a limit of 0 met exactly is done; a day with no entry is never within a limit (G8).",
+  "profile": "examples/valid/everyday.json",
+  "in_use_since": "2027-06-16",
+  "today": "2027-06-18",
+  "days": [
+    {
+      "date": "2027-06-08",
+      "values": {
+        "reading": 20,
+        "exercise": 30
+      }
+    },
+    {
+      "date": "2027-06-14",
+      "values": {
+        "reading": 40,
+        "exercise": 50,
+        "family": 1,
+        "alcohol": 0,
+        "scrolling": 10
+      }
+    },
+    {
+      "date": "2027-06-15",
+      "values": {
+        "reading": 20,
+        "exercise": 20
+      }
+    },
+    {
+      "date": "2027-06-16",
+      "values": {
+        "reading": 20,
+        "exercise": 20,
+        "alcohol": 0
+      }
+    },
+    {
+      "date": "2027-06-17",
+      "values": {
+        "reading": 10,
+        "family": 1,
+        "scrolling": 30
+      }
+    },
+    {
+      "date": "2027-06-18",
+      "values": {
+        "reading": 25,
+        "exercise": 15,
+        "family": 0,
+        "alcohol": 1,
+        "scrolling": 40
+      }
+    }
+  ],
+  "expected": {
+    "date": "2027-06-18",
+    "mode": "weekday",
+    "budget": {
+      "budget_minutes": 60,
+      "planned_minutes": 50,
+      "logged_minutes": 40
+    },
+    "showed_up": {
+      "days_7": 5,
+      "days_28": 6
+    },
+    "targets": [
+      {
+        "kind": "goal",
+        "habit": "reading",
+        "count": "days",
+        "today": {
+          "open": true,
+          "amount": 20,
+          "noted": true,
+          "value": 25,
+          "done": true
+        },
+        "week": {
+          "open_days": 5,
+          "needed_days": 4,
+          "done_days": 2,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 3,
+          "done_days": 2
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "building",
+        "returned": false
+      },
+      {
+        "kind": "goal",
+        "habit": "exercise",
+        "count": "total",
+        "today": {
+          "open": true,
+          "amount": 20,
+          "noted": true,
+          "value": 15,
+          "done": true
+        },
+        "week": {
+          "open_days": 5,
+          "target": 140,
+          "done": 35,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 3,
+          "done_days": 2,
+          "done": 35,
+          "target": 60
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "building",
+        "returned": false
+      },
+      {
+        "kind": "goal",
+        "habit": "family",
+        "count": "days",
+        "today": {
+          "open": true,
+          "amount": 1,
+          "noted": true,
+          "value": 0,
+          "done": false
+        },
+        "week": {
+          "open_days": 5,
+          "needed_days": 3,
+          "done_days": 1,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 2,
+          "done_days": 1
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "starting",
+        "returned": false
+      },
+      {
+        "kind": "limit",
+        "habit": "alcohol",
+        "count": "days",
+        "today": {
+          "open": true,
+          "amount": 0,
+          "noted": true,
+          "value": 1,
+          "done": false
+        },
+        "week": {
+          "open_days": 5,
+          "needed_days": 4,
+          "done_days": 1,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 2,
+          "done_days": 1
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "starting",
+        "returned": false
+      },
+      {
+        "kind": "limit",
+        "habit": "scrolling",
+        "count": "days",
+        "today": {
+          "open": true,
+          "amount": 30,
+          "noted": true,
+          "value": 40,
+          "done": false
+        },
+        "week": {
+          "open_days": 5,
+          "needed_days": 4,
+          "done_days": 1,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 2,
+          "done_days": 1
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "starting",
+        "returned": false
+      }
+    ]
+  }
+}

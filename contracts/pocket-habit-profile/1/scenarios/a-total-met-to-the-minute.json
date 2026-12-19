@@ -1,0 +1,189 @@
+{
+  "title": "A total met to the minute over 28 days, and a last entry exactly seven days ago",
+  "shows": "C7.4 for a total: 810 minutes done against 810 asked over the 27 days before today (today is left out until it is done, C4): the rate is met, not beaten, and that is « steady » although only one of the last four weeks was kept. C7.3: the last entry is seven days old, which is still inside the seven days before today, so the goal is not « quiet ». With no camping declared, a goal that has an amount in camping only is never open and stays « paused ».",
+  "profile": "examples/valid/camping-only.json",
+  "in_use_since": "2027-05-17",
+  "today": "2027-06-23",
+  "days": [
+    {
+      "date": "2027-05-20",
+      "values": {
+        "exercise": 30
+      }
+    },
+    {
+      "date": "2027-05-27",
+      "values": {
+        "exercise": 60
+      }
+    },
+    {
+      "date": "2027-05-28",
+      "values": {
+        "exercise": 60
+      }
+    },
+    {
+      "date": "2027-05-29",
+      "values": {
+        "exercise": 60
+      }
+    },
+    {
+      "date": "2027-05-30",
+      "values": {
+        "exercise": 60
+      }
+    },
+    {
+      "date": "2027-05-31",
+      "values": {
+        "exercise": 90
+      }
+    },
+    {
+      "date": "2027-06-02",
+      "values": {
+        "exercise": 60
+      }
+    },
+    {
+      "date": "2027-06-05",
+      "values": {
+        "exercise": 30
+      }
+    },
+    {
+      "date": "2027-06-08",
+      "values": {
+        "exercise": 100
+      }
+    },
+    {
+      "date": "2027-06-10",
+      "values": {
+        "exercise": 50
+      }
+    },
+    {
+      "date": "2027-06-12",
+      "values": {
+        "exercise": 50
+      }
+    },
+    {
+      "date": "2027-06-14",
+      "values": {
+        "exercise": 60
+      }
+    },
+    {
+      "date": "2027-06-15",
+      "values": {
+        "exercise": 60
+      }
+    },
+    {
+      "date": "2027-06-16",
+      "values": {
+        "exercise": 70
+      }
+    }
+  ],
+  "expected": {
+    "date": "2027-06-23",
+    "mode": "weekend",
+    "budget": {
+      "budget_minutes": 90,
+      "planned_minutes": 30,
+      "logged_minutes": 0
+    },
+    "showed_up": {
+      "days_7": 0,
+      "days_28": 13
+    },
+    "targets": [
+      {
+        "kind": "goal",
+        "habit": "reading",
+        "count": "days",
+        "today": {
+          "open": false,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 0,
+          "needed_days": 0,
+          "done_days": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 0,
+          "done_days": 0
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "paused",
+        "returned": false
+      },
+      {
+        "kind": "goal",
+        "habit": "exercise",
+        "count": "total",
+        "today": {
+          "open": true,
+          "amount": 30,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 7,
+          "target": 210,
+          "done": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 27,
+          "done_days": 13,
+          "done": 810,
+          "target": 810
+        },
+        "weeks_kept": {
+          "kept": 1,
+          "of": 4
+        },
+        "state": "steady",
+        "returned": false
+      },
+      {
+        "kind": "limit",
+        "habit": "scrolling",
+        "count": "days",
+        "today": {
+          "open": false,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 0,
+          "needed_days": 0,
+          "done_days": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 0,
+          "done_days": 0
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "paused",
+        "returned": false
+      }
+    ]
+  }
+}

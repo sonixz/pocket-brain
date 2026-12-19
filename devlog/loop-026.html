@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 026 — The reader's MCP contract for Pocket Hub, and a Pocket Habit profile engine on a computer · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.45;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+h3{font-size:17px;margin:26px 0 6px}td.r{white-space:nowrap}pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+table.k th:first-child,table.k td:first-child{overflow-wrap:normal;min-width:4.6em}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain · portal stream, after <a href="loop-022a.html">Loop 022a</a></p>
+<h1>Loop 026 — The reader's MCP contract for Pocket Hub, and a Pocket Habit profile engine on a computer</h1>
+<p class="lead">2026-12-18 · An architecture loop. The MCP server the reader really has was audited in its code and written as a contract Pocket Hub can be tested against. A configurable Pocket Habit, driven by a profile file, was designed, and its judge and engine were prototyped and tested on a computer. <strong>No firmware reads a profile. The RC6 image did not change. Nothing was sent to a reader, flashed, merged or published. Nothing here is approved yet.</strong></p>
+
+<h2>Why</h2>
+<p>The owner's mandate, as written:</p>
+<blockquote>« Nouveau mandat autorisé Pocket Brain: boucle d'architecture du moteur Pocket Habit configurable sur Crosspoint. Auditer capacités réelles de RC6, stockage SD, profils JSON versionnés, interprétation offline, synchronisation Hub-device, exposition MCP authentifiée, compatibilité et limites. Produire contrat/schema/test de validation et éventuellement prototype logiciel isolé; aucun flash, aucune écriture physique, aucune fusion ni publication. Coordonner interface avec agent A et UX; documenter via Loop0/Second Brain. »</blockquote>
+<p>And its addition, received while the work was under way:</p>
+<blockquote>« Ajout au mandat: auditer précisément serveur MCP sur X4 Pro RC6 (réel vs prévu), transport HTTP LAN Wi-Fi, endpoint, auth token, outils read-only, limitations mémoire/ESP32, disponibilité du service et schéma de découverte/connexion Pocket Hub. Fournir à agent A un contrat concret pour section Hub MCP et à UX besoins d'interface. Prévoir read-only initial, écritures seulement sur approbation. Aucun flash/écriture physique/fusion/publication. »</blockquote>
+
+<h2>The answers, in short</h2>
+<h3>The reader's MCP server: real and planned</h3>
+<table class="k">
+  <tr><th>Question</th><th>Answer</th><th>How it is known</th></tr>
+  <tr><td>Is there a server?</td><td>Yes, on the owner's reader today (RC5, firmware 0.6.0); RC6 has the same nine tools from the same source files</td><td>RC5: measured on the reader on 2026-12-17. RC6: read in the code and run in the simulator; <strong>never run on a reader</strong></td></tr>
+  <tr><td>« Transport HTTP »</td><td><strong>There is no HTTP.</strong> HTTPS only, port 8765, a self-signed certificate; the client trusts it by a pin it checks itself</td><td>Code; the probe refuses <code>http://</code></td></tr>
+  <tr><td>Endpoint and token</td><td><code>POST /mcp</code> with a bearer token given once, after pairing approved on the reader's screen (a code of 8 characters, 120 seconds, 5 tries)</td><td>Code; replayed against the simulator</td></tr>
+  <tr><td>Read-only tools</td><td>Six of nine: places, search, read a note, list notes, check-ins, habit summary. A token without <code>write</code> cannot write whatever the client sends</td><td>Replayed: the three writes are refused by the server itself</td></tr>
+  <tr><td>Memory</td><td>One connection at a time; a TLS handshake takes about 45 KB of the 88 KB the reader has free; a request body of 65,536 bytes at most</td><td>Measured on a reader in earlier loops (RC2.1, RC5)</td></tr>
+  <tr><td>When it answers</td><td>Only while the Pocket Brain screen is open on the reader. RC6 also stops it after 15 quiet minutes unless the owner chose otherwise</td><td>Code; the idle stop was never seen on a reader</td></tr>
+  <tr><td>Finding it</td><td>The address shown on the reader, or the pairing text pasted. <code>pocketbrain.local</code> is a help, never a proof</td><td>Code; mDNS was not observed in this loop</td></tr>
+  <tr><td>Can a web page be the client?</td><td>No: the reader refuses any request with an <code>Origin</code> header. Pocket Hub's own process must be the client</td><td>Replayed (403)</td></tr>
+  <tr><td>Not there</td><td>No status tool (battery, memory, time before the stop), no profile tool, no way for a client to give its token back, no permissions said by <code>tools/list</code></td><td>Code</td></tr>
+</table>
+
+<h3>A configurable Pocket Habit: what exists and what is a design</h3>
+<table class="k">
+  <tr><th>Part</th><th>State</th></tr>
+  <tr><td>A list of habits the owner can change (1 to 12, each a key, a label, a unit, a kind, a step)</td><td><strong>Exists</strong> in RC5 and RC6: the newest valid note in <code>Areas/Habits/config/</code></td></tr>
+  <tr><td>Goals, limits, time budgets, modes (weekday, weekend, camping)</td><td><strong>Design only.</strong> No firmware knows them</td></tr>
+  <tr><td>The profile file, <code>pocket-habit-profile/1</code></td><td>Specified: a schema, 9 valid and 76 refused examples with verdicts written by hand, 15 refusal codes. Judged by a host library, <code>lib/pb_profile</code>, which the firmware build does not copy</td></tr>
+  <tr><td>On the card</td><td>Designed and prototyped: write-once files <code>Areas/Habits/profiles/profile-YYYY-MM-DD-hhmm.json</code>, the newest valid one in use, a refused one passed over. RC5 and RC6 never open that folder</td></tr>
+  <tr><td>Interpreting offline</td><td>Prototyped: the day, the week, the 28 days and one word per goal, computed from the reader's own history code. 16 scenarios worked out by hand are reached: this loop's nine and Loop 028's seven</td></tr>
+  <tr><td>Sync from Pocket Hub</td><td>Designed in three stages. Stage 0 needs no firmware: the Hub computes from the read-only <code>pb_habit_summary</code>. Stages 1 (two read-only tools) and 2 (an install approved by a « yes » on the reader) are not built</td></tr>
+</table>
+
+<h2>What was built</h2>
+<ul>
+  <li><strong><code>docs/reader-mcp.md</code></strong>: the audit, each fact marked as measured on a reader, established on a computer, read in the code, or planned.</li>
+  <li><strong><code>contracts/reader-mcp/1/</code></strong>: a machine-readable contract and six recorded exchanges (73 requests), with a probe that replays them against the simulator in <code>make e2e</code>. Left to itself the probe calls no tool that can write, and it refuses any address that is not this computer.</li>
+  <li><strong>The simulator now offers the nine tools.</strong> It offered six: the three Pocket Habit tools were not registered, so the contract could not be replayed on it.</li>
+  <li><strong><code>contracts/pocket-habit-profile/1/</code></strong>: the schema, 85 examples with expected verdicts, 9 scenarios with every expected number.</li>
+  <li><strong><code>lib/pb_profile</code> and <code>tools/pbprofile</code></strong>: the judge, the engine, the choice of the profile in use on a card, and a command-line tool. A second, independent judge in Python checks what a schema can say (<code>tools/pbprofile/check_schema.py</code>).</li>
+  <li><strong><code>docs/pocket-habit-engine.md</code></strong>: the architecture, with what RC6 really has, the rules on the card, the stages of sync, the limits and the open points.</li>
+  <li><strong><code>docs/hub-reader-interface-needs.md</code></strong>: what the Hub's « My device / MCP » section and the profile builder need to show, and what they must never show as real.</li>
+</ul>
+
+<h2>Tried as the owner would</h2>
+<p>The tool on three files of the contract: one valid, one over its time budget, one with a field the format does not have.</p>
+<pre class="wrap">$ build/host/pbprofile check contracts/pocket-habit-profile/1/examples/valid/everyday.json
+valid    contracts/pocket-habit-profile/1/examples/valid/everyday.json  2256 bytes  sha256 05e33eaa34c10ac095b349ebefd8fb905d8c35169543cb87dd21ebd465737626
+(exit 0)
+$ build/host/pbprofile check contracts/pocket-habit-profile/1/examples/invalid/over-budget.json
+refused  contracts/pocket-habit-profile/1/examples/invalid/over-budget.json
+  over_budget at modes.weekday.budget_minutes: the goals plan 50 minutes on such a day and the budget is 45
+(exit 1)
+$ build/host/pbprofile check contracts/pocket-habit-profile/1/examples/invalid/unknown-field-in-goal.json
+refused  contracts/pocket-habit-profile/1/examples/invalid/unknown-field-in-goal.json
+  bad_shape at goals[0].streak: is not a field of this format
+(exit 1)</pre>
+<p>A folder laid out as the reader's card, with made-up notes of two days and one profile installed on 15 December. The notes are read by the reader's own history code. Two days later, then the day before the profile:</p>
+<pre class="wrap">$ build/host/pbprofile today &lt;card folder&gt; 2026-12-17
+pbprofile: in use Areas/Habits/profiles/profile-2026-12-15-0900.json  922 bytes  sha256 8ebb92c1b4cec649c5e0ed7030699fa17141c0d26e19f48059da0fa3291dc752
+pbprofile: 4 note(s) read, 2 day(s) with an entry, in use since 2026-12-15
+{ "date": "2026-12-17", "mode": "weekday",
+  "budget": { "budget_minutes": 30, "planned_minutes": 20, "logged_minutes": 0 },
+  "targets": [ { "kind": "goal", "habit": "reading",
+      "week": { "open_days": 6, "needed_days": 5, "done_days": 1, "reached": false },
+      "rhythm": { "open_days": 2, "done_days": 1 }, "state": "starting", … }, … ] }
+(exit 0)
+$ build/host/pbprofile today &lt;card folder&gt; 2026-12-14
+pbprofile: passed over Areas/Habits/profiles/profile-2026-12-15-0900.json (not_yet)
+pbprofile: no profile is in use on this card: Pocket Habit as it is today
+(exit 1)</pre>
+<p>The second answer is shortened here; the numbers are the ones the tool printed, and they match what was worked out by hand for that card. The card folder is unchanged after each run: the tool writes nothing.</p>
+
+<h2>What the work found</h2>
+<ul>
+  <li><strong>The mandate says HTTP; the reader has none.</strong> It is HTTPS with a pin. A Hub written for plain HTTP would never connect, and a page in a browser cannot be the client at all.</li>
+  <li><strong>A client that insists locks everyone out.</strong> After five refused attempts from one address, the reader makes every request from that address wait, a valid token included. A Hub must never retry a refused token in a loop.</li>
+  <li><strong>Four defects of the real server</strong> a client must live with are written in the contract: the tool list is too wide for a token with <code>habits</code> and no <code>write</code>; one refusal has the wrong sentence; <code>pb_list_notes</code> takes only the five place names; <code>pb_habit_checkins</code> says « truncated » when it is not. None was corrected: no firmware change in this loop.</li>
+  <li><strong>A JSON Schema is half a judge.</strong> 28 of the 76 refused examples pass the schema: a budget exceeded, a goal on days it is never open, a habit named twice. A builder that validates with the schema alone would produce files the reader refuses.</li>
+  <li><strong>The file name changed during the loop.</strong> The mission's draft numbered the profiles (<code>profile-rNNNNNN.json</code>). A dated name is what the reader already does for its habit list, needs no counter, and gives the first day in use that Loop 028's rules need.</li>
+  <li><strong>The prototype's history is too large for the reader.</strong> Ninety days of entries took 36.7 KB with six habits and 101.6 KB with twelve, on a 64-bit computer. A firmware version must compute from the history the firmware already builds, not copy it. Judging the largest profile peaked near 14 KB beyond its text. <strong>None of this was measured on an ESP32.</strong></li>
+  <li><strong>One number worked out by hand was wrong, and it was mine.</strong> A window of 28 days was started one day early; the engine and the rule agreed against the hand count, which was corrected.</li>
+  <li><strong>The first examples proved less than they seemed to.</strong> With the contract's examples and Loop 028's files alone, 24 of 114 deliberate faults went unnoticed. That is what the nine scenarios and the unit tests were then written for. Four more runs followed, each finding something: two rules no scenario touched, one fault the script could not apply, one check written twice in the code and one limit nothing tested. The run on the committed code catches 146 faults of 146.</li>
+  <li><strong>The second judge had its own defect</strong>, found by its own tests: where the schema demands the number 28, it accepted 28.0.</li>
+  <li><strong>The portal's API document said <code>yes_no</code></strong> for a unit the reader spells <code>yes/no</code>. Corrected.</li>
+</ul>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Command</th><th>Result</th><th>Notes</th></tr>
+<!-- rows -->
+  <tr><td>make format-check</td><td class="r">passed</td><td>clang-format 19.1.7; the new sources are in the list.</td></tr>
+  <tr><td>make lint</td><td class="r">passed</td><td>Syntax-only compiles with -Werror and the project&#x27;s warnings; a third one for the profile sources and their tool.</td></tr>
+  <tr><td>make tidy</td><td class="r">passed</td><td>clang-tidy on the project&#x27;s 33 files, then on the four profile sources, exit 0. Its first run on the new code found 8 problems the tests had not: 4 accesses to an optional not checked on that path, 3 wasteful string joins, 1 sscanf. All corrected.</td></tr>
+  <tr><td>make test (g++ 13, C++17, ASan and UBSan)</td><td class="r">passed</td><td>15,142 checks, 0 failures: test_core 55, test_mcp 215, test_memory 257, test_tls 49, test_ui 178, test_portal 911, test_hal_note_store 152, test_profile 13,325. Python: test_flashimg 8, test_pbexchange 19, test_embed_page 12, test_reader_mcp_contract 21, test_check_schema 25, all OK. The portal page&#x27;s logic: 18 tests with Node 20.</td></tr>
+  <tr><td>build/host/pbprofile contract contracts/pocket-habit-profile/1 (in make test)</td><td class="r">passed</td><td>85 profiles judged, 9 scenarios computed, 0 differences. Every verdict and every expected number was written by hand before the judge or the engine ran.</td></tr>
+  <tr><td>python3 -I tools/pbprofile/check_schema.py contracts/pocket-habit-profile/1 (in make test)</td><td class="r">passed</td><td>85 examples read, 0 differences: the second judge reaches what expected.json says the schema alone must say (12 unreadable, 36 invalid, 28 that the schema lets through, 9 valid).</td></tr>
+  <tr><td>test_profile: the derived habit list against the reader&#x27;s own code</td><td class="r">passed</td><td>For each of the 9 valid examples the habit list passes the firmware&#x27;s check_habits, and the real pb_habit_setup tool run in memory refuses it to a token without write and, with write, keeps exactly that list. With pb_habit_log and pb_habit_summary run in memory, the engine gives the same answer from the tool&#x27;s JSON and from the history code directly.</td></tr>
+  <tr><td>test_profile: the profile in use on a card</td><td class="r">passed</td><td>Each of the 76 refused examples placed as the newest file leaves the earlier profile in use and is named with the contract&#x27;s code; a file dated after today, two files of one minute, a store that fails, a full folder, a file of another folder; the card is never asked for more than 8,192 bytes; 4,000 damaged copies of a profile never crash the judge.</td></tr>
+  <tr><td>pbprofile presets on Loop 028&#x27;s files (a copy of commit 23b2db5 of branch loop-012a, outside this tree)</td><td class="r">passed</td><td>17 profiles judged, 7 scenarios computed, 0 differences. Inside make test on this branch the line reads « the presets of Loop 028 were NOT run »: its folder is not in this branch.</td></tr>
+  <tr><td>make e2e</td><td class="r">passed</td><td>« E2E PASS », « PORTAL E2E PASS », « MCP CONTRACT PASS ». The contract against the simulator over pinned HTTPS: as a read-only client 70 matched, 0 failed, 3 skipped (the writes); with the writes sent on purpose 73 matched, 0 failed (the server refuses the three); a wrong pin stops with exit 3 and no request in the server&#x27;s log; plain http and an address outside this computer are refused by the probe.</td></tr>
+  <tr><td>Deliberate faults in the probe and the contract (first part of the loop)</td><td class="r">passed</td><td>9 changes to the server&#x27;s behaviour or to the contract, 9 make the probe or its tests fail.</td></tr>
+  <tr><td>Deliberate faults in lib/pb_profile, each built under ASan and UBSan and run against the contract, Loop 028&#x27;s files and test_profile</td><td class="r">passed</td><td>On the library as committed: 146 faults, 146 caught (judge 64, engine 70, choice of the profile in use 12). Earlier runs did not pass and each led to a change: 114 faults with the examples alone, 87 caught, 24 missed, 3 that did not compile; 129, 127 caught; 134, 133 caught and 1 not applied; 146, 144 caught (one check written twice in the code, removed; one limit nothing tested, now tested).</td></tr>
+  <tr><td>The tool as the documents give it: build/host/pbprofile check, contract, today; check_schema.py</td><td class="r">passed</td><td>Built at the default place with make, then run word for word as docs/development.md and the contract&#x27;s README write them: a valid file (exit 0), refused files with a code, a field and a sentence (exit 1), a card folder with made-up notes (the profile in use, 4 notes read, the day&#x27;s numbers as worked out by hand), the day before the profile (« no profile is in use », exit 1). Transcripts in the devlog.</td></tr>
+  <tr><td>bash firmware/build.sh &lt;fresh folder&gt; (compile only)</td><td class="r">passed</td><td>Exit 0, no warning. firmware.bin 5,846,832 bytes, SHA-256 c1943c598e3c8dce59559b7487b4b2b52f81660c71ae8cd9ee82f4ed75b9d5b2: the image of Loop 022a, byte for byte. Nothing was uploaded.</td></tr>
+  <tr><td>git diff 4717fea -- hub firmware lib/pb_core lib/pb_mcp lib/pb_memory lib/pb_tls lib/pb_ui lib/pb_portal third_party</td><td class="r">passed</td><td>Empty: no file of the Hub, of the firmware or of a library the firmware links was changed. make hub-test on this tree: 249 tests OK, 4 skipped.</td></tr>
+  <tr><td>Mermaid diagrams (loop0 lint)</td><td class="r">passed</td><td>docs/reader-mcp.md 2 diagrams, docs/pocket-habit-engine.md 3 diagrams: no issue.</td></tr>
+  <tr><td>make scan</td><td class="r">passed</td><td>603 files clean, the new and untracked files included.</td></tr>
+  <tr><td>make site</td><td class="r">passed</td><td>Exit 0, 103 files in build/site; devlog/loop-026.html is in it.</td></tr>
+  <tr><td>Memory of the judge and the engine, counted on a 64-bit computer</td><td class="r">passed</td><td>A counting allocator around the prototype: judging the largest profile (8,192 bytes) peaks near 13.9 KB beyond its text and keeps 1.2 to 3.2 KB; a file too large is refused after 0.35 KB; computing a day stays under 1 KB; the prototype&#x27;s 90-day history takes 36.7 KB (6 habits) to 101.6 KB (12 habits). These are measurements on a computer, not on the reader.</td></tr>
+  <tr><td>The same memory on 32 bits or on an ESP32</td><td class="r">not_run</td><td>This computer has no 32-bit libraries, and nothing may run on the reader. The reader&#x27;s figures are unknown.</td></tr>
+  <tr><td>GitHub Actions on the draft pull request</td><td class="r">not_run</td><td>Not run yet when this report was first written: the draft pull request is opened from this commit.</td></tr>
+  <tr><td>The contract against a real reader</td><td class="r">not_run</td><td>Forbidden in this mission: this session sent nothing to the reader. The probe itself refuses any address outside this computer.</td></tr>
+  <tr><td>mDNS (pocketbrain.local) on the owner&#x27;s network</td><td class="r">not_run</td><td>Read in the code only.</td></tr>
+  <tr><td>Pocket Hub&#x27;s client against the contract</td><td class="r">not_run</td><td>The Hub stream&#x27;s work (Loop 025). It reported that its client follows the contract; that was not run here.</td></tr>
+  <tr><td>Anything on a reader</td><td class="r">not_run</td><td>No flash, no serial port, no request. RC6 has never started on a reader; no firmware reads a profile.</td></tr>
+<!-- /rows -->
+</table>
+
+<h2>For the Hub stream and the UX stream</h2>
+<ul>
+  <li><strong>Hub (Loop 025):</strong> the contract is <code>contracts/reader-mcp/1/contract.json</code>; <code>test/e2e/reader_mcp_contract.py</code> replays it against any server on this computer, a mock included. The Hub stream reported that its client already follows it and calls four of the six read-only tools. No file under <code>hub/</code> was changed here.</li>
+  <li><strong>UX (Loop 027):</strong> <code>docs/hub-reader-interface-needs.md</code> lists the nine connection states, the facts a screen must leave room for, the limits a profile form must enforce, and three sentences no screen may contradict: the reader answers only while its Pocket Brain screen is open; today a profile cannot be installed on a reader; RC6 has never run on a reader.</li>
+  <li><strong>Presets (Loop 028):</strong> its 17 example profiles and 7 scenarios are reached by this loop's judge and engine with no difference (run on a copy of its commit <code>23b2db5</code>; its files are not in this branch, so <code>make test</code> says they were not run). Two readings its rules leave open are listed in the engine document, section 12.</li>
+</ul>
+
+<h2>Decisions that wait for the owner</h2>
+<table class="k">
+  <tr><th>Decision</th><th>In one line</th><th>Status</th></tr>
+  <tr><td class="r">D-090</td><td>Pocket Hub's own process is the reader's MCP client, over HTTPS with the key pinned</td><td>proposed</td></tr>
+  <tr><td class="r">D-091</td><td>The reader is found by an address the owner gives and recognised by its pin; mDNS only helps</td><td>proposed</td></tr>
+  <tr><td class="r">D-092</td><td>Read-only first; any write needs a separate approval</td><td>the direction is the owner's; the details are proposed</td></tr>
+  <tr><td class="r">D-093</td><td>A profile is one strict JSON file, at most 8,192 bytes, named by the SHA-256 of its bytes</td><td>proposed</td></tr>
+  <tr><td class="r">D-094</td><td>On the card: write-once dated files, the newest valid one in use</td><td>proposed</td></tr>
+  <tr><td class="r">D-095</td><td>The reader is the judge; the Hub reaches the same verdicts on shared examples</td><td>proposed</td></tr>
+  <tr><td class="r">D-096</td><td>Sync in stages; nothing past stage 0 is built</td><td>proposed</td></tr>
+  <tr><td class="r">D-097</td><td>The prototype stays outside the firmware; the RC6 image does not change</td><td>assumed</td></tr>
+</table>
+<p>Two questions go with them. May Pocket Hub send a profile's habit list to the reader with <code>pb_habit_setup</code>? That is a write and it is <strong>not approved</strong>. Should a firmware be built with the two read-only profile tools, then with the install approved on the reader's screen?</p>
+
+<h2>What is left</h2>
+<ul>
+  <li><strong>The owner's word</strong> on D-090 to D-097 and on the two questions above. D-051 to D-056 of the RC6 firmware still wait too.</li>
+  <li><strong>Nothing here ran on a reader.</strong> The contract was replayed against the simulator only; the idle stop of RC6, mDNS and the memory figures of the engine were not observed on the device.</li>
+  <li><strong>The engine is not in any firmware.</strong> Linking the judge, computing from the firmware's own history, the <code>mode</code> of a day, the camping period and the two tools are later firmware work, each with its own go.</li>
+  <li>Two readings of Loop 028's rules are this loop's choice until that stream or the owner decides: whether « returned » can be said with no open day behind, and whether days noted before a profile's first day count.</li>
+  <li>The rules themselves, whether these goals and words are right for a person, are not shown by any test here: that is Loop 028's subject and the owner's decision.</li>
+</ul>
+
+<p class="nav">Mission: <code>loops/026-mission.md</code> · Report: <code>loops/026-report.json</code></p>
+</main>
+</body>
+</html>

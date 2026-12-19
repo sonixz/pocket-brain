@@ -889,3 +889,59 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
 - **Consequences:**
   - It can be started only once it is on `main`, so nothing runs before the stack is merged.
   - Publishing stays the owner's click. The Hub sees a release only once it is published (D-061).
+
+## D-090 · Pocket Hub's own process is the MCP client of the reader, over HTTPS with the reader's key pinned — proposed (2026-12-18)
+
+- **Context:** the owner asked for a concrete contract for the Hub's « MCP » section (Loop 026). The reader refuses any request that carries a browser `Origin`, and a page cannot pin a certificate.
+- **Choice:** the Hub's Python process talks to the reader; its page never does. The pin (SHA-256 of the reader's public key) is compared after the handshake and before any byte is sent.
+- **Alternatives:** the page calling the reader (refused by the reader, and no pin); plain HTTP on the home network (the reader does not serve it).
+- **Evidence (a computer only):** `contracts/reader-mcp/1/`, fixture 01 (`forbidden_origin`), the probe's wrong-pin check in `make e2e` (exit 3, no request in the server's log). The Hub stream reports its client already works this way (Loop 025).
+- **Who decides:** the owner.
+
+## D-091 · The reader is found by an address the owner gives and recognised by its pin — proposed (2026-12-18)
+
+- **Choice:** the owner types the address the reader shows, or pastes its pairing text, which carries the pin. mDNS (`pocketbrain.local`) is a help to find an address, never a proof of who answers. A changed pin means a new pairing, checked on the reader's screen.
+- **Why:** the network proves nothing; the screen in the owner's hand does.
+- **Evidence:** [docs/reader-mcp.md](docs/reader-mcp.md) §4. mDNS was not observed in this loop.
+- **Who decides:** the owner.
+
+## D-092 · Read-only first — the direction is the owner's (2026-12-18: « Prévoir read-only initial, écritures seulement sur approbation »); the details are proposed
+
+- **Choice (proposed details):** the Hub pairs with `read`, and with `habits` only when the owner ticks it. It calls a tool only if its name is on the contract's list of six read-only tools **and** the reader marks it `readOnlyHint: true`. Any write (the habit list with `pb_habit_setup`, later a profile) needs the owner's separate approval of that write.
+- **Evidence (a computer only):** the probe, left to itself, calls no tool outside the list (a test); the reader refuses a write to a token without `write` (fixtures 03, 05; `test_profile`).
+- **Not approved:** any write from the Hub to the reader.
+- **Who decides:** the owner.
+
+## D-093 · A Pocket Habit profile is one strict JSON file, `pocket-habit-profile/1`, identified by the SHA-256 of its bytes — proposed (2026-12-18); prototyped on a computer
+
+- **Choice:** at most 8,192 bytes and 8 levels; an unknown field is refused; the text is read strictly (no key twice, no key with an escape, nothing after the document, whole numbers written whole) so that one digest can never name two profiles. A free object `x` belongs to the tool that made the file. The shape is Loop 028's, field for field.
+- **Alternatives:** front matter in a Markdown note, as the habit list is today (no nesting, and goals need it); a lenient reading with unknown fields ignored (a typo in a field name would silently drop a goal).
+- **Evidence (a computer only):** `contracts/pocket-habit-profile/1/` (schema, 9 valid and 76 refused examples with verdicts written by hand first), `lib/pb_profile`, `make test`.
+- **Who decides:** the owner.
+
+## D-094 · Profiles live on the card as write-once files named by the minute they were installed; the newest valid one is in use — proposed (2026-12-18); prototyped on a computer
+
+- **Choice:** `Areas/Habits/profiles/profile-YYYY-MM-DD-hhmm.json` (a second in the same minute ends in `-2`). The newest file not dated after today that the judge accepts is in use; the date in its name is the profile's first day in use; a refused file is passed over and named with its code. Nothing is edited or deleted, and no count is stored.
+- **Changed during the loop:** the mission's draft numbered the files (`profile-rNNNNNN.json`). A dated name is what the reader already does for its habit list, needs no counter, and gives the first day in use that Loop 028's rule C9 needs. The UX and presets sessions were told.
+- **Consequences:** it trusts the reader's clock, as every note does; RC5 and RC6 never open that folder.
+- **Evidence (a computer only):** `select_profile`, `test_selection` (each refused example placed as the newest file: the earlier profile stays in use), `pbprofile today`.
+- **Who decides:** the owner.
+
+## D-095 · The reader is the judge of a profile; the Hub reaches the same verdicts on shared examples — proposed (2026-12-18)
+
+- **Choice:** one set of examples with expected codes (`expected.json`) and scenarios with expected numbers. A builder that validates with the JSON Schema alone is wrong: 28 of the 76 refused examples pass the schema.
+- **Evidence (a computer only):** two independent judges agree on all 85 examples (the C++ judge; `tools/pbprofile/check_schema.py` for what a schema can say); 134 deliberate faults in the judge and the engine, and 12 in the choice of the profile in use, see the report of Loop 026.
+- **Who decides:** the owner.
+
+## D-096 · Sync between Pocket Hub and the reader comes in stages; nothing past stage 0 is built — proposed (2026-12-18)
+
+- **Choice:** stage 0, today: nothing is installed; the Hub may compute a profile's counts itself from `pb_habit_summary` (read-only), and may send the habit list with `pb_habit_setup` only if the owner approves that write. Stage 1, a later firmware: two read-only tools (the profile in use with today's counts; a check of a candidate). Stage 2: an install that answers `pending` and is completed by a « yes » pressed on the reader, naming the digest of the profile it replaces.
+- **Why stages:** each one is useful alone, and the first needs no firmware and no write.
+- **Evidence (a computer only):** stage 0's computation from the real `pb_habit_summary` tool run in memory (`test_profile`). Never run against a reader. Stages 1 and 2 are a design: [docs/pocket-habit-engine.md](docs/pocket-habit-engine.md) §6 and §7.
+- **Who decides:** the owner, stage by stage.
+
+## D-097 · The prototype stays outside the firmware; the RC6 image does not change in Loop 026 — assumed (2026-12-18)
+
+- **Choice:** `lib/pb_profile` is a host library. `firmware/build.sh` copies a named list of libraries and this one is not on it.
+- **Why:** the Hub stream had just integrated image `c1943c59…b9d5b2`; a third image under the tag `rc6` would undo that work.
+- **Evidence:** see the report of Loop 026 for the firmware build of this branch and its digest.

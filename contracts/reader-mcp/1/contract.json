@@ -160,6 +160,7 @@
   "token": "pbt_ followed by 43 characters (256 random bits); the reader keeps only its SHA-256",
   "token_id": "tk_ followed by 8 characters: safe to show, it is what the owner sees in the reader's list of agents",
   "pickup": "the approved token waits 60 s for the client's next poll, then is lost",
+  "polling": "GET /pair/<request_id> every 2 to 3 s, one connection at a time; it never counts as a failed attempt. Sending the code does not extend the 120 s: give up about 125 s after the owner opened pairing, and on 403, 404 or 410",
   "tokens_at_most": 16,
   "revocation": "by the owner, on the reader, one agent at a time; the token then gets 401",
   "rotation": "there is none in place: revoke on the reader, then pair again",
@@ -305,7 +306,9 @@
  "planned_not_built": [
   "a read-only status tool (firmware version, idle setting and time left, clock set or not, free memory)",
   "read-only tools for a Pocket Habit profile, then an install tool that needs the owner's approval: see docs/pocket-habit-engine.md",
-  "a way to rotate a token without pairing again"
+  "a way to rotate a token without pairing again",
+  "a request by which a client gives its own token back (today only the owner revokes, on the reader)",
+  "the permissions each tool needs, said by tools/list itself (today they are in this file: tools[].needs)"
  ],
  "read_only_tools": [
   "pb_list_places",

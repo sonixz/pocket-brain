@@ -1,0 +1,134 @@
+{
+  "title": "First day of camping after two months at home, for a goal that exists in camping only",
+  "shows": "A choice of Loop 026 where C8 is silent: with no open day at all in the 28 days before today there is nothing to come back from, and « returned » is not said. Reading was open on three days in April; it is open and done today. One open day and one done day in the 28 days meet its rate: « steady » (C7.4). Its week holds the five days away, all of them needed (C2 with the 7). Exercise, open at home, was not noted for a week: « quiet »; this week it has two open days.",
+  "profile": "examples/valid/camping-only.json",
+  "in_use_since": "2027-04-12",
+  "today": "2027-06-23",
+  "camping": [
+    {
+      "from": "2027-04-17",
+      "to": "2027-04-19"
+    },
+    {
+      "from": "2027-06-23",
+      "to": "2027-06-27"
+    }
+  ],
+  "days": [
+    {
+      "date": "2027-04-17",
+      "values": {
+        "reading": 30
+      }
+    },
+    {
+      "date": "2027-04-18",
+      "values": {
+        "reading": 30
+      }
+    },
+    {
+      "date": "2027-06-23",
+      "values": {
+        "reading": 30
+      }
+    }
+  ],
+  "expected": {
+    "date": "2027-06-23",
+    "mode": "camping",
+    "budget": {
+      "budget_minutes": 30,
+      "planned_minutes": 30,
+      "logged_minutes": 30
+    },
+    "showed_up": {
+      "days_7": 1,
+      "days_28": 1
+    },
+    "targets": [
+      {
+        "kind": "goal",
+        "habit": "reading",
+        "count": "days",
+        "today": {
+          "open": true,
+          "amount": 30,
+          "noted": true,
+          "value": 30,
+          "done": true
+        },
+        "week": {
+          "open_days": 5,
+          "needed_days": 5,
+          "done_days": 1,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 1,
+          "done_days": 1
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "steady",
+        "returned": false
+      },
+      {
+        "kind": "goal",
+        "habit": "exercise",
+        "count": "total",
+        "today": {
+          "open": false,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 2,
+          "target": 60,
+          "done": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 27,
+          "done_days": 0,
+          "done": 0,
+          "target": 810
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 4
+        },
+        "state": "quiet",
+        "returned": false
+      },
+      {
+        "kind": "limit",
+        "habit": "scrolling",
+        "count": "days",
+        "today": {
+          "open": false,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 0,
+          "needed_days": 0,
+          "done_days": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 0,
+          "done_days": 0
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "paused",
+        "returned": false
+      }
+    ]
+  }
+}

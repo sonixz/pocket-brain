@@ -25,16 +25,22 @@ MEM_SRC  := $(wildcard lib/pb_memory/src/*.cpp) lib/pb_memory/host/folder_note_s
 TLS_SRC  := $(wildcard lib/pb_tls/src/*.cpp)
 UI_SRC   := $(wildcard lib/pb_ui/src/*.cpp)
 PORTAL_SRC := $(wildcard lib/pb_portal/src/*.cpp)
+# The Pocket Habit profile judge and engine (Loop 026): a host prototype, not in the firmware.
+PROFILE_SRC := $(wildcard lib/pb_profile/src/*.cpp)
+PROFILE_INC := -Ilib/pb_profile/include
+PROFILE_CONTRACT := contracts/pocket-habit-profile/1
+PRESETS_CONTRACT := contracts/pocket-habit-presets/1
 SHOTS_SRC := $(wildcard tools/pbshots/*.cpp)
 HEADERS  := $(wildcard lib/pb_core/include/pb/*.hpp lib/pb_mcp/include/pb/mcp/*.hpp \
             lib/pb_memory/include/pb/memory/*.hpp lib/pb_memory/host/*.hpp lib/pb_memory/src/*.hpp \
             lib/pb_tls/include/pb/tls/*.hpp lib/pb_ui/include/pb/ui/*.hpp lib/pb_ui/src/*.hpp \
-            lib/pb_portal/include/pb/portal/*.hpp lib/pb_portal/src/*.hpp)
-SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(UI_SRC) $(PORTAL_SRC) $(HEADERS) test/host/test_main.cpp \
+            lib/pb_portal/include/pb/portal/*.hpp lib/pb_portal/src/*.hpp \
+            lib/pb_profile/include/pb/profile/*.hpp)
+SOURCES  := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(UI_SRC) $(PORTAL_SRC) $(PROFILE_SRC) $(HEADERS) test/host/test_main.cpp \
             test/host/test_mcp.cpp test/host/test_memory.cpp test/host/test_tls.cpp test/host/test_ui.cpp \
-            test/host/test_portal.cpp test/host/test_hal_note_store.cpp test/host/fake_hal/HalStorage.h \
-            test/host/fake_hal/util/TaskWatchdog.h \
-            tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
+            test/host/test_portal.cpp test/host/test_profile.cpp test/host/test_hal_note_store.cpp \
+            test/host/fake_hal/HalStorage.h test/host/fake_hal/util/TaskWatchdog.h \
+            tools/pbprofile/pbprofile.cpp tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
             tools/pbsim/tls_stream.hpp tools/pbbench/pbbench.cpp $(SHOTS_SRC) \
             $(wildcard tools/pbshots/*.hpp) src/main.cpp
 # The reader's source tree, for its fonts (tools/pbshots only). firmware/build.sh makes it.
@@ -44,7 +50,8 @@ CROSSPOINT_DIR ?= build/crosspoint
         hub hub-test hub-lint hub-format hub-format-check
 
 all: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/test_ui \
-     $(BUILD)/test_portal $(BUILD)/test_hal_note_store $(BUILD)/pbcard $(BUILD)/pbsim
+     $(BUILD)/test_portal $(BUILD)/test_profile $(BUILD)/test_hal_note_store $(BUILD)/pbcard $(BUILD)/pbprofile \
+     $(BUILD)/pbsim
 
 $(MBEDTLS_LIBS) &:
 	bash tools/fetch-mbedtls.sh $(MBEDTLS_DIR)
@@ -145,12 +152,24 @@ $(BUILD)/test_hal_note_store: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PORTAL_SRC) $(
 	  -Itest/host/fake_hal -Ifirmware/overlay/src/pocketbrain \
 	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PORTAL_SRC) $(HAL_STORE_SRC) test/host/test_hal_note_store.cpp -o $@
 
+# The Pocket Habit profile (Loop 026): the judge of pocket-habit-profile/1 and the engine
+# that computes a day from a profile and a history. See docs/pocket-habit-engine.md.
+$(BUILD)/test_profile: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PROFILE_SRC) test/host/test_profile.cpp $(HEADERS)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) $(PROFILE_INC) \
+	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PROFILE_SRC) test/host/test_profile.cpp -o $@
+
+$(BUILD)/pbprofile: $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PROFILE_SRC) tools/pbprofile/pbprofile.cpp $(HEADERS)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) -fsanitize=address,undefined $(INCLUDES) $(PROFILE_INC) \
+	  $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(PROFILE_SRC) tools/pbprofile/pbprofile.cpp -o $@
+
 $(BUILD)/pbcard: $(CORE_SRC) tools/pbcard/pbcard.cpp $(HEADERS)
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXSTD) $(WARN) $(CXXFLAGS) $(INCLUDES) $(CORE_SRC) tools/pbcard/pbcard.cpp -o $@
 
 test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tls $(BUILD)/test_ui \
-      $(BUILD)/test_portal $(BUILD)/test_hal_note_store $(BUILD)/pbcard
+      $(BUILD)/test_portal $(BUILD)/test_profile $(BUILD)/test_hal_note_store $(BUILD)/pbcard $(BUILD)/pbprofile
 	$(abspath $(BUILD))/test_core
 	$(abspath $(BUILD))/test_mcp
 	$(abspath $(BUILD))/test_memory
@@ -158,11 +177,17 @@ test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tl
 	$(abspath $(BUILD))/test_ui
 	$(abspath $(BUILD))/test_portal test/fixtures/portal-api test/fixtures/exchange $(PORTAL_PAGE)
 	$(abspath $(BUILD))/test_hal_note_store
+	$(abspath $(BUILD))/test_profile $(PROFILE_CONTRACT) contracts/reader-mcp/1
+	$(abspath $(BUILD))/pbprofile contract $(PROFILE_CONTRACT)
+	python3 -I tools/pbprofile/check_schema.py $(PROFILE_CONTRACT)
+	@if [ -d $(PRESETS_CONTRACT) ]; then $(abspath $(BUILD))/pbprofile presets $(PRESETS_CONTRACT); \
+	 else echo "pbprofile: $(PRESETS_CONTRACT) is not in this tree: the presets of Loop 028 were NOT run"; fi
 	bash tools/check-log-secrets.sh
 	python3 -I test/tools/test_flashimg.py
 	python3 -I test/tools/test_pbexchange.py
 	python3 -I test/tools/test_embed_page.py
 	python3 -I test/tools/test_reader_mcp_contract.py
+	python3 -I test/tools/test_check_schema.py
 	bash test/web/run.sh
 	$(abspath $(BUILD))/pbcard check test/fixtures/card-good
 	! $(abspath $(BUILD))/pbcard check test/fixtures/card-bad > /dev/null
@@ -173,6 +198,8 @@ lint: $(MBEDTLS_LIBS)
 	  $(UI_SRC) $(PORTAL_SRC) test/host/test_main.cpp test/host/test_mcp.cpp test/host/test_memory.cpp \
 	  test/host/test_tls.cpp test/host/test_ui.cpp test/host/test_portal.cpp tools/pbcard/pbcard.cpp tools/pbsim/pbsim.cpp tools/pbsim/tls_stream.cpp \
 	  tools/pbbench/pbbench.cpp
+	$(CXX) $(CXXSTD) $(WARN) -fsyntax-only $(INCLUDES) $(PROFILE_INC) $(PROFILE_SRC) test/host/test_profile.cpp \
+	  tools/pbprofile/pbprofile.cpp
 	$(CXX) $(CXXSTD) $(WARN) -fsyntax-only $(INCLUDES) -Itest/host/fake_hal -Ifirmware/overlay/src/pocketbrain \
 	  $(HAL_STORE_SRC) test/host/test_hal_note_store.cpp
 
@@ -182,6 +209,7 @@ TIDY_SRC := $(CORE_SRC) $(MCP_SRC) $(MEM_SRC) $(TLS_SRC) $(UI_SRC) $(PORTAL_SRC)
             tools/pbcard/pbcard.cpp tools/pbbench/pbbench.cpp
 tidy: $(MBEDTLS_LIBS)
 	$(CLANG_TIDY) --quiet $(TIDY_SRC) -- $(CXXSTD) $(INCLUDES) $(TLS_INC)
+	$(CLANG_TIDY) --quiet $(PROFILE_SRC) tools/pbprofile/pbprofile.cpp -- $(CXXSTD) $(INCLUDES) $(PROFILE_INC)
 
 # End-to-end: real HTTP requests (curl) against the running simulator.
 e2e: $(BUILD)/pbsim

@@ -1,0 +1,236 @@
+{
+  "title": "Three limits, eight days without an entry, two days back from camping",
+  "shows": "C7.3: « quiet » needs at least three open days among the seven before today, none of them noted. Alcohol and snacking stay open in camping: seven open days with no entry, they are « quiet ». The scrolling limit is paused in camping: only the two weekdays since the return were open, which is not enough to say « quiet »; its 28 days hold 10 done days of 14 open, exactly its rate of 5 a week (C7.4: met, not beaten), so it is « steady ». Its week away holds no open day and is not one of the four (C5); the week before it had five open days, of which ⌈5 × 5 ÷ 7⌉ = 4 were needed (C2). A limit met exactly is done; one over is not. No goal: nothing is planned and nothing is logged against the budget (T3).",
+  "profile": "examples/valid/limits-only.json",
+  "in_use_since": "2027-05-31",
+  "today": "2027-06-23",
+  "camping": [
+    {
+      "from": "2027-06-12",
+      "to": "2027-06-20"
+    }
+  ],
+  "days": [
+    {
+      "date": "2027-05-31",
+      "values": {
+        "alcohol": 0,
+        "scrolling": 20,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-01",
+      "values": {
+        "alcohol": 0,
+        "scrolling": 30,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-02",
+      "values": {
+        "alcohol": 0,
+        "scrolling": 25,
+        "snack": 1
+      }
+    },
+    {
+      "date": "2027-06-03",
+      "values": {
+        "alcohol": 0,
+        "scrolling": 31,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-04",
+      "values": {
+        "alcohol": 1,
+        "scrolling": 10,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-05",
+      "values": {
+        "alcohol": 2,
+        "scrolling": 45,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-06",
+      "values": {
+        "alcohol": 3,
+        "scrolling": 60,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-07",
+      "values": {
+        "alcohol": 0,
+        "scrolling": 30,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-08",
+      "values": {
+        "alcohol": 0,
+        "scrolling": 30,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-09",
+      "values": {
+        "alcohol": 0,
+        "scrolling": 0,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-10",
+      "values": {
+        "alcohol": 0,
+        "scrolling": 15,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-11",
+      "values": {
+        "alcohol": 0,
+        "scrolling": 30,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-12",
+      "values": {
+        "alcohol": 2,
+        "scrolling": 90,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-13",
+      "values": {
+        "alcohol": 1,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-14",
+      "values": {
+        "alcohol": 2,
+        "snack": 0
+      }
+    },
+    {
+      "date": "2027-06-15",
+      "values": {
+        "alcohol": 0,
+        "snack": 1
+      }
+    }
+  ],
+  "expected": {
+    "date": "2027-06-23",
+    "mode": "weekday",
+    "budget": {
+      "budget_minutes": 60,
+      "planned_minutes": 0,
+      "logged_minutes": 0
+    },
+    "showed_up": {
+      "days_7": 0,
+      "days_28": 16
+    },
+    "targets": [
+      {
+        "kind": "limit",
+        "habit": "alcohol",
+        "count": "days",
+        "today": {
+          "open": true,
+          "amount": 0,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 7,
+          "needed_days": 5,
+          "done_days": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 23,
+          "done_days": 14
+        },
+        "weeks_kept": {
+          "kept": 2,
+          "of": 3
+        },
+        "state": "quiet",
+        "returned": false
+      },
+      {
+        "kind": "limit",
+        "habit": "scrolling",
+        "count": "days",
+        "today": {
+          "open": true,
+          "amount": 30,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 7,
+          "needed_days": 5,
+          "done_days": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 14,
+          "done_days": 10
+        },
+        "weeks_kept": {
+          "kept": 2,
+          "of": 2
+        },
+        "state": "steady",
+        "returned": false
+      },
+      {
+        "kind": "limit",
+        "habit": "snack",
+        "count": "days",
+        "today": {
+          "open": true,
+          "amount": 0,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 7,
+          "needed_days": 7,
+          "done_days": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 23,
+          "done_days": 14
+        },
+        "weeks_kept": {
+          "kept": 1,
+          "of": 3
+        },
+        "state": "quiet",
+        "returned": false
+      }
+    ]
+  }
+}

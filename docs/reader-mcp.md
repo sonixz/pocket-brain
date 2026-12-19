@@ -125,8 +125,9 @@ The reader's address is given by the network's router and can change from one da
 | The owner's choice | approve or refuse, as asked. The reader's screen says what is asked, and warns for `habits` | Measured on a reader (2026-12-17) |
 | Token | `pbt_` and 43 characters (256 random bits). The reader keeps only its SHA-256 | Established on a computer |
 | Picking the token up | within 60 s of the approval, in one answer; a token not picked up is revoked | Established on a computer |
+| Waiting for the owner | poll `GET /pair/<id>` every 2 to 3 s, one connection at a time; a poll never counts as a failed attempt. Sending the code does not extend the 120 s: give up about 125 s after the owner opened pairing, and at once on 403, 404 or 410 | Read in the code (`lib/pb_mcp/src/pairing.cpp`) |
 | Agents at once | 16 | Established on a computer |
-| Revocation | by the owner on the reader, one agent at a time; the token then gets `401` | Established on a computer (fixture 02); the list of agents seen on the reader |
+| Revocation | by the owner on the reader: the Pocket Brain screen lists the paired agents by name and token id, and a second press on one removes it; the token then gets `401`. **No request lets a client revoke its own token** | Established on a computer (fixture 02); the list of agents seen on the reader |
 | Rotation, expiry | none. A token lives until it is revoked or the reader's storage is erased | By construction |
 | Permissions after pairing | fixed. To get another permission, pair again | By construction |
 
@@ -241,9 +242,11 @@ The owner's rule (2026-12-18): read-only first, writes only on approval.
 |---|---|---|
 | A read-only status tool: firmware version, idle setting and time left, clock set or not, free memory, card present | the Hub cannot explain « why did it stop » or « how long is left » today | a firmware change, then a run on the reader |
 | Read-only tools for a Pocket Habit profile (the one in use, a check of a candidate) | the Hub should show what the reader uses, and ask the reader to judge a profile before any install | a firmware that knows profiles ([pocket-habit-engine.md](pocket-habit-engine.md)) |
-| An install tool for a profile, naming the revision it replaces | the write path, behind `habits` and `write` and the owner's approval | the owner's approval, then the same |
+| An install tool for a profile, naming the digest of the profile it replaces | the write path, behind `habits` and `write`, and a « yes » pressed on the reader for each install | the owner's approval, then the same |
 | Fix the four defects of section 9 | a truthful `tools/list` and refusal texts | a firmware change |
 | Token rotation without pairing again | a stored token that never expires is a standing risk on the computer | a design; not started |
+| A request by which a client gives its own token back | « Forget this reader » on the Hub can only drop its own copy today: the token stays valid until the owner removes the agent on the reader | a firmware change |
+| The permissions each tool needs, in `tools/list` itself | today they are only in `contract.json` (`tools[].needs`) | a firmware change |
 
 ## 12. Never run on a reader
 

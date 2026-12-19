@@ -1,0 +1,42 @@
+{
+  "format": "pocket-habit-profile/1",
+  "id": "m",
+  "name": {
+    "en": "M",
+    "fr": "M"
+  },
+  "summary": {
+    "en": "One habit, no goal.",
+    "fr": "Une habitude, aucun but."
+  },
+  "habits": [
+    {
+      "key": "walk",
+      "label": "Walk",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    }
+  ],
+  "weekend_days": [],
+  "modes": {
+    "weekday": {
+      "budget_minutes": 0,
+      "routine": "full"
+    },
+    "weekend": {
+      "budget_minutes": 0,
+      "routine": "full"
+    },
+    "camping": {
+      "budget_minutes": 0,
+      "routine": "full"
+    }
+  },
+  "goals": [],
+  "limits": [],
+  "consistency": {
+    "window_days": 28,
+    "weeks": 4
+  }
+}

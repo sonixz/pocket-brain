@@ -1,0 +1,174 @@
+{
+  "title": "A goal open two days a week: its seven open days reach back four weeks",
+  "shows": "C8: « returned » looks at the seven open days before today, wherever they fall in the 28 days before today. Reading is open on the week-ends away only. It is done today, and nothing was done on the six open days before; the seventh, 27 days ago, was done: this is not a return. Looking at three open days, or at fourteen calendar days, would wrongly say it is. C6: the entry of seven days ago is not among the last 7 days noted. Exercise is open on the days at home, none of them noted for a week: « quiet »; today it is not open.",
+  "profile": "examples/valid/camping-only.json",
+  "in_use_since": "2027-05-03",
+  "today": "2027-06-26",
+  "camping": [
+    {
+      "from": "2027-05-08",
+      "to": "2027-05-09"
+    },
+    {
+      "from": "2027-05-29",
+      "to": "2027-05-30"
+    },
+    {
+      "from": "2027-06-05",
+      "to": "2027-06-06"
+    },
+    {
+      "from": "2027-06-12",
+      "to": "2027-06-13"
+    },
+    {
+      "from": "2027-06-19",
+      "to": "2027-06-20"
+    },
+    {
+      "from": "2027-06-26",
+      "to": "2027-06-27"
+    }
+  ],
+  "days": [
+    {
+      "date": "2027-05-08",
+      "values": {
+        "reading": 30
+      }
+    },
+    {
+      "date": "2027-05-09",
+      "values": {
+        "reading": 30
+      }
+    },
+    {
+      "date": "2027-05-29",
+      "values": {
+        "reading": 10
+      }
+    },
+    {
+      "date": "2027-05-30",
+      "values": {
+        "reading": 30
+      }
+    },
+    {
+      "date": "2027-06-06",
+      "values": {
+        "reading": 20
+      }
+    },
+    {
+      "date": "2027-06-19",
+      "values": {
+        "reading": 15
+      }
+    },
+    {
+      "date": "2027-06-26",
+      "values": {
+        "reading": 30
+      }
+    }
+  ],
+  "expected": {
+    "date": "2027-06-26",
+    "mode": "camping",
+    "budget": {
+      "budget_minutes": 30,
+      "planned_minutes": 30,
+      "logged_minutes": 30
+    },
+    "showed_up": {
+      "days_7": 1,
+      "days_28": 4
+    },
+    "targets": [
+      {
+        "kind": "goal",
+        "habit": "reading",
+        "count": "days",
+        "today": {
+          "open": true,
+          "amount": 30,
+          "noted": true,
+          "value": 30,
+          "done": true
+        },
+        "week": {
+          "open_days": 2,
+          "needed_days": 2,
+          "done_days": 1,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 8,
+          "done_days": 2
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 4
+        },
+        "state": "building",
+        "returned": false
+      },
+      {
+        "kind": "goal",
+        "habit": "exercise",
+        "count": "total",
+        "today": {
+          "open": false,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 5,
+          "target": 150,
+          "done": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 20,
+          "done_days": 0,
+          "done": 0,
+          "target": 600
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 4
+        },
+        "state": "quiet",
+        "returned": false
+      },
+      {
+        "kind": "limit",
+        "habit": "scrolling",
+        "count": "days",
+        "today": {
+          "open": false,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 0,
+          "needed_days": 0,
+          "done_days": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 0,
+          "done_days": 0
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "paused",
+        "returned": false
+      }
+    ]
+  }
+}
