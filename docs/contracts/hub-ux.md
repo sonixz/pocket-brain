@@ -42,4 +42,11 @@ What the Hub stream (Loop 025) built in the page, and what the UX stream (« Poc
 
 The Hub stream changed these in Loop 025: `server.py`, `cli.py`, `index.html` (in `#mydev` and the new `#mcp` only), `app.js`, `core.mjs`, `strings.mjs`, `style.css`, `tests/test_web_page.py` (the form count), `tests/test_safety.py`, `tests/test_browser.py`.
 
-The UX stream announced hooks in the same files: a section `#/habit`, `SECTIONS` in `core.mjs`, script lists, and the password-input rule. Conflicts are expected to be small, but they are textual. Whichever branch lands second rebases, and the owner decides the order.
+The UX stream's Loop 027 (commit `bbe824f`, local, cut from `4717fea`) touches the same files:
+
+- `server.py`: static entries, refusal codes, a `habit` argument, `/api/habit`, `habit_builder` in the status;
+- `index.html`, `core.mjs`, `strings.mjs` and `app.js`: a seventh section, `#s-habit`;
+- `test_web_page.py`: 10 forms there, to add to this branch's 11 new and old ones;
+- `test_browser.py`: split into `BrowserCase` and `BrowserTests`. This is the largest conflict with this branch's new browser tests.
+
+Its masked key field `hb-key` follows the password-input rule above. Whichever branch lands second rebases, and the owner decides the order. The Hub version (0.10.0 here) is raised by this branch only.
