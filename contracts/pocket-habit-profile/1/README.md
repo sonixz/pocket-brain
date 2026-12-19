@@ -141,4 +141,6 @@ Two readings the rules leave open, as the engine has them: days noted (C6) inclu
 
 ## Adding an example
 
+The files under `examples/` are stored byte for byte (`-text` in `.gitattributes`): a profile is named by the digest of its bytes, and some examples are about those bytes, such as the carriage return at the end of `written-otherwise.json`.
+
 Write the file, then write its verdict in `expected.json` **before** running a judge: the code, what the schema alone says, and why in one sentence. `make test` fails on a file with no verdict.

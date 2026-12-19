@@ -189,6 +189,10 @@ void test_examples(const fs::path& contract) {
     }
     ++valid;
   }
+  // One valid example is written with all four kinds of JSON space. A checkout that
+  // rewrote its line ends would quietly stop testing the carriage return.
+  CHECK(read_file(contract / "examples/valid/written-otherwise.json").find('\r') !=
+        std::string::npos);
   std::set<std::string> codes;
   std::size_t invalid = 0;
   for (JsonPairConst pair : expected["invalid"].as<JsonObjectConst>()) {

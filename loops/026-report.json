@@ -17,6 +17,7 @@
     "Coordination: answers to the Hub stream on pairing, revocation and the tool list; the UX stream ran its own judge and this loop's validator on each other's files (its message of 2026-12-18); Loop 028's presets run on a copy of its commit 23b2db5."
   ],
   "changedFiles": [
+    ".gitattributes",
     "ARCHITECTURE.md",
     "BACKLOG.md",
     "DECISIONS.md",
@@ -88,7 +89,7 @@
     {
       "command": "make test (g++ 13, C++17, ASan and UBSan)",
       "result": "passed",
-      "notes": "15,142 checks, 0 failures: test_core 55, test_mcp 215, test_memory 257, test_tls 49, test_ui 178, test_portal 911, test_hal_note_store 152, test_profile 13,325. Python: test_flashimg 8, test_pbexchange 19, test_embed_page 12, test_reader_mcp_contract 21, test_check_schema 25, all OK. The portal page's logic: 18 tests with Node 20."
+      "notes": "15,143 checks, 0 failures: test_core 55, test_mcp 215, test_memory 257, test_tls 49, test_ui 178, test_portal 911, test_hal_note_store 152, test_profile 13,326. Python: test_flashimg 8, test_pbexchange 19, test_embed_page 12, test_reader_mcp_contract 21, test_check_schema 25, all OK. The portal page's logic: 18 tests with Node 20."
     },
     {
       "command": "build/host/pbprofile contract contracts/pocket-habit-profile/1 (in make test)",
@@ -108,7 +109,7 @@
     {
       "command": "test_profile: the profile in use on a card",
       "result": "passed",
-      "notes": "Each of the 76 refused examples placed as the newest file leaves the earlier profile in use and is named with the contract's code; a file dated after today, two files of one minute, a store that fails, a full folder, a file of another folder; the card is never asked for more than 8,192 bytes; 4,000 damaged copies of a profile never crash the judge."
+      "notes": "Each of the 76 refused examples placed as the newest file leaves the earlier profile in use and is named with the contract's code; a file dated after today, two files of one minute, a store that fails, a full folder, a file of another folder; the card is never asked for more than 8,192 bytes; 4,000 damaged copies of a profile never crash the judge. A guard fails if a checkout rewrote the line ends of the example written with a carriage return (shown on a copy)."
     },
     {
       "command": "pbprofile presets on Loop 028's files (a copy of commit 23b2db5 of branch loop-012a, outside this tree)",
@@ -224,5 +225,5 @@
     "outputTokens": null,
     "usd": null
   },
-  "notes": "What « established on a computer » means here: run in this session under the project's flags (g++ 13, C++17, ASan and UBSan) or replayed against the simulator, which runs the same server and tool sources as the firmware. It is not a measurement on the reader. RC5 facts marked « measured on a reader » come from the dated records of earlier loops (2026-12-17), not from this session, which sent nothing to the reader. Fixtures and examples hold made-up data only: no note, health value, token or hardware identifier of the owner. One hand-computed number was wrong and was corrected against the rule (a 28-day window started one day early). The deliberate-fault runs are reported with their misses: 114 faults (87 caught, 24 missed, 3 that did not compile), 129 (127 caught), 134 (133 caught, 1 not applied), 146 (144 caught), then 146 of 146 on the code as committed. The 32-bit build of the prototype could not be made on this computer (no 32-bit libraries), so its memory was counted on 64 bits only."
+  "notes": "What « established on a computer » means here: run in this session under the project's flags (g++ 13, C++17, ASan and UBSan) or replayed against the simulator, which runs the same server and tool sources as the firmware. It is not a measurement on the reader. RC5 facts marked « measured on a reader » come from the dated records of earlier loops (2026-12-17), not from this session, which sent nothing to the reader. Fixtures and examples hold made-up data only: no note, health value, token or hardware identifier of the owner. One hand-computed number was wrong and was corrected against the rule (a 28-day window started one day early). The deliberate-fault runs are reported with their misses: 114 faults (87 caught, 24 missed, 3 that did not compile), 129 (127 caught), 134 (133 caught, 1 not applied), 146 (144 caught), then 146 of 146 on the code as committed. The 32-bit build of the prototype could not be made on this computer (no 32-bit libraries), so its memory was counted on 64 bits only. The first push of the profile examples (83fc0fb) had lost one carriage return: git rewrote the line ends of the example that is about them. The tests still passed, which is why a guard was added; the examples are now stored byte for byte (.gitattributes)."
 }
