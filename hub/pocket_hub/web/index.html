@@ -288,7 +288,34 @@
                 <button type="button" class="btn" id="my-identify"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plug"/></svg><span data-i18n="my.identify">Identify the reader (real)</span></button>
                 <button type="button" class="btn" id="my-backup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="my.backup">Back up the reader (real)</span></button>
               </div>
-              <p class="hint" data-i18n="my.later">Restoring a backup and installing RC6 on the real reader are not built yet (Loop 025). In the Firmware section they stay rehearsals.</p>
+            </div>
+            <div class="my-writes" id="my-writes">
+              <h3 data-i18n="my.writes.title">3. Write to the real reader</h3>
+              <p class="real-warn" id="my-lock-state"></p>
+              <form class="lock-form" id="my-lock-form" novalidate>
+                <p class="hint"><span data-i18n="my.lock.ask">To allow writes until you lock them again or the Hub stops, type:</span> <strong><code data-i18n="my.lock.sentence">write to my reader</code></strong></p>
+                <div class="field">
+                  <label for="my-lock-typed" data-i18n="my.lock.label">Sentence</label>
+                  <input id="my-lock-typed" autocomplete="off" autocapitalize="off" spellcheck="false">
+                </div>
+                <button type="submit" class="btn" id="my-lock-open"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg><span data-i18n="my.lock.open">Allow writes</span></button>
+              </form>
+              <button type="button" class="btn small" id="my-lock-close" hidden data-i18n="my.lock.close">Lock writes again</button>
+              <div class="write-pick">
+                <div class="field">
+                  <label for="my-release" data-i18n="my.release.label">Firmware to install (verified on this computer)</label>
+                  <select id="my-release"></select>
+                </div>
+                <div class="field">
+                  <label for="my-restore-from" data-i18n="my.restore.label">Backup of this reader to restore</label>
+                  <select id="my-restore-from"></select>
+                </div>
+              </div>
+              <div class="actions">
+                <button type="button" class="btn" id="my-install"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-firmware"/></svg><span data-i18n="my.install">Install the firmware (real write)</span></button>
+                <button type="button" class="btn" id="my-restore"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="my.restore">Restore this backup (real write)</span></button>
+              </div>
+              <p class="hint" id="my-write-hint"></p>
             </div>
             <div class="refusal" id="my-error" role="alert" hidden></div>
             <p class="upd-verdict" id="my-verdict" hidden></p>
@@ -324,6 +351,82 @@
             <h3 data-i18n="my.journal.title">Journal of real actions</h3>
             <p class="hint" id="my-chain"></p>
             <ol class="checks" id="my-journal"></ol>
+          </div>
+        </section>
+        <section class="panel mcp-panel" id="mcp" aria-labelledby="h-mcp">
+          <div class="panel-head">
+            <h2 id="h-mcp" data-i18n="mcp.title">MCP / My device · over Wi-Fi</h2>
+            <p class="tag" id="mcp-tag"></p>
+          </div>
+          <p class="sub" data-i18n="mcp.sub">Your reader's notes, read over your home Wi-Fi with the reader's own key. Read-only: the Hub asks for read rights and calls read tools only. No USB, no other network.</p>
+          <p class="refusal" id="mcp-off" hidden></p>
+          <div id="mcp-on">
+            <fieldset class="scenarios">
+              <legend data-i18n="mcp.mode.legend">Which reader</legend>
+              <div class="choices" id="mcp-mode">
+                <label class="choice"><input type="radio" name="mcp-mode" value="simulated"><span><strong data-i18n="mcp.mode.sim">Simulated reader</strong><small data-i18n="mcp.mode.sim.sub">Made-up notes, on this computer. Nothing leaves it.</small></span></label>
+                <label class="choice"><input type="radio" name="mcp-mode" value="real"><span><strong data-i18n="mcp.mode.real">My real reader, on the home Wi-Fi</strong><small data-i18n="mcp.mode.real.sub">Pocket Brain open on the reader, same network as this computer.</small></span></label>
+              </div>
+            </fieldset>
+            <form class="mcp-config" id="mcp-config" novalidate hidden>
+              <h3 data-i18n="mcp.config.title">1. Where is the reader?</h3>
+              <div class="field">
+                <label for="mcp-pair-text" data-i18n="mcp.config.text">The text under the reader's pairing QR code (starts with pocketbrain://pair)</label>
+                <textarea id="mcp-pair-text" rows="2" autocomplete="off" spellcheck="false"></textarea>
+              </div>
+              <details class="mcp-manual">
+                <summary data-i18n="mcp.config.manual">Or type its address, port and pin</summary>
+                <div class="field"><label for="mcp-address" data-i18n="mcp.config.address">Address on the home network</label><input id="mcp-address" inputmode="decimal" autocomplete="off" placeholder="192.168.1.42"></div>
+                <div class="field"><label for="mcp-port" data-i18n="mcp.config.port">Port</label><input id="mcp-port" inputmode="numeric" autocomplete="off" value="8765"></div>
+                <div class="field"><label for="mcp-pin" data-i18n="mcp.config.pin">Pin (the SHA-256 the reader shows)</label><input id="mcp-pin" autocomplete="off" spellcheck="false"></div>
+                <button type="button" class="btn small" id="mcp-lookup" data-i18n="mcp.config.lookup">Look up pocketbrain.local</button>
+              </details>
+              <button type="submit" class="btn" id="mcp-save" data-i18n="mcp.config.save">Use this reader</button>
+              <p class="hint" id="mcp-target"></p>
+            </form>
+            <div class="mcp-sim-reader" id="mcp-sim" hidden>
+              <p class="hint"><span data-i18n="mcp.sim.code">The simulated reader shows the pairing code</span> <strong><code id="mcp-sim-code"></code></strong></p>
+              <div class="actions" id="mcp-sim-decide" hidden>
+                <button type="button" class="btn small" id="mcp-sim-approve" data-i18n="mcp.sim.approve">Approve on the simulated reader</button>
+                <button type="button" class="btn small" id="mcp-sim-deny" data-i18n="mcp.sim.deny">Refuse on the simulated reader</button>
+              </div>
+            </div>
+            <form class="mcp-pair" id="mcp-pair" novalidate>
+              <h3 data-i18n="mcp.pair.title">2. Pair, read-only</h3>
+              <div class="field">
+                <label for="mcp-code" data-i18n="mcp.pair.code">Code shown on the reader (8 characters, 2 minutes)</label>
+                <input id="mcp-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8">
+              </div>
+              <button type="submit" class="btn" id="mcp-pair-go" data-i18n="mcp.pair.go">Pair (read only)</button>
+              <p class="hint" id="mcp-pair-state" role="status"></p>
+            </form>
+            <div class="mcp-status">
+              <h3 data-i18n="mcp.status.title">3. Connection</h3>
+              <p class="hint" id="mcp-paired"></p>
+              <div class="actions">
+                <button type="button" class="btn small" id="mcp-test" data-i18n="mcp.status.test">Test the connection</button>
+                <button type="button" class="btn small" id="mcp-tools" data-i18n="mcp.status.tools">List the tools</button>
+                <button type="button" class="btn small" id="mcp-forget" data-i18n="mcp.status.forget">Forget this Hub's token</button>
+              </div>
+              <ul class="checks" id="mcp-status"></ul>
+              <ul class="checks" id="mcp-tool-list"></ul>
+            </div>
+            <form class="mcp-query" id="mcp-query" novalidate>
+              <h3 data-i18n="mcp.ask.title">4. Ask the reader (read-only)</h3>
+              <div class="field">
+                <label for="mcp-tool" data-i18n="mcp.ask.tool">Tool</label>
+                <select id="mcp-tool"></select>
+              </div>
+              <div id="mcp-args"></div>
+              <button type="submit" class="btn" id="mcp-query-go" data-i18n="mcp.ask.go">Ask</button>
+            </form>
+            <div class="refusal" id="mcp-error" role="alert" hidden></div>
+            <div class="mcp-answer" id="mcp-answer" tabindex="-1" hidden>
+              <p class="tag" id="mcp-answer-tag"></p>
+              <pre id="mcp-answer-text" lang="en"></pre>
+            </div>
+            <h3 data-i18n="mcp.journal.title">Journal of the link</h3>
+            <ol class="checks" id="mcp-journal"></ol>
           </div>
         </section>
 

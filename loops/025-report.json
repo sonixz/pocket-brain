@@ -1,0 +1,147 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-025",
+  "summary": "Pocket Hub 0.10.0. « My device » builds install (write-flash 0x10000, then verify-flash) and restore (the whole 16 MB at 0x0, then verify-flash) behind a write lock the owner opens in the page by typing « write to my reader »; the lock is closed at every launch and checked at the plan and at the start. Each write also needs an identify of the port within 15 minutes, a real backup from this Hub under 24 h, read-only and passing check_backup, of the same reader (an HMAC of the MAC under a local key, never the MAC), a verified release for install, a plan that opens with « REAL WRITE » and its phrase. A new panel « MCP / My device » reaches the reader over the home Wi-Fi only: simulated by default with a mock that keeps the reader's contract; in real mode, private IPv4 or .local only, TLS pinned by SPKI SHA-256 before any byte, pairing with the read scope approved on the reader, the four read tools only, the token kept with Windows DPAPI in its own entry and never shown, logged or sent to an AI provider. Contracts for agent B and the UX stream and the AI Builder integration points are documents. Nothing ran on the reader: no write, no restore, no pairing.",
+  "delivered": [
+    "flash_app and restore in My device behind a per-launch write lock (open/close routes, journal events), with the checks writes_open, release, backup, same_reader; every guardrail has a test that fails it (hub/tests/test_mydevice.py).",
+    "reader_ref.py: HMAC-SHA-256 of the chip's MAC under a 32-byte key in <data>/reader-key; backup records keep only reader_ref; the executor re-checks it at flash-id before a restore; restore allowed only by My device (allow_restore).",
+    "reader_mcp.py, mcp_link.py, mcp_sim.py: the MCP link, simulated or real, LAN-only, pinned, four requests, read tools only; /api/mcp routes.",
+    "secret_store.py: one entry per secret (reader-mcp-token; openai-api-key reserved), DPAPI on Windows, 0600 file elsewhere said not encrypted.",
+    "Page: write block and « MCP / My device » panel, strings EN/FR, strip « Real write », CSS in brand ink; Node and browser tests; devlog screenshots.",
+    "Docs: docs/hub-mcp.md, docs/hub-hardware.md (writes), docs/contracts/hub-reader.md, docs/contracts/hub-ux.md, docs/pocket-habit-ai-builder-integration.md, D-072 to D-075, README, STATUS, ARCHITECTURE (diagram linted), TRACKER, devlog/loop-025.html.",
+    "A real serve on Windows with a throw-away data folder: version 0.10.0, writes_open False, reader_mcp simulated, token protection dpapi-user; no port opened, nothing paired.",
+    "Aligned with agent B's reader contract reader-mcp/1 (commit 96149cd on its branch, read without checkout) and its answers of 2026-12-18: a tool is callable only with the Hub's list AND readOnlyHint; pairing polls every 3 s and gives up after the reader's 120 s window (404 counts as expired); « Forget » says where to revoke on the reader. Documented in docs/contracts/hub-reader.md.",
+    "After agent B's interface notes (docs/hub-reader-interface-needs.md, fef77b6): the pairing shows a countdown from the Hub's clock, and a reachable reader says when it last answered, never « connected ». Two race conditions the UX stream reported under load are fixed: the page draws the checks before it announces the verdict, and a test waits for Refresh's own announcement."
+  ],
+  "changedFiles": [
+    "ARCHITECTURE.md",
+    "DECISIONS.md",
+    "STATUS.md",
+    "devlog/img/loop-025/mcp-real-setup-390-dark-fr.png",
+    "devlog/img/loop-025/mcp-simulated-1280.png",
+    "devlog/img/loop-025/mydevice-install-done-1280.png",
+    "devlog/img/loop-025/mydevice-install-plan-1280.png",
+    "devlog/img/loop-025/mydevice-writes-locked-1280.png",
+    "devlog/index.html",
+    "devlog/loop-025.html",
+    "docs/contracts/hub-reader.md",
+    "docs/contracts/hub-ux.md",
+    "docs/hub-hardware.md",
+    "docs/hub-mcp.md",
+    "docs/pocket-habit-ai-builder-integration.md",
+    "hub/README.md",
+    "hub/pocket_hub/__init__.py",
+    "hub/pocket_hub/backup_flow.py",
+    "hub/pocket_hub/cli.py",
+    "hub/pocket_hub/esptool_exec.py",
+    "hub/pocket_hub/hardware.py",
+    "hub/pocket_hub/mcp_link.py",
+    "hub/pocket_hub/mcp_sim.py",
+    "hub/pocket_hub/mydevice.py",
+    "hub/pocket_hub/reader_mcp.py",
+    "hub/pocket_hub/reader_ref.py",
+    "hub/pocket_hub/secret_store.py",
+    "hub/pocket_hub/server.py",
+    "hub/pocket_hub/web/app.js",
+    "hub/pocket_hub/web/core.mjs",
+    "hub/pocket_hub/web/index.html",
+    "hub/pocket_hub/web/strings.mjs",
+    "hub/pocket_hub/web/style.css",
+    "hub/tests/test_browser.py",
+    "hub/tests/test_mydevice.py",
+    "hub/tests/test_reader_mcp.py",
+    "hub/tests/test_safety.py",
+    "hub/tests/test_web_page.py",
+    "hub/tests/web/core.test.mjs",
+    "loops/025-mission.md",
+    "loops/025-report.json",
+    "loops/TRACKER.md"
+  ],
+  "decisions": [
+    "Proposed D-072: install and restore from My device behind a per-launch write lock plus the listed guardrails; restore only from My device. Built, never run on the reader.",
+    "Proposed D-073: the same reader by HMAC-SHA-256 of its MAC under a local key; only the HMAC is kept.",
+    "Proposed D-074: MCP over Wi-Fi from one module, private IPv4 or .local, SPKI-pinned TLS, read scope and read tools only, simulated by default.",
+    "Proposed D-075: secrets with Windows DPAPI through ctypes in one module, one entry per secret; a 0600 file elsewhere said not encrypted.",
+    "Not treated as confirmed: D-069 (rollback), D-070, D-071, D-051 to D-056, D-067, D-068. The AI Builder stays a document (owner's directive)."
+  ],
+  "tests": [
+    {
+      "command": "python -m unittest discover -s tests -t . (WSL, Chromium headless shell, both real RC6 folders)",
+      "result": "passed",
+      "notes": "314 tests, 3 skipped (Windows registry, DPAPI, screenshots when POCKET_HUB_SHOTS is unset). Under load, once each: test_an_unplugged_reader_is_explained_and_leaves_no_file (before its fix) and test_my_device_installs_only_after_the_lock_sentence_and_the_phrase (cause not found; passed 3 of 3 alone and in 3 full runs after)."
+    },
+    {
+      "command": "python -m unittest discover -s tests -t . (native Windows, Python 3.13, both real RC6 folders)",
+      "result": "passed",
+      "notes": "314 tests, 3 skipped. The DPAPI round trip and the pinned HTTPS tests (openssl from Git for Windows) ran."
+    },
+    {
+      "command": "node --test hub/tests/web/core.test.mjs hub/tests/web/strings.test.mjs (Node 20 and Node 24)",
+      "result": "passed",
+      "notes": "53 of 53 on each."
+    },
+    {
+      "command": "python -m unittest tests.test_reader_mcp",
+      "result": "passed",
+      "notes": "24 tests: simulated flow, LAN rules, secret store, the real path against a local HTTPS server with an EC P-256 certificate made by openssl at test time (wrong pin sends nothing), HTTP routes; the token searched in every answer and file. Includes the readOnlyHint rule and the pairing give-up."
+    },
+    {
+      "command": "python -m unittest tests.test_mydevice",
+      "result": "passed",
+      "notes": "38 tests, writes included, simulated esptool and fake runners."
+    },
+    {
+      "command": "python -m unittest tests.test_safety",
+      "result": "passed",
+      "notes": "Rules changed on purpose: ctypes only in secret_store.py (DPAPI calls only); socket, ssl, http.client only in mcp_link.py; the page's four actions."
+    },
+    {
+      "command": "ruff format --check, ruff check, mypy (hub; mypy over pocket_hub and tests as CI runs it, also with --platform win32)",
+      "result": "passed",
+      "notes": "Clean, 39 source files. The first CI run failed on mypy (the tests were not type-checked locally, and two Windows-only ignores); fixed in e2f2c81."
+    },
+    {
+      "command": "make scan",
+      "result": "passed",
+      "notes": "497 files clean."
+    },
+    {
+      "command": "loop0 lint_diagrams (ARCHITECTURE Hub diagram, docs/hub-mcp.md, AI Builder doc)",
+      "result": "passed",
+      "notes": "3 diagrams, no issue."
+    },
+    {
+      "command": "GitHub Actions on draft pull request #23 (runs 50417345202, 50419627324, 50421401996, 50430661741)",
+      "result": "passed",
+      "notes": "Run 50417345202 (85af2d3) failed on mypy over the tests; fixed in e2f2c81: run 50419627324 green 6 of 6; 50421401996 (101c4f1) and 50430661741 (396d3fc) green 6 of 6. Later commits are checked by their own runs."
+    }
+  ],
+  "blockers": [
+    "No blocker stopped this loop. Every real action (identify, backup, install, restore, pairing) is the owner's click, never this session's.",
+    "The UX contract (docs/contracts/hub-ux.md) is to be confirmed with the UX stream and the owner; agent B replied directly and its answers are recorded."
+  ],
+  "remainingWork": [
+    "The owner's decisions: D-072 to D-075, and D-069, D-070, D-071, D-051 to D-056, D-067, D-068.",
+    "Agent B answered the seven questions; client self-revoke and scopes in tools/list are planned in its contract and need firmware.",
+    "A first real read-only pairing on the owner's click, once the reader's server is known to answer.",
+    "Rebase with the UX stream (Loop 027) on the shared page files; the owner decides the order.",
+    "Replay the Hub's simulated reader against agent B's recorded exchanges (fixtures 01, 02, 05, 06, group protocol) with its probe.",
+    "Watch two browser tests seen flaky once under load: test_my_device_installs_only_after_the_lock_sentence_and_the_phrase (cause unknown) and test_a_backup_is_checked_confirmed_followed_and_listed (fixed by drawing before announcing; to confirm under load).",
+    "After a 429, show the reader's Retry-After seconds (the page says « a minute »)."
+  ],
+  "recommendedNextSteps": [
+    "The owner reads D-072 to D-075 and the write lock in the devlog, then decides.",
+    "Hand docs/contracts/hub-reader.md to agent B and docs/contracts/hub-ux.md to the UX stream.",
+    "With the owner present: a real identify and backup from My device, then a read-only pairing over Wi-Fi; no write before D-072 and D-069 are decided."
+  ],
+  "reportedAt": "2026-12-18T19:30:00-05:00",
+  "submittedBy": "Claude Code (Opus 5.5), session Pocket Brain — RC6 architecture + Desktop Hub — AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  },
+  "notes": "« Simulated esptool » means SimulatedEsptool and fake runners: no program was started against a port. « Real path » tests use a local HTTPS server on 127.0.0.1 (allow_loopback, tests only) that plays the simulated reader's answers. The Windows check script is outside the repository. Screenshots use made-up ports, releases and notes."
+}

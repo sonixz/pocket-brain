@@ -15,6 +15,7 @@ from .firmware import BadRelease, build_manifest, is_compatible, verify_folder, 
 from .hardware import default_esptool, run_phase
 from .mydevice import MyDevice
 from .operations import OperationsService
+from .reader_mcp import ReaderMcp
 from .releases import Catalogue, HttpsTransport, default_data_dir
 from .server import DEFAULT_PORT, HubServer
 from .usb import UsbLister
@@ -192,8 +193,11 @@ def _serve(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
             args.data_dir or default_data_dir(),
             None if args.no_hardware else SubprocessRunner,
             default_esptool(),
+            catalogue=catalogue,
         )
-        server = HubServer(args.port, source, ops, usb, catalogue, backups, mydevice)
+        # The reader's MCP server over Wi-Fi, read-only; simulated until the owner switches to real.
+        reader_mcp = ReaderMcp(args.data_dir or default_data_dir())
+        server = HubServer(args.port, source, ops, usb, catalogue, backups, mydevice, reader_mcp)
     except OSError as err:
         print(f"pocket-hub: cannot listen on 127.0.0.1:{args.port}: {err.strerror or err}", file=sys.stderr)
         print("pocket-hub: try another port, for example --port 0", file=sys.stderr)
@@ -201,9 +205,14 @@ def _serve(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     if mydevice.state == "on":
         print(f"Pocket Hub {__version__} (simulated bench; real reader only from My device, on your click)")
         print(f"My device: identify and backup of the port you choose; real backups in {mydevice.folder}")
+        print("My device: install and restore stay locked until you allow writes in the page")
     else:
         print(f"Pocket Hub {__version__} (simulated devices; hardware actions disabled)")
     print(f"Real USB ports: {USB_WORDS[usb.state]}")
+    print(
+        "Reader over Wi-Fi (MCP): simulated until you choose Real in My device; read-only tools only; "
+        f"token kept with {reader_mcp.store.protection}"
+    )
     print(f"Backups from the page: simulated reader and esptool, files in {backups.folder}")
     print(
         "Installs and rollbacks from the page: simulated reader and esptool, nothing is written to any reader"

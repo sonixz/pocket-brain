@@ -318,7 +318,10 @@ class PageTests(unittest.TestCase):
             self.assertNotIn(node.tag, {"iframe", "object", "embed", "video", "audio", "canvas"})
         forms = self.of("form", self.nodes)
         self.assertEqual(
-            len(forms), 7, "the planner's two, the update assistant's two, the backup's two, My device's one"
+            len(forms),
+            11,
+            "the planner's two, the update assistant's two, the backup's two, My device's two (phrase, write "
+            "lock), the reader link's three (address, pairing, read query)",
         )
         for form in forms:
             self.assertNotIn("action", form.attrs)

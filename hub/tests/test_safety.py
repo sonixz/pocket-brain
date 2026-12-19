@@ -60,6 +60,28 @@ NEVER_IN_THE_CODE = ("shell=True", "os.system", "Popen", "check_output")
 # See pocket_hub/releases.py. No other module may import a network library.
 NETWORK_MODULE = "releases.py"
 NETWORK_IMPORTS = {"urllib.request", "urllib.error"}
+# Loop 025 (D-074): the reader over Wi-Fi, from one module, private addresses only, pinned HTTPS.
+MCP_MODULE = "mcp_link.py"
+MCP_IMPORTS = {"socket", "ssl", "http.client"}
+# Loop 025 (D-075): native code in one module only, to ask Windows (DPAPI) to protect a secret.
+NATIVE_MODULE = "secret_store.py"
+NATIVE_NAMES = {
+    "Structure",
+    "POINTER",
+    "c_char",
+    "windll",
+    "create_string_buffer",
+    "cast",
+    "byref",
+    "string_at",
+    "wintypes",
+    "DWORD",
+    "crypt32",
+    "kernel32",
+    "CryptProtectData",
+    "CryptUnprotectData",
+    "LocalFree",
+}
 NETWORK_ROOTS = {"socket", "ssl", "http", "urllib", "ftplib", "smtplib", "telnetlib", "xmlrpc", "asyncio"}
 ALLOWED_ELSEWHERE = {"http.server", "http", "http.cookies", "urllib.parse"}
 # server.py serves on 127.0.0.1 and imports socket only to refuse a shared port (SO_EXCLUSIVEADDRUSE).
@@ -124,6 +146,8 @@ class SafetyTests(unittest.TestCase):
                         )
                         self.assertIsInstance(node, ast.Import, "import winreg, never from winreg import")
                         continue
+                    if name.split(".")[0] == "ctypes" and path.name == NATIVE_MODULE:
+                        continue  # D-075: DPAPI only, held by test_native_code_only_asks_windows_to_protect
                     self.assertNotIn(
                         name.split(".")[0], FORBIDDEN_MODULES, f"{path.name}:{getattr(node, "lineno", 0)}"
                     )
@@ -234,9 +258,41 @@ class SafetyTests(unittest.TestCase):
                         continue
                     if (path.name, name) == SERVER_SOCKET:
                         continue
+                    if path.name == MCP_MODULE and name in MCP_IMPORTS:
+                        continue
                     where = f"{path.name}:{node.lineno}: {name}"
                     self.assertEqual(path.name, NETWORK_MODULE, where)
                     self.assertIn(name, NETWORK_IMPORTS, where)
+
+    def test_native_code_only_asks_windows_to_protect(self) -> None:
+        """D-075: ctypes in secret_store.py only, and only DPAPI's two calls and LocalFree."""
+        tree = ast.parse((PACKAGE / NATIVE_MODULE).read_text(encoding="utf-8"))
+        used = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+        native = {n for n in used if n[:1].isupper() or n in {"windll", "cast", "byref", "string_at"}}
+        allowed_self = {"Blob"}
+        self.assertLessEqual(
+            native - allowed_self, NATIVE_NAMES, sorted(native - NATIVE_NAMES - allowed_self)
+        )
+        text = (PACKAGE / NATIVE_MODULE).read_text(encoding="utf-8")
+        for needle in ("LoadLibrary", "CDLL", "WinDLL(", "oledll", "advapi32", "ntdll", "user32"):
+            self.assertNotIn(needle, text)
+
+    def test_the_reader_link_reaches_only_the_home_network(self) -> None:
+        """D-074: mcp_link.py dials private IPv4 addresses only, pins the key, knows four requests."""
+        from pocket_hub import mcp_link
+
+        self.assertEqual(mcp_link.PATHS, ("/.well-known/pocket-brain", "/pair", "/mcp"))
+        self.assertEqual(
+            [str(n) for n in mcp_link._NETWORKS],
+            ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16"],
+        )
+        text = (PACKAGE / MCP_MODULE).read_text(encoding="utf-8")
+        for needle in ("print(", "logging", "log_message", "PUT", "DELETE", "PATCH"):
+            self.assertNotIn(needle, text)
+        for path in python_files():
+            if path.name in {MCP_MODULE, "reader_mcp.py"}:
+                continue
+            self.assertNotIn("PinnedHttps", path.read_text(encoding="utf-8"), path.name)
 
     def test_releases_reach_only_github_and_only_read(self) -> None:
         from pocket_hub import releases
@@ -296,8 +352,8 @@ class SafetyTests(unittest.TestCase):
         """Loop 024 (D-070): identify and backup only, a runner handed in, never built there."""
         from pocket_hub import mydevice
 
-        self.assertEqual(mydevice.BUILT, ("identify", "backup"))
-        self.assertEqual(set(mydevice.LATER), {"flash_app", "restore"})
+        self.assertEqual(mydevice.BUILT, ("identify", "backup", "flash_app", "restore"))
+        self.assertEqual(mydevice.WRITES, ("flash_app", "restore"))  # Loop 025, behind the lock (D-072)
         text = (PACKAGE / "mydevice.py").read_text(encoding="utf-8")
         tree = ast.parse(text)
         imported = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}

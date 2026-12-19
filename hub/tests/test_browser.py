@@ -672,6 +672,9 @@ class BrowserTests(unittest.TestCase):
         self.assertTrue(page.locator("#take-job").is_hidden())
         self.server.source.set_scenario("busy")
         page.click("#refresh")
+        self.said(
+            page, "Le Hub répond"
+        )  # Refresh's own announcement first, so it cannot replace the verdict's
         page.click("#take-check")
         self.said(page, "Un contrôle ne passe pas. Rien ne peut encore être planifié.")
         self.assertTrue(page.locator("#take-confirm").is_hidden())
@@ -733,7 +736,7 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.text(french, "#h-fw-rel"), "Versions publiées")
         self.assertEqual(self.text(french, '#rel-local > li [data-slot="state"]'), "Vérifiée")
 
-    def with_my_device(self, outcome: str = "works", read_s: float = 0.15) -> Path:
+    def with_my_device(self, outcome: str = "works", read_s: float = 0.15, catalogue: bool = False) -> Path:
         """« My device » with a made-up port list and the simulated esptool as its runner (Loop 024)."""
         from pocket_hub.backup_flow import SimulatedEsptool
         from pocket_hub.mydevice import MyDevice
@@ -746,8 +749,27 @@ class BrowserTests(unittest.TestCase):
             factory: Any = lambda: FakeRunner("port_silent")  # noqa: E731
         else:
             factory = lambda: SimulatedEsptool(outcome, read_s=read_s)  # noqa: E731
-        self.server.mydevice = MyDevice(FakePorts(), Path(folder.name), factory, ("esptool",))
+        shelf: Any = None
+        if catalogue:
+            from .test_mydevice import FakeCatalogue
+
+            (Path(folder.name) / "releases").mkdir()
+            shelf = FakeCatalogue(Path(folder.name) / "releases")
+        self.server.mydevice = MyDevice(
+            FakePorts(), Path(folder.name), factory, ("esptool",), catalogue=shelf
+        )
         return Path(folder.name)
+
+    def with_reader_mcp(self) -> Path:
+        """« MCP / My device » with the simulated reader only (Loop 025): nothing leaves this computer."""
+        from pocket_hub.reader_mcp import ReaderMcp
+        from pocket_hub.secret_store import SecretStore
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        data = Path(folder.name)
+        self.server.reader_mcp = ReaderMcp(data, SecretStore(data, use_dpapi=False))
+        return data
 
     def my_action(self, page: Any, button: str, checks: int) -> None:
         page.click(button)
@@ -818,6 +840,119 @@ class BrowserTests(unittest.TestCase):
         self.assertIn("esptool n'a pas pu joindre la liseuse", self.text(page, "#my-result-title"))
         page.click("#my-again")
         self.assertTrue(page.is_disabled("#my-backup"))
+
+    def test_my_device_installs_only_after_the_lock_sentence_and_the_phrase(self) -> None:
+        data = self.with_my_device(catalogue=True)
+        page = self.open("device")
+        page.wait_for_selector("#my-ports input[value=COM7]")
+        self.assertIn("Writes are locked", self.text(page, "#my-lock-state"))
+        self.assertTrue(page.is_disabled("#my-install"))
+        self.assertTrue(page.is_disabled("#my-restore"))
+        page.check("#my-ports input[value=COM7]")
+        page.wait_for_function("() => !document.querySelector('#my-identify').disabled")
+        self.my_action(page, "#my-identify", 4)
+        page.wait_for_selector("#my-result:not([hidden])")
+        page.click("#my-again")
+        self.my_action(page, "#my-backup", 7)
+        page.wait_for_selector("#my-result:not([hidden])", timeout=20000)
+        page.click("#my-again")
+        self.assertTrue(page.is_disabled("#my-install"), "locked: a backup is not enough")
+
+        page.fill("#my-lock-typed", "write to my reader please")
+        page.click("#my-lock-open")
+        page.wait_for_selector("#my-error:not([hidden])")
+        self.assertIn("not typed exactly", self.text(page, "#my-error"))
+        page.fill("#my-lock-typed", "  Write to my  reader ")
+        page.click("#my-lock-open")
+        page.wait_for_selector("#my-lock-state[data-open]")
+        self.assertIn("REAL WRITES ALLOWED", self.text(page, "#my-lock-state"))
+        page.wait_for_function("() => !document.querySelector('#my-install').disabled")
+        self.assertEqual(page.input_value("#my-release"), "rc6")
+        self.assertIn("this reader", self.text(page, "#my-restore-from"))
+
+        page.click("#my-install")
+        page.wait_for_selector("#my-confirm:not([hidden])")
+        self.assertEqual(page.locator("#my-checks > li[data-fail]").count(), 0)
+        self.assertTrue(self.text(page, "#my-warn").startswith("REAL WRITE:"))
+        self.assertIn("0x10000", self.text(page, "#my-warn"))
+        page.fill("#my-typed", self.text(page, "#my-phrase"))
+        page.click("#my-start")
+        page.wait_for_selector('#strip[data-mode="real"]')
+        self.assertEqual(self.text(page, "#strip-mode"), "Real write")
+        page.wait_for_selector("#my-result:not([hidden])", timeout=20000)
+        self.assertIn("Firmware written and checked", self.text(page, "#my-result-title"))
+        page.click("#my-again")
+        page.click("#my-lock-close")
+        page.wait_for_selector("#my-lock-state:not([data-open])")
+        self.assertTrue(page.is_disabled("#my-install"))
+        self.assertNotIn(str(data), page.content())
+        self.assertNotIn("02:00:00:00:00", page.content(), "the reader's MAC never reaches the page")
+
+    def test_the_reader_link_pairs_lists_and_reads_with_the_simulated_reader(self) -> None:
+        data = self.with_reader_mcp()
+        page = self.open("device")
+        page.wait_for_selector("#mcp-on:not([hidden])")
+        self.assertEqual(self.text(page, "#mcp-tag"), "Simulated · made-up reader")
+        self.assertTrue(page.is_checked('input[name="mcp-mode"][value="simulated"]'))
+        self.assertIn("Not paired", self.text(page, "#mcp-paired"))
+        self.assertTrue(page.locator("#mcp-query").is_hidden(), "no query before pairing")
+        code = self.text(page, "#mcp-sim-code")
+        self.assertRegex(code, r"^[A-Z2-7]{8}$")
+
+        page.fill("#mcp-code", code)
+        page.click("#mcp-pair-go")
+        page.wait_for_selector("#mcp-sim-decide:not([hidden])")
+        self.assertIn("approve « Pocket Hub (read-only) »", self.text(page, "#mcp-pair-state"))
+        page.click("#mcp-sim-approve")
+        page.wait_for_function(
+            "() => document.querySelector('#mcp-paired').textContent.includes('rights read')"
+        )
+        self.assertIn("memory only", self.text(page, "#mcp-paired"))
+
+        page.click("#mcp-test")
+        page.wait_for_selector("#mcp-status > li >> nth=1")
+        self.assertIn("accepts this Hub's token", self.text(page, "#mcp-status"))
+        page.click("#mcp-tools")
+        page.wait_for_function("() => document.querySelectorAll('#mcp-tool-list > li').length === 4")
+        self.assertEqual(page.locator("#mcp-tool-list > li[data-fail]").count(), 0)
+
+        page.select_option("#mcp-tool", "pb_memory_search")
+        page.fill("#mcp-arg-query", "portal")
+        page.click("#mcp-query-go")
+        page.wait_for_selector("#mcp-answer:not([hidden])")
+        self.assertTrue(self.text(page, "#mcp-answer-tag").startswith("Simulated answer"))
+        self.assertIn("Inbox/idea.md", self.text(page, "#mcp-answer-text"))
+
+        mcp = self.server.reader_mcp
+        assert mcp is not None
+        token = mcp._sim_token
+        assert token
+        self.assertNotIn(token, page.content())
+        for path in data.rglob("*"):
+            if path.is_file():
+                self.assertNotIn(token, path.read_text(errors="replace"))
+
+        page.click("#mcp-forget")
+        page.wait_for_function(
+            "() => document.querySelector('#mcp-pair-state').textContent.includes('list of agents')"
+        )
+        self.assertIn("Not paired", self.text(page, "#mcp-paired"))
+
+    def test_the_reader_link_refuses_an_address_off_the_home_network(self) -> None:
+        self.with_reader_mcp()
+        page = self.open("device?lang=fr")
+        page.wait_for_selector("#mcp-on:not([hidden])")
+        page.check('input[name="mcp-mode"][value="real"]')
+        page.wait_for_selector("#mcp-config:not([hidden])")
+        self.assertEqual(self.text(page, "#mcp-tag"), "Réel · ta liseuse par Wi-Fi")
+        self.assertTrue(page.is_disabled("#mcp-pair-go"), "no address yet")
+        page.click("#mcp-config summary")
+        page.fill("#mcp-address", "8.8.8.8")
+        page.fill("#mcp-pin", "A" * 43 + "=")
+        page.click("#mcp-save")
+        page.wait_for_selector("#mcp-error:not([hidden])")
+        self.assertIn("réseau de la maison", self.text(page, "#mcp-error"))
+        self.assertIn("Pas encore d'adresse", self.text(page, "#mcp-target"))
 
     def test_a_folder_imported_while_the_page_is_open_shows_its_new_image(self) -> None:
         """Loop 023a: a rebuilt release replaces the kept one from a terminal; the old digest must go."""
@@ -1331,6 +1466,58 @@ class BrowserTests(unittest.TestCase):
         my_fr.locator("#my-confirm").scroll_into_view_if_needed()
         my_fr.wait_for_function("() => document.fonts.status === 'loaded'")
         my_fr.screenshot(path=str(out / "mydevice-identify-390-dark-fr.png"))
+
+        # Loop 025: the write lock, an install on the simulated runner, and the reader over Wi-Fi.
+        self.with_my_device(catalogue=True, read_s=0.05)
+        wr = self.open("device")
+        wr.wait_for_selector("#my-ports input[value=COM7]")
+        wr.locator("#my-writes").scroll_into_view_if_needed()
+        wr.screenshot(path=str(out / "mydevice-writes-locked-1280.png"))
+        wr.check("#my-ports input[value=COM7]")
+        wr.wait_for_function("() => !document.querySelector('#my-identify').disabled")
+        self.my_action(wr, "#my-identify", 4)
+        wr.wait_for_selector("#my-result:not([hidden])")
+        wr.click("#my-again")
+        self.my_action(wr, "#my-backup", 7)
+        wr.wait_for_selector("#my-result:not([hidden])", timeout=20000)
+        wr.click("#my-again")
+        wr.fill("#my-lock-typed", "write to my reader")
+        wr.click("#my-lock-open")
+        wr.wait_for_function("() => !document.querySelector('#my-install').disabled")
+        wr.click("#my-install")
+        wr.wait_for_selector("#my-confirm:not([hidden])")
+        wr.fill("#my-typed", self.text(wr, "#my-phrase"))
+        wr.locator("#my-checks").scroll_into_view_if_needed()
+        wr.screenshot(path=str(out / "mydevice-install-plan-1280.png"))
+        wr.click("#my-start")
+        wr.wait_for_selector("#my-result:not([hidden])", timeout=20000)
+        wr.locator("#my-job").scroll_into_view_if_needed()
+        wr.screenshot(path=str(out / "mydevice-install-done-1280.png"))
+
+        self.with_reader_mcp()
+        link = self.open("device")
+        link.wait_for_selector("#mcp-on:not([hidden])")
+        link.fill("#mcp-code", self.text(link, "#mcp-sim-code"))
+        link.click("#mcp-pair-go")
+        link.wait_for_selector("#mcp-sim-decide:not([hidden])")
+        link.click("#mcp-sim-approve")
+        link.wait_for_selector("#mcp-query:not([hidden])")
+        link.click("#mcp-test")
+        link.wait_for_selector("#mcp-status > li >> nth=1")
+        link.click("#mcp-tools")
+        link.wait_for_function("() => document.querySelectorAll('#mcp-tool-list > li').length === 4")
+        link.select_option("#mcp-tool", "pb_read_note")
+        link.fill("#mcp-arg-path", "Projects/pocket-brain.md")
+        link.click("#mcp-query-go")
+        link.wait_for_selector("#mcp-answer:not([hidden])")
+        link.locator("#mcp").screenshot(path=str(out / "mcp-simulated-1280.png"))
+        link_fr = self.open("device", width=390, height=844, scheme="dark", locale="fr-CA")
+        link_fr.wait_for_selector("#mcp-on:not([hidden])")
+        link_fr.check('input[name="mcp-mode"][value="real"]')
+        link_fr.wait_for_selector("#mcp-config:not([hidden])")
+        link_fr.locator("#mcp-config").scroll_into_view_if_needed()
+        link_fr.wait_for_function("() => document.fonts.status === 'loaded'")
+        link_fr.screenshot(path=str(out / "mcp-real-setup-390-dark-fr.png"))
 
         gate = self.browser.new_context(**ENGLISH_LIGHT_DESKTOP).new_page()
         self.addCleanup(gate.context.close)

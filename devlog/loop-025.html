@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop 025 — Writes behind a lock, and the reader over Wi-Fi, read-only · Pocket Brain</title>
+<style>
+:root{--bg:#f7f7f5;--fg:#202421;--muted:#5c645c;--accent:#3a6253;--card:#fff;--line:#dfe3dc}
+@media(prefers-color-scheme:dark){:root{--bg:#151816;--fg:#e8ebe7;--muted:#a3aba3;--accent:#8fc2a8;--card:#1d211e;--line:#2d332e}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:36px 16px 80px}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.03em}h2{font-size:20px;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+p.lead{color:var(--muted);margin-top:0}a{color:var(--accent)}blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);background:var(--card)}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+pre{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.45;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+figure{margin:18px 0}figure img{max-width:100%;width:560px;height:auto;border-radius:8px;border:1px solid var(--line);display:block}figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.nav{font-size:14px;color:var(--muted)}
+figure.meter svg{width:100%;height:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}.m-base{fill:#257de0}.m-added{fill:#f47230}.m-free{fill:#e6e8e3}.m-label{fill:var(--muted);font-size:13px}.m-value{fill:var(--fg);font-size:15px;font-weight:600}.m-axis{fill:var(--muted);font-size:12px}.m-lead{fill:none;stroke:var(--muted);stroke-width:1}@media(prefers-color-scheme:dark){.m-base{fill:#338ced}.m-added{fill:#e76624}.m-free{fill:#2d332e}}h3{font-size:17px;margin:26px 0 6px}td.r{white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<p class="nav"><a href="index.html">← Devlog</a> · Pocket Brain</p>
+<h1>Loop 025 — Writes behind a lock, and the reader over Wi-Fi, read-only</h1>
+<p class="lead">2026-12-18 · Pocket Hub 0.10.0. « My device » can install a verified firmware and restore a backup of the same reader. Both wait for a write lock the owner opens in the page for this launch, then for the checks, a plan that opens with « REAL WRITE », and the phrase. A new panel, « MCP / My device », reads the reader's notes over the home Wi-Fi with the reader's own token, read-only. It is simulated by default, and every answer says Simulated or Real. <strong>Nothing ran on the reader: no write, no restore, no pairing. Tested with the simulated esptool, a simulated reader and a local HTTPS server only.</strong></p>
+<h2>Why</h2>
+<blockquote>« préparer Loop 025 intégration Pocket Hub: interface réelle USB COM, backup vérifié, restauration et installation RC6 avec garde-fous. … Ne pas flasher, restaurer, écrire sur X4 Pro, fusionner ni publier. »</blockquote>
+<blockquote>« prévoir section « MCP / Mon appareil » … Ne pas présumer que serveur MCP RC6 est déjà implémenté: intégrer mock + contrat réel avec agent B, distinguer clairement simulé/réel. Réseau LAN Wi-Fi privilégié, pas USB MCP. »</blockquote>
+<blockquote>« clé API MCP propre au X4 Pro, DISTINCTE de la clé OpenAI pour AI Builder. … Jamais afficher/loguer le jeton ni l'envoyer au fournisseur IA. Prévoir révocation/rotation et droits read-only en premier. »</blockquote>
+<h2>Writes, locked</h2>
+<figure><img src="img/loop-025/mydevice-writes-locked-1280.png" alt="Section 3, Write to the real reader: a framed sentence says writes are locked and the lock closes whenever the Hub restarts; a field to type write to my reader; the firmware choice rc6 0.7.0; no backup of this reader yet; both write buttons disabled; the hint says allow writes first."><figcaption>At every launch the lock is closed. The firmware list shows only releases verified on this computer. Made-up port list and release.</figcaption></figure>
+<figure><img src="img/loop-025/mydevice-install-plan-1280.png" alt="The nine checks of an install, all passed: lock open, port chosen and listed, identified 0 min ago, rc6 verified, a real backup of this reader under 24 hours, the same reader by a keyed hash, esptool, no other job; below, the warning REAL WRITE at 0x10000."><figcaption>Nine checks, each with what the Hub saw. The « same reader » check compares a keyed hash of the MAC, never the MAC.</figcaption></figure>
+<figure><img src="img/loop-025/mydevice-install-done-1280.png" alt="The install job: flash id, write and check, all done; the result says firmware written and checked, image written at 0x10000 and verified."><figcaption>The simulated esptool wrote nothing. During the job, the strip said « Real write ».</figcaption></figure>
+<h3>Guardrails, each with a test that fails it</h3>
+<table>
+  <tr><th>Guardrail</th><th>Install</th><th>Restore</th></tr>
+  <tr><td>The write lock is open (closed at every launch, checked at the plan and at the start)</td><td>✓</td><td>✓</td></tr>
+  <tr><td>An identify of this port in the last 15 minutes</td><td>✓</td><td>✓</td></tr>
+  <tr><td>The release is verified on this computer</td><td>✓</td><td></td></tr>
+  <tr><td>A real backup from this Hub, under 24 h, read-only, passing its checks</td><td>✓</td><td>✓</td></tr>
+  <tr><td>The backup comes from this reader (keyed hash, checked again at <code>flash-id</code> before writing)</td><td>✓</td><td>✓</td></tr>
+  <tr><td>Two reads that differed leave no record, so they cannot be restored</td><td></td><td>✓</td></tr>
+  <tr><td>A backup made writable again is refused</td><td></td><td>✓</td></tr>
+  <tr><td>Write confirmed by esptool's hash, then <code>verify-flash</code></td><td>✓</td><td>✓</td></tr>
+</table>
+<h2>« MCP / My device »</h2>
+<figure><img src="img/loop-025/mcp-simulated-1280.png" alt="The MCP panel with the simulated reader chosen: paired with a token id and read rights, kept in memory only; the connection test passed, server pocket-brain simulated 0.7.0, the reader's idle-stop sentence; four read tools listed; a pb_read_note query and its answer tagged Simulated answer; the journal of the link."><figcaption>The simulated reader keeps the reader's contract: pair, approve, test, list, read, forget. Each answer carries its tag.</figcaption></figure>
+<figure><img src="img/loop-025/mcp-real-setup-390-dark-fr.png" alt="On a phone, dark, French: Ma vraie liseuse chosen; a field for the text under the pairing QR code, a fold to type address, port and pin, and Utiliser cette liseuse."><figcaption>Real mode, 390 px, French: paste the pairing text from the reader, or type its address.</figcaption></figure>
+<ul>
+  <li><strong>Home network only.</strong> One module, <code>mcp_link.py</code>, may open a socket to the reader. It dials 10/8, 172.16/12, 192.168/16 or 169.254/16, or a <code>.local</code> name. A public address is refused before any connection is made.</li>
+  <li><strong>Pinned.</strong> TLS without a certificate authority. The reader's public key must match the pin before a byte is sent; a wrong pin sends nothing.</li>
+  <li><strong>Read-only first.</strong> Pairing asks for <code>read</code>. The Hub calls <code>pb_list_places</code>, <code>pb_list_notes</code>, <code>pb_memory_search</code> and <code>pb_read_note</code> only. Any other tool is refused before a request is made.</li>
+  <li><strong>The token.</strong> Windows DPAPI keeps it, in its own entry, apart from the future OpenAI key. It never reaches the page, the journal, a file in clear or an AI provider. Tests search every answer, every file and the page for it.</li>
+  <li><strong>Rotation.</strong> « Forget » drops the token here and names its id for revoking on the reader. A client cannot revoke on the reader yet: that is a question to agent B.</li>
+</ul>
+<h2>Real use on Windows (no port opened, nothing paired)</h2>
+<p>The real <code>serve</code> started on Windows with a throw-away data folder. The script read three answers, then stopped the Hub.</p>
+<pre>Pocket Hub 0.10.0 (simulated bench; real reader only from My device, on your click)
+My device: install and restore stay locked until you allow writes in the page
+Reader over Wi-Fi (MCP): simulated until you choose Real in My device; read-only tools only; token kept with dpapi-user
+version 0.10.0 | my_device on | reader_mcp simulated
+state on | chosen None | writes_open False | writes ['flash_app', 'restore'] | releases 0
+mcp mode simulated | paired False | protection memory-only (simulated) | target None</pre>
+<h2>Contracts and integration points</h2>
+<ul>
+  <li><a href="../docs/contracts/hub-reader.md">docs/contracts/hub-reader.md</a>: what the Hub uses of the reader's MCP server, and seven questions for agent B (client self-revoke, scopes in <code>tools/list</code>, the idle stop, whether RC5 serves <code>/mcp</code>…).</li>
+  <li><a href="../docs/contracts/hub-ux.md">docs/contracts/hub-ux.md</a>: the panels' ids and strings, the shared secret store, and the files both streams touch.</li>
+  <li><a href="../docs/pocket-habit-ai-builder-integration.md">docs/pocket-habit-ai-builder-integration.md</a>: where the AI Builder plugs in (key, objectives, presets, preview, profile sync). This is a document only; no builder code exists.</li>
+</ul>
+<h2>Tests</h2>
+<table>
+  <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
+  <tr><td>Hub suite on WSL, Chromium, both real folders</td><td class="r">passed</td><td>314 tests, 3 skipped (Windows registry, DPAPI, screenshots unless asked).</td></tr>
+  <tr><td>Hub suite on native Windows, both real folders</td><td class="r">passed</td><td>314 tests, 3 skipped. DPAPI and pinned HTTPS ran.</td></tr>
+  <tr><td>The page's logic, Node 20 and Node 24</td><td class="r">passed</td><td>52 of 52 on each.</td></tr>
+  <tr><td>My device writes: module and API</td><td class="r">passed</td><td>38 tests in <code>test_mydevice.py</code>, simulated esptool and fake runners.</td></tr>
+  <tr><td>The reader link: simulated, rules, secret store, real path, HTTP</td><td class="r">passed</td><td>24 tests. The real path runs against a local HTTPS server whose EC P-256 certificate openssl makes at test time.</td></tr>
+  <tr><td>Browser: install after the lock, the reader link end to end, a public address refused in French</td><td class="r">passed</td><td>3 tests plus screenshots.</td></tr>
+  <tr><td>Safety rules changed on purpose</td><td class="r">passed</td><td><code>ctypes</code> only in <code>secret_store.py</code> (DPAPI); sockets to the reader only in <code>mcp_link.py</code>; the page's four actions.</td></tr>
+  <tr><td>ruff, mypy, <code>make scan</code></td><td class="r">passed</td><td>Clean. mypy over the package and the tests, as CI runs it, also as if on Windows.</td></tr>
+  <tr><td>GitHub Actions on draft PR #23</td><td class="r">passed</td><td>Run 50417345202 (<code>85af2d3</code>) failed on mypy over the tests; fixed in <code>e2f2c81</code>, run 50419627324: 6 of 6 jobs, Hub on Ubuntu and Windows included.</td></tr>
+</table>
+<h2>Agent B's contract, applied</h2>
+<p>During the loop, agent B published the reader's MCP contract (reader-mcp/1, commit <code>96149cd</code> on its branch) and answered the Hub's seven questions. Three changes followed. A tool is callable only if it is in the Hub's list <em>and</em> the reader marks it <code>readOnlyHint</code>. Pairing asks every 3 s and gives up after the reader's 120 s window. « Forget » says where the owner revokes the token on the reader. There is no way yet for a client to give its own token back: that needs firmware. See <a href="../docs/contracts/hub-reader.md">docs/contracts/hub-reader.md</a>.</p>
+<h2>What is still not done</h2>
+<ul>
+  <li>Anything on the reader. The owner clicks the first real identify, backup, install, restore or pairing.</li>
+  <li>Whether the reader's MCP server answers on RC5 or RC6 was never measured.</li>
+  <li>D-072 to D-075 wait for the owner, as do D-069, D-070, D-071, D-051 to D-056, D-067 and D-068.</li>
+  <li>The Hub's simulated reader has not yet been replayed against agent B's recorded exchanges.</li>
+</ul>
+</main>
+</body>
+</html>
