@@ -27,7 +27,7 @@
     "contracts/pocket-habit-profile/1/examples/invalid/ (76 files)",
     "contracts/pocket-habit-profile/1/examples/valid/ (9 files)",
     "contracts/pocket-habit-profile/1/expected.json",
-    "contracts/pocket-habit-profile/1/scenarios/ (9 files)",
+    "contracts/pocket-habit-profile/1/scenarios/ (10 files)",
     "contracts/pocket-habit-profile/1/schema.json",
     "contracts/reader-mcp/1/README.md",
     "contracts/reader-mcp/1/contract.json",
@@ -119,7 +119,7 @@
     {
       "command": "make e2e",
       "result": "passed",
-      "notes": "« E2E PASS », « PORTAL E2E PASS », « MCP CONTRACT PASS ». The contract against the simulator over pinned HTTPS: as a read-only client 70 matched, 0 failed, 3 skipped (the writes); with the writes sent on purpose 73 matched, 0 failed (the server refuses the three); a wrong pin stops with exit 3 and no request in the server's log; plain http and an address outside this computer are refused by the probe. Run before the last change to lib/pb_profile, which the simulator does not link."
+      "notes": "« E2E PASS », « PORTAL E2E PASS », « MCP CONTRACT PASS ». The contract against the simulator over pinned HTTPS: as a read-only client 70 matched, 0 failed, 3 skipped (the writes); with the writes sent on purpose 73 matched, 0 failed (the server refuses the three); a wrong pin stops with exit 3 and no request in the server's log; plain http and an address outside this computer are refused by the probe. Run here before the last change to lib/pb_profile, which the simulator does not link; CI ran it again on the last commit."
     },
     {
       "command": "Deliberate faults in the probe and the contract (first part of the loop)",
@@ -174,7 +174,7 @@
     {
       "command": "GitHub Actions on the draft pull request",
       "result": "passed",
-      "notes": "Run 50431673350 on fef77b6 (pull request #24): 6 jobs of 6 green. In its log: test_profile 13,326 checks with 0 failures (the guard on the carriage return passes on a fresh checkout), 85 profiles and 9 scenarios with 0 differences, « MCP CONTRACT PASS », 603 files clean, and the firmware built twice to c1943c59…b9d5b2. That run is on the commit before the rule on « returned » changed; the run on the commits after it is on the pull request."
+      "notes": "Run 50435742135 on 68f4fba, the last commit that changes code (pull request #24): 6 jobs of 6 green. In its log: test_profile 14,830 checks with 0 failures, 85 profiles and 10 scenarios with 0 differences, the schema's 85 examples with 0 differences, the contract replayed (70 matched and 3 skipped as a read-only client, 73 matched with the refused writes), « MCP CONTRACT PASS », 604 files clean, and the firmware built twice to c1943c59…b9d5b2. Run 50431673350 on fef77b6 was green too, 6 of 6. The commit that carries this line changes the report and the devlog only; its own run is on the pull request."
     },
     {
       "command": "The contract against a real reader",
@@ -217,7 +217,7 @@
     "Hub stream: keep replaying its client or mock with test/e2e/reader_mcp_contract.py; UX stream: keep its judge on contracts/pocket-habit-profile/1/expected.json.",
     "When the owner approves stage 1: a firmware loop that links the judge and adds the two read-only tools, with the memory measured on the reader under the owner's go."
   ],
-  "reportedAt": "2026-12-18T22:10:00-05:00",
+  "reportedAt": "2026-12-18T22:35:00-05:00",
   "submittedBy": "Claude Code (Fable 5.2), session Pocket Brain — RC6 Portail ESP32 — Agent B AUTO",
   "cost": {
     "durationSeconds": null,
