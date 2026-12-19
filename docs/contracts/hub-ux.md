@@ -46,7 +46,7 @@ The UX stream's Loop 027 (commit `bbe824f`, local, cut from `4717fea`) touches t
 
 - `server.py`: static entries, refusal codes, a `habit` argument, `/api/habit`, `habit_builder` in the status;
 - `index.html`, `core.mjs`, `strings.mjs` and `app.js`: a seventh section, `#s-habit`;
-- `test_web_page.py`: 10 forms there, to add to this branch's 11 new and old ones;
+- `test_web_page.py`: 10 forms there (the 7 both branches share, plus 3), 11 here (7 plus 4): 14 once both are in;
 - `test_browser.py`: split into `BrowserCase` and `BrowserTests`. This is the largest conflict with this branch's new browser tests.
 
 Its masked key field `hb-key` follows the password-input rule above. Whichever branch lands second rebases, and the owner decides the order. The Hub version (0.10.0 here) is raised by this branch only.
