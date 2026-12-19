@@ -552,7 +552,8 @@ void test_states() {
     CHECK(reading.state == State::Starting && reading.done && !reading.returned);  // 2 open days
     history.in_use_since = day("2027-06-15");
     reading = compute_standing(profile, history, today).targets[kReading];
-    CHECK(reading.state == State::Building && reading.returned);  // 3 open days, and back
+    // Three open days: building. Two open days behind are too few to come back from (C8).
+    CHECK(reading.state == State::Building && reading.done && !reading.returned);
     history.days.clear();
     reading = compute_standing(profile, history, today).targets[kReading];
     CHECK(reading.state == State::Starting);  // today is not done: 2 open days
@@ -631,6 +632,42 @@ void test_returned() {
   sparse.days[0].day = day("2027-05-22");  // the eighth open day back
   CHECK(compute_standing(*weekend.profile, sparse, saturday).targets[kReading].returned);
 
+  // C8 as Loop 028 ruled it: at least seven open days behind. A profile in use for
+  // seven days before today, none done, today done: back. For six days: not said.
+  History young;
+  young.in_use_since = day("2027-06-10");
+  young.days = {on("2027-06-17", {{"reading", 20}})};
+  reading = compute_standing(profile, young, today).targets[kReading];
+  CHECK(reading.done && reading.state == State::Building && reading.returned);
+  young.in_use_since = day("2027-06-11");
+  reading = compute_standing(profile, young, today).targets[kReading];
+  CHECK(reading.done && reading.state == State::Building && !reading.returned);
+  young.in_use_since = day("2027-06-16");  // one open day behind
+  reading = compute_standing(profile, young, today).targets[kReading];
+  CHECK(reading.done && !reading.returned);
+  // Seven open days behind, six of them hidden by a camping period: one is left.
+  young.in_use_since = day("2027-06-10");
+  young.camping = {Period{day("2027-06-10"), day("2027-06-15")}};
+  reading = compute_standing(profile, young, today).targets[kReading];
+  CHECK(reading.done && !reading.returned);
+
+  // « Never while starting or paused » (C8), whatever the age of the profile and
+  // whatever part of it was spent away: checked for every first day and every period.
+  for (int age = 0; age <= 30; ++age) {
+    for (int away = 0; away <= age; ++away) {
+      History any;
+      any.in_use_since = today - age;
+      if (away > 0) {
+        any.camping = {Period{today - away, today - 1}};
+      }
+      any.days = {on("2027-06-17", {{"reading", 20}})};
+      const TargetStanding seen = compute_standing(profile, any, today).targets[kReading];
+      CHECK(!seen.returned || (seen.state != State::Starting && seen.state != State::Paused));
+      // Seven open days behind, none done, counted in the 28 days before today only.
+      CHECK(seen.returned == (std::min(age, 28) - away >= 7));
+    }
+  }
+
   // Paused for the 28 days before today: no open day to come back from.
   History away;
   away.in_use_since = day("2027-05-03");
@@ -706,7 +743,7 @@ void test_scenarios(const fs::path& contract) {
     }
     ++played;
   }
-  CHECK(played >= 9);
+  CHECK(played >= 10);
 
   History history;
   Day today = 0;

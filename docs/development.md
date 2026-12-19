@@ -117,7 +117,7 @@ A profile (`pocket-habit-profile/1`) is a design of Loop 026 that no firmware re
 
 ```sh
 build/host/pbprofile check my-profile.json          # valid, or each problem: a code, a field, a sentence
-build/host/pbprofile contract contracts/pocket-habit-profile/1    # the 85 examples and the 9 scenarios
+build/host/pbprofile contract contracts/pocket-habit-profile/1    # the 85 examples and the 10 scenarios
 build/host/pbprofile today <card folder> 2027-06-17               # the profile in use in that folder, and that day
 python3 -I tools/pbprofile/check_schema.py contracts/pocket-habit-profile/1   # the examples against the schema alone
 ```

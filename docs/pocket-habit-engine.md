@@ -84,7 +84,7 @@ The diagram shows that a bad file can never leave the reader without Pocket Habi
 | S4 | The date in its name is the profile's first day in use: the counts start there (rule C9). | Proposed; established on a computer |
 | S5 | A refused or unreadable file is passed over and named with its code; older files below the one in use are not opened. | Proposed; established on a computer, with each of the 76 refused examples |
 | S6 | Nothing derived is stored: no count, no streak, no state. Every number is computed again from the notes. | Proposed; the engine has no state |
-| S7 | A declared camping period is a write-once note `Areas/Habits/config/period-<date>-<hhmm>.md` holding a first day and, optionally, a last one. | Proposed; **not built, not prototyped** |
+| S7 | A declared camping period is a write-once note `Areas/Habits/config/period-<date>-<hhmm>.md` holding a first day and, optionally, a last one. Every period counts, not only the latest; for one first day the newest note wins (rule M10, added by Loop 028 on 2026-12-18). | Proposed; **not built, not prototyped**. The engine itself takes several periods (Loop 028's scenario with two is reached) |
 | S8 | The day note gains one key, `mode`, written at the first save of the day (rule M6). | Proposed by Loop 028; **not built** |
 
 **Why a date in the name and not a counter.** An earlier draft of D-094 numbered the files (`profile-r000001.json`). A dated name is what the reader already does for its habit list, needs no counter to keep, and gives the first day in use (C9) without a second file. The cost is that it trusts the reader's clock: as for every note, nothing is installed when the clock gives no plausible date (rule M9).
@@ -117,7 +117,7 @@ The diagram shows that the engine has two inputs, both on the card, and keeps no
 | From a folder | the profile is picked by its name; the notes are read by `build_history`, the firmware's own function | Established on a computer (`test_on_a_folder`, `pbprofile today`) |
 | From the reader's MCP answer | the same history taken from `pb_habit_summary`'s `structuredContent` | Established on a computer, with the real tool run in memory; **never run against a reader** |
 
-**The evidence.** 16 scenarios, each a profile, a history and every expected number, all written by hand before the engine ran: Loop 028's seven and nine of this loop. The engine reaches all of them. One number in one of this loop's scenarios was first written wrong, by miscounting where the 28 days begin; the engine and rule C4 agreed against it, and it was corrected. 146 deliberate faults, one line each, were put into the judge, the engine and the choice of the profile in use: in the last run all 146 made a check fail, after four earlier runs that did not (section 11).
+**The evidence.** 19 scenarios, each a profile, a history and every expected number, all written by hand before the engine ran: Loop 028's nine and ten of this loop. The engine reaches all of them. It did not at first: Loop 028 ruled on 2026-12-18 that « returned » needs seven open days behind, the engine said it from one, and it was changed (section 12). One number in one of this loop's scenarios was first written wrong, by miscounting where the 28 days begin; the engine and rule C4 agreed against it, and it was corrected. 148 deliberate faults, one line each, were put into the judge, the engine and the choice of the profile in use: in the last run all 148 made a check fail, after earlier runs that did not (section 11).
 
 **What it costs.** Measured on a 64-bit computer with a counting allocator; **not measured on an ESP32**, where pointers and text handles are half the size and the allocator is different.
 
@@ -235,7 +235,7 @@ The names are proposals. Every new tool is authenticated like the nine that exis
 
 ## 11. How far the tests can be trusted
 
-A test suite that passes says little until it is shown to fail when the code is wrong. One-line faults were written against the judge (64), the engine (70) and the choice of the profile in use (12), each built with the project's flags under ASan and UBSan, and each run against three checks: this contract's examples and scenarios, Loop 028's presets and scenarios, and the host tests. The list grew as the code did.
+A test suite that passes says little until it is shown to fail when the code is wrong. One-line faults were written against the judge (64), the engine (72) and the choice of the profile in use (12), each built with the project's flags under ASan and UBSan, and each run against three checks: this contract's examples and scenarios, Loop 028's presets and scenarios, and the host tests. The list grew as the code did.
 
 | Run | Faults | Caught | Not caught |
 |---|---|---|---|
@@ -243,16 +243,20 @@ A test suite that passes says little until it is shown to fail when the code is 
 | 2. With the host tests and seven scenarios | 129 | 127 | 2 missed |
 | 3. With two more scenarios and tests | 134 | 133 | 1 fault could not be applied: the line it looked for had come to exist twice |
 | 4. With the choice of the profile in use | 146 | 144 | 2 missed, both in that choice |
-| 5. The code as committed | 146 | 146 | 0 |
+| 5. After those two corrections | 146 | 146 | 0 |
+| 6. After Loop 028 ruled « returned » and the engine followed | 149 | 148 | 1 missed |
+| 7. The code as committed | 148 | 148 | 0 |
 
 What each run taught:
 
-- **Run 1.** Of the 24 missed, 21 were rules that no scenario of either loop exercised; they are what this loop's nine scenarios are for.
+- **Run 1.** Of the 24 missed, 21 were rules that no scenario of either loop exercised; they are what this loop's scenarios are for.
 - **Run 2.** Two real gaps: nothing checked « quiet » at exactly three open days, and nothing checked a weekly total one minute short of its number. Both now have a scenario worked out by hand and a unit test.
 - **Run 3.** A fault that cannot be applied proves nothing, so the script reports it instead of counting it as caught. It was written again.
 - **Run 4.** One survivor was a check written twice in the code: a file name is already refused when it holds a `/`, so the second test of the same thing was removed, and a test now uses a store that lists more than it was asked for. The other was a real gap: nothing checked that the card is never asked for more than 8,192 bytes of a file. A test now holds that.
 
-In the last run, 48 faults were caught by all three checks, 64 by this contract and the host tests, 12 by Loop 028's files and the host tests, and 22 by the host tests alone.
+- **Run 6.** The survivor removed « never while starting » from the code. Once « returned » needs seven open days behind, that condition can never matter: seven open days are more than the three of « starting ». It was removed, with the one for « paused », and a test now checks the property itself for every age of a profile and every time away. That test's first expectation was wrong, and mine: it forgot that only the 28 days before today are looked at; the engine was right.
+
+In the last run, 49 faults were caught by all three checks, 62 by this contract and the host tests, 14 by Loop 028's files and the host tests, and 23 by the host tests alone. Loop 028's files in these runs are the copy of its first commit (`23b2db5`, 7 scenarios).
 
 What this does not show: that the rules themselves are the right ones for a person. That is Loop 028's subject and the owner's decision.
 
@@ -260,12 +264,13 @@ What this does not show: that the rules themselves are the right ones for a pers
 
 | Point | What the prototype does | Who decides |
 |---|---|---|
-| « Returned » with no open day in the 28 days before today | not said | Loop 028's rules, then the owner |
-| Days noted (C6) before the profile's first day in use | counted | Loop 028's rules |
+| « Returned » with fewer than seven open days behind | not said. **Ruled by Loop 028 on 2026-12-18** (C8, its commit `3cc420c`); the engine said it from one open day and was changed | settled between the streams; the owner has not approved the rules themselves |
+| Days noted (C6) before the profile's first day in use | counted. **Confirmed by Loop 028** the same day | settled between the streams |
+| « Returned » the first time a goal is ever met, once seven open days have passed | said (C8 as written). Loop 028 lists it as open: a stricter rule would ask for an earlier done day | the owner |
 | A day that holds only a journal text | an entry, but seen only when the history is built with journals | the firmware port |
 | A file dated after today | not in use until that day | the owner (it allows preparing a profile for Monday) |
 | Whether the Hub may send the habit list with `pb_habit_setup` | not done; needs the owner's approval of that write | the owner |
-| Where a camping period is stored (S7) | not prototyped | the owner, with Loop 028 |
+| Where a camping period is stored (S7) | not prototyped; whatever is kept must satisfy M10 | the owner, with Loop 028 |
 | Memory on the reader | not measured | the first firmware that links the judge |
 
 ## 13. Check it yourself

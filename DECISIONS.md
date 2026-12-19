@@ -930,7 +930,7 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
 ## D-095 · The reader is the judge of a profile; the Hub reaches the same verdicts on shared examples — proposed (2026-12-18)
 
 - **Choice:** one set of examples with expected codes (`expected.json`) and scenarios with expected numbers. A builder that validates with the JSON Schema alone is wrong: 28 of the 76 refused examples pass the schema.
-- **Evidence (a computer only):** two independent judges agree on all 85 examples (the C++ judge; `tools/pbprofile/check_schema.py` for what a schema can say); 134 deliberate faults in the judge and the engine, and 12 in the choice of the profile in use, see the report of Loop 026.
+- **Evidence (a computer only):** two independent judges agree on all 85 examples (the C++ judge; `tools/pbprofile/check_schema.py` for what a schema can say); 136 deliberate faults in the judge and the engine, and 12 in the choice of the profile in use, see the report of Loop 026.
 - **Who decides:** the owner.
 
 ## D-096 · Sync between Pocket Hub and the reader comes in stages; nothing past stage 0 is built — proposed (2026-12-18)

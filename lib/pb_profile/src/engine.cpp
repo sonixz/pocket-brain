@@ -221,8 +221,10 @@ class Engine {
     }
 
     out.state = state(target, out);
-    out.returned =
-        out.done && out.state != State::Starting && out.state != State::Paused && came_back(target);
+    // C8 ends with « never while starting or paused ». Both hold by themselves: seven
+    // open days behind are more than the three of « starting », and a goal that is
+    // paused is not open today, so it is not done.
+    out.returned = out.done && came_back(target);
     return out;
   }
 
@@ -259,9 +261,9 @@ class Engine {
     return rate || standing.weeks_kept >= 3 ? State::Steady : State::Building;
   }
 
-  // C8: the seven open days before today, looked for in the 28 days before
-  // today, hold no done day. With no open day at all in those 28 days there is
-  // nothing to come back from.
+  // C8: the 28 days before today hold at least seven open days, and the seven
+  // nearest to today hold no done day. With fewer than seven there is nothing
+  // to come back from: a profile six days old, the first day after a long trip.
   [[nodiscard]] bool came_back(const Target& target) const {
     int open_days = 0;
     for (Day day = today_ - 1; day >= today_ - kWindowDays && open_days < 7; --day) {
@@ -273,7 +275,7 @@ class Engine {
         return false;
       }
     }
-    return open_days > 0;
+    return open_days == 7;
   }
 
   const Profile& profile_;

@@ -36,7 +36,7 @@ refused  examples/invalid/over-budget.json
 | `examples/valid/` | 9 profiles a judge must accept, among them the smallest, one of exactly 8,192 bytes and one with every limit at its maximum |
 | `examples/invalid/` | 76 files a judge must refuse, each for one rule |
 | `expected.json` | For each example: the code the judge gives, what the schema alone says, and why, in a sentence. Written by hand before any judge saw the files |
-| `scenarios/` | 9 days worked out by hand: a profile, a history, and every number the engine must reach |
+| `scenarios/` | 10 days worked out by hand: a profile, a history, and every number the engine must reach |
 
 ## A profile, field by field
 
@@ -109,7 +109,7 @@ A general JSON Schema validator also takes `20.0` for the integer 20. `tools/pbp
 
 ## The scenarios
 
-A scenario is a profile, a first day in use, today's date, the camping periods and the days noted; `expected` is what the engine must compute, number for number and word for word. Same format as Loop 028's scenarios. The nine here pin what those leave open:
+A scenario is a profile, a first day in use, today's date, the camping periods and the days noted; `expected` is what the engine must compute, number for number and word for word. Same format as Loop 028's scenarios. The ten here pin what those left open when they were written:
 
 | Scenario | What it pins |
 |---|---|
@@ -121,11 +121,12 @@ A scenario is a profile, a first day in use, today's date, the camping periods a
 | `a-week-one-minute-short` | 209 of 210 is not reached, in the week and over the 28 days |
 | `weekends-away-no-return-yet` | « returned » looks at seven open days, across the 28 days |
 | `second-day-done` | never « returned » while « starting » |
-| `back-with-no-open-day-behind` | **a choice of Loop 026**: with no open day in the 28 days before today, « returned » is not said |
+| `back-with-no-open-day-behind` | with no open day in the 28 days before today, « returned » is not said |
+| `six-open-days-are-not-a-return` | « returned » needs seven open days behind: six, none of them done, are not a return. Rule C8 as Loop 028 ruled it on 2026-12-18; the first engine of this loop said otherwise and was changed |
 
 ## Where this differs from Loop 028's files
 
-The shape of a profile is Loop 028's, field for field: its three presets are valid here as they are, its fourteen invalid files get the code it names, and its seven scenarios are reached number for number. This contract adds:
+The shape of a profile is Loop 028's, field for field: its three presets are valid here as they are, its fourteen invalid files get the code it names, and its nine scenarios are reached number for number (its commit `3cc420c`, run from a copy). This contract adds:
 
 | Addition | Why |
 |---|---|
@@ -135,9 +136,8 @@ The shape of a profile is Loop 028's, field for field: its three presets are val
 | `bad_minutes_each` for `minutes_each` on sleep | sleep takes no time from the day's budget |
 | `too_many_targets` counts goals and limits together | six lines is what a screen holds |
 | the optional `x` | a builder needs a place of its own that no reader has to understand |
-| « returned » needs an open day behind it | see the last scenario |
 
-Two readings the rules leave open, as the engine has them: days noted (C6) include days before the profile's first day in use, and no count looks further back than the reader's own history, 90 days.
+Three readings this engine first had to choose alone were ruled by Loop 028 on 2026-12-18 (C6, C8 and C11 of its commit `3cc420c`). « Returned » needs at least seven open days behind: that changed this engine, which said it from one. The two others stand as the engine had them: days noted (C6) include days before the profile's first day in use, and no count looks further back than the reader's own history, 90 days.
 
 ## Adding an example
 
