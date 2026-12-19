@@ -65,7 +65,7 @@ Read from agent B's code (`lib/pb_mcp`, `docs/security-tls-secrets.md`) at Loop 
   - `test_pair_and_read_over_pinned_https` and `test_simulated_flow_over_http_and_the_token_never_in_an_answer` search every answer and every file for it.
   - The browser test searches the page for it.
 - **It stays apart from the AI key.** It is a separate entry from `openai-api-key`, which is reserved for the AI Builder. The builder must never read `reader-mcp-token` ([contracts/hub-ux.md](contracts/hub-ux.md)).
-- **Rotation.** « Forget this Hub's token » drops it here and names its id, for revoking on the reader. **Hypothesis:** the reader's code can revoke a token (`TokenStore::revoke`), but no reader screen offered it in the code read at Loop 025; that is a question to agent B. Until then, a forgotten token stays valid on the reader until it is revoked there. Pairing again gives a new token.
+- **Rotation.** « Forget this Hub's token » drops it here and names its id, for revoking on the reader. Agent B's contract reader-mcp/1 says revocation is done by the owner on the reader, one agent at a time, and that the token then gets 401. A forgotten token stays valid on the reader until it is revoked there. Pairing again gives a new token.
   - A new pin (the reader made a new key) also drops the old token.
   - There is no request for a client to revoke its own token on the reader; that is a question to agent B.
 - **Read-only first.** The Hub asks for `read`. If the reader grants more, the page says so and still calls read tools only.
@@ -93,5 +93,5 @@ Read from agent B's code (`lib/pb_mcp`, `docs/security-tls-secrets.md`) at Loop 
 
 ## Open questions
 
-- Agent B: a way for a client to revoke its own token, scopes in `tools/list`, how the idle stop is announced, whether RC5 serves `/mcp` at all. See [contracts/hub-reader.md](contracts/hub-reader.md).
+- Agent B: a way for a client to revoke its own token, and scopes in `tools/list`. The other questions are answered by agent B's contract reader-mcp/1 (commit `96149cd`, summarised in [contracts/hub-reader.md](contracts/hub-reader.md)). The Hub's mock has not yet been replayed against its 73 recorded exchanges.
 - The owner: the DPAPI choice (D-075), and whether the panel should start in real mode once a reader has been paired.

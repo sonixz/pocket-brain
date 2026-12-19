@@ -142,6 +142,17 @@ class SimulatedTests(unittest.TestCase):
         with self.assertRaises(Refused):
             self.mcp.call("pb_memory_search", {"query": "x", "limit": "many"})
 
+    def test_a_tool_the_reader_does_not_mark_read_only_is_never_called(self) -> None:
+        """reader-mcp/1 (agent B): callable needs the Hub's list AND readOnlyHint from the reader."""
+        self.paired()
+        self.mcp.list_tools()
+        for tool in self.mcp.tools:
+            if tool["name"] == "pb_read_note":
+                tool["read_only"] = False  # as if the reader stopped marking it read-only
+        with self.assertRaises(Refused) as err:
+            self.mcp.call("pb_read_note", {"path": "Projects/pocket-brain.md"})
+        self.assertEqual(err.exception.code, "not_read_only")
+
     def test_a_revoked_token_is_said_and_forgetting_names_it(self) -> None:
         self.paired()
         token_id = self.mcp.view()["token"]["id"]

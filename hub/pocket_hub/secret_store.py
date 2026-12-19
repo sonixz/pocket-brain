@@ -58,8 +58,8 @@ class _Dpapi:
 
         self._ctypes = ctypes
         self._blob = Blob
-        self._crypt32 = ctypes.windll.crypt32  # type: ignore[attr-defined]
-        self._kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        self._crypt32 = ctypes.windll.crypt32  # type: ignore[attr-defined,unused-ignore]  # windll exists on Windows only
+        self._kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined,unused-ignore]  # windll exists on Windows only
 
     def _in(self, data: bytes) -> tuple[Any, Any]:
         buffer = self._ctypes.create_string_buffer(data, len(data))

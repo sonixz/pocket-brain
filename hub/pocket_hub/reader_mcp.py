@@ -293,7 +293,9 @@ class ReaderMcp:
                     "title": str(tool.get("title", ""))[:120],
                     "description": str(tool.get("description", ""))[:400],
                     "read_only": bool(hints.get("readOnlyHint")),
-                    "callable": name in READ_TOOLS,  # the Hub calls read-scope tools only
+                    # Agent B's contract (reader-mcp/1, hub_first_version): the name in the Hub's list AND
+                    # readOnlyHint in the reader's own answer.
+                    "callable": name in READ_TOOLS and hints.get("readOnlyHint") is True,
                     "arguments": [
                         {"name": k[:40], "type": str((v or {}).get("type", "string"))[:16]}
                         for k, v in props.items()
@@ -310,6 +312,12 @@ class ReaderMcp:
         if allowed is None:
             self._note("refused", f"{name}: not a read tool")
             raise Refused("not_read_only", "The Hub calls the reader's read-only tools only.")
+        listed = next((t for t in self.tools if t["name"] == name), None)
+        if listed is not None and not listed["read_only"]:
+            self._note("refused", f"{name}: the reader does not mark it read-only")
+            raise Refused(
+                "not_read_only", "The reader does not mark this tool read-only: the Hub does not call it."
+            )
         clean: dict[str, Any] = {}
         for key, value in arguments.items():
             kind = allowed.get(key)

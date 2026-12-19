@@ -26,7 +26,30 @@ What Pocket Hub 0.10.0 (Loop 025) expects of the reader's MCP server, and what i
 
 The Hub never calls a tool outside R8 and asks for `read` only.
 
+## Answered by agent B: contract reader-mcp/1 (2026-12-18)
+
+Agent B published the reader's contract on its own branch. Commit `96149cd`, branch `am/pocket-brain-habit-engine-mcp-contract`, file `contracts/reader-mcp/1/contract.json`. It comes with 73 exchanges recorded from pbsim, the audit `docs/reader-mcp.md`, and a probe in `test/e2e/reader_mcp_contract.py`. What it settles for the Hub, as agent B states it, from the code:
+
+| Point | reader-mcp/1 says | Pocket Hub 0.10.0 |
+|---|---|---|
+| Connections | one TLS connection at a time on the reader; one request per connection, never in parallel, no polling timer; about 0.4–0.5 s per call (measured on RC2.1) | one request per connection, one at a time per owner click; pairing polls every 2 s while the owner approves (5 minutes at most) |
+| `Origin` header | any request with one gets 403 `forbidden_origin` | the Hub's Python process sends none; the page never calls the reader |
+| Session | none; `initialize` optional; protocol 2025-11-25 measured on the reader | the same |
+| Tool errors | HTTP 200 with `result.isError`; protocol errors are JSON-RPC errors | `isError` is shown as « the reader answered with an error » |
+| Pairing | token given once, 60 s to pick it up; `client_name` 1–48 printable ASCII; ask `read` only, `habits` only on the owner's tick, never `write` | asks `["read"]`, name « Pocket Hub (read-only) »; keeps the `scopes` text with the token |
+| Back-off | 5 free failures per address, then 429 with Retry-After (1 s doubling to 5 min); a valid token from that address gets 429 too; on 401 stop and tell the person | 429 becomes `too_many`, 401 becomes `token_refused`; nothing retries in a loop |
+| Read tools | six: `pb_list_places`, `pb_memory_search`, `pb_read_note`, `pb_list_notes`, `pb_habit_checkins`, `pb_habit_summary`; check the name against the list AND `readOnlyHint` | the first four only (the two habits tools need the `habits` scope the Hub does not ask); callable = in the Hub's list AND `readOnlyHint` true, checked again before each call (since this follow-up) |
+| Known defect | `tools/list` offers `pb_habit_log` and `pb_habit_setup` to a habits-without-write token | not reachable: the Hub never asks for `habits` and never calls those names |
+| Availability | the server exists only while Pocket Brain is open on the reader; RC6 stops it after 15 quiet minutes by default; « no answer » is the normal state | the page says « no answer: open Pocket Brain on the reader » |
+| `mcp_url` | names `pocketbrain.local`; keep the IP the owner gave | the Hub ignores `mcp_url` and keeps its target |
+| Revocation | by the owner, on the reader, one agent at a time; then 401 | « Forget » names the `tk_…` id the owner sees in the reader's list |
+| New identity | a lost identity makes a new key and forgets every token | a changed pin drops the Hub's token |
+
+The Hub's simulated reader has not yet been replayed against those 73 exchanges. That is the next check: agent B's probe can drive a mock with `--device-cmd`.
+
 ## What the Hub asks agent B (questions, nothing assumed)
+
+Questions 3 to 7 below are answered by reader-mcp/1 above. Questions 1 (a client revoking its own token) and 2 (scopes in `tools/list`) stay open.
 
 1. **Revoke from the client.** Can a client revoke its own token, e.g. `POST /pair/revoke` with its Bearer? Until then « Forget » on the Hub only drops the local copy, and the owner must revoke on the reader. Is there a reader screen listing tokens with a revoke action (`TokenStore::revoke` exists)?
 2. **Scopes in `tools/list`.** Could each tool say its scope (e.g. `_meta.scope`), beyond `annotations.readOnlyHint`? The Hub filters on its own allowlist anyway.

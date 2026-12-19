@@ -920,8 +920,10 @@ class BrowserTests(unittest.TestCase):
         self.assertTrue(self.text(page, "#mcp-answer-tag").startswith("Simulated answer"))
         self.assertIn("Inbox/idea.md", self.text(page, "#mcp-answer-text"))
 
-        token = self.server.reader_mcp._sim_token
-        self.assertTrue(token)
+        mcp = self.server.reader_mcp
+        assert mcp is not None
+        token = mcp._sim_token
+        assert token
         self.assertNotIn(token, page.content())
         for path in data.rglob("*"):
             if path.is_file():
