@@ -1,0 +1,342 @@
+{
+ "schema": "pocket-brain-reader-mcp-fixture/1",
+ "name": "Every tool, as a token with all three permissions is offered them",
+ "about": "The nine tools exactly as contract.json describes them (titles, descriptions, input schemas, hints), and the 2026-07-28 way of asking, which the code serves and which was never tried on a reader. No tool is called here.",
+ "group": "protocol",
+ "card": {
+  "Inbox/idea.md": "An idea, not sorted yet.\n",
+  "Projects/pocket-brain.md": "---\ntitle: \"Pocket Brain\"\ntags: [esp32, mcp]\n---\nA notebook on the X4 Pro e-ink reader with an MCP server for coding agents.\n",
+  "Areas/garden.md": "# Garden\nWater the tomatoes every morning.\n",
+  "Resources/esp32.md": "ESP32-S3 has 8 MB of PSRAM on the X4 Pro.\n"
+ },
+ "steps": [
+  {
+   "note": "the owner opens pairing; the client sends the code",
+   "device": [
+    "pair"
+   ],
+   "request": {
+    "method": "POST",
+    "path": "/pair",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "code": "{{code}}",
+     "client_name": "Pocket Hub",
+     "scopes": [
+      "read",
+      "write",
+      "habits"
+     ]
+    }
+   },
+   "response": {
+    "status": 202,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "poll": "/pair/{{request}}",
+     "request_id": "{{request}}",
+     "status": "pending"
+    }
+   }
+  },
+  {
+   "note": "while the owner has not answered: pending, and no token",
+   "request": {
+    "method": "GET",
+    "path": "/pair/{{request}}"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "status": "pending",
+     "$absent": [
+      "token",
+      "token_id"
+     ]
+    }
+   }
+  },
+  {
+   "note": "the owner approves; the token comes once",
+   "device": [
+    "approve"
+   ],
+   "request": {
+    "method": "GET",
+    "path": "/pair/{{request}}"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "mcp_url": "https://{{any}}/mcp",
+     "scopes": "read write habits",
+     "status": "approved",
+     "token": "{{full_token}}",
+     "token_id": "{{full_token_id}}"
+    }
+   }
+  },
+  {
+   "note": "the nine tools",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{full_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "tools/list"
+    }
+   },
+   "tools_as_contract": true,
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 1,
+     "jsonrpc": "2.0",
+     "result": {
+      "tools": [
+       {
+        "name": "pb_list_places",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_capture_note",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": false
+        }
+       },
+       {
+        "name": "pb_memory_search",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_read_note",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_list_notes",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_habit_checkins",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_habit_summary",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_habit_log",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": false
+        }
+       },
+       {
+        "name": "pb_habit_setup",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": false
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "note": "server/discover, the 2026-07-28 way",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{full_token}}",
+     "mcp-protocol-version": "2026-07-28",
+     "mcp-method": "server/discover"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "server/discover",
+     "params": {
+      "_meta": {
+       "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+       "io.modelcontextprotocol/clientCapabilities": {},
+       "io.modelcontextprotocol/clientInfo": {
+        "name": "pocket-hub",
+        "version": "0"
+       }
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 2,
+     "jsonrpc": "2.0",
+     "result": {
+      "_meta": {
+       "io.modelcontextprotocol/serverInfo": {
+        "name": "pocket-brain",
+        "title": "Pocket Brain",
+        "version": "{{any}}"
+       }
+      },
+      "cacheScope": "private",
+      "capabilities": {
+       "tools": {
+        "listChanged": false
+       }
+      },
+      "instructions": "{{any}}",
+      "resultType": "complete",
+      "supportedVersions": [
+       "2026-07-28",
+       "2025-11-25",
+       "2025-06-18"
+      ],
+      "ttlMs": 60000
+     }
+    }
+   }
+  },
+  {
+   "note": "the same call without its headers",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{full_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "method": "server/discover",
+     "params": {
+      "_meta": {
+       "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+       "io.modelcontextprotocol/clientCapabilities": {},
+       "io.modelcontextprotocol/clientInfo": {
+        "name": "pocket-hub",
+        "version": "0"
+       }
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 400,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": {
+      "code": -32020,
+      "message": "MCP-Protocol-Version header is missing or does not match _meta io.modelcontextprotocol/protocolVersion"
+     },
+     "id": 3,
+     "jsonrpc": "2.0"
+    }
+   }
+  },
+  {
+   "note": "a revision the reader does not serve",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{full_token}}",
+     "mcp-protocol-version": "2027-01-01",
+     "mcp-method": "tools/list"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 4,
+     "method": "tools/list",
+     "params": {
+      "_meta": {
+       "io.modelcontextprotocol/protocolVersion": "2027-01-01",
+       "io.modelcontextprotocol/clientCapabilities": {},
+       "io.modelcontextprotocol/clientInfo": {
+        "name": "pocket-hub",
+        "version": "0"
+       }
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 400,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": {
+      "code": -32022,
+      "data": {
+       "requested": "2027-01-01",
+       "supported": [
+        "2026-07-28",
+        "2025-11-25",
+        "2025-06-18"
+       ]
+      },
+      "message": "unsupported protocol version"
+     },
+     "id": 4,
+     "jsonrpc": "2.0"
+    }
+   }
+  }
+ ]
+}

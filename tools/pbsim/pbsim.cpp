@@ -8,7 +8,7 @@
 //
 // Usage: pbsim [--host 127.0.0.1] [--port 8765] [--card DIR] [--state FILE]
 //              [--advertise HOST] [--portal-page FILE] [--max-header-bytes N]
-//              [--idle-stop-s N] [--idle-stop-minutes N]
+//              [--idle-stop-s N] [--idle-stop-minutes N] [--clock YYYY-MM-DDTHH:MM]
 // The web portal (lib/pb_portal) answers under /portal: type `portal` to show a
 // sign-in code, `portal-off` to disconnect. --portal-page gives the page to
 // serve: an HTML file, or @firmware for the gzip bytes and the policy hashes the
@@ -20,6 +20,9 @@
 // same rule: 15, 30, 60, 120, or 0 for no automatic stop; any other number gives
 // 15. Type `idle <minutes>` to change it as the reader's menu does, `idle` to see
 // it. Without either option the simulator never stops on its own.
+// --clock fixes the local date and time the habit tools and the portal read, so
+// that recorded exchanges can be replayed on any day; without it they read the
+// computer's clock. The agent door serves the nine tools the firmware registers.
 // Defaults bind to 127.0.0.1 only. HTTPS only: the simulator makes its own
 // P-256 key and self-signed certificate (identity.pem next to the state file,
 // mode 0600) and prints the pin agents use. Tokens and the private key are
@@ -54,6 +57,7 @@
 #include "pb/mcp/notebook_tools.hpp"
 #include "pb/mcp/rate_limit.hpp"
 #include "pb/memory/engine.hpp"
+#include "pb/memory/habit_tools.hpp"
 #include "pb/memory/memory_tools.hpp"
 #include "pb/portal/engine_indexer.hpp"
 #include "pb/portal/page_data.hpp"
@@ -232,7 +236,23 @@ struct Options {
   std::uint64_t idle_stop_s = 0;     // 0 = never stop on its own
   bool idle_minutes_given = false;   // --idle-stop-minutes: the reader's setting, made safe
   std::uint32_t idle_minutes = 0;
+  std::optional<pb::memory::LocalStamp> clock;  // --clock: a fixed local time, for replays
 };
+
+// "2026-12-17T09:05" -> that local time, or nullopt.
+std::optional<pb::memory::LocalStamp> parse_clock(const std::string& text) {
+  if (text.size() != 16 || text[10] != 'T') {
+    return std::nullopt;
+  }
+  std::optional<pb::memory::LocalStamp> stamp = pb::memory::parse_day(text.substr(0, 10));
+  const auto time = pb::memory::parse_hour_minute(text.substr(11, 5));
+  if (!stamp || !time) {
+    return std::nullopt;
+  }
+  stamp->hour = time->first;
+  stamp->minute = time->second;
+  return pb::memory::valid_stamp(*stamp) ? stamp : std::nullopt;
+}
 
 bool parse_options(int argc, char** argv, Options& options) {
   for (int i = 1; i < argc; ++i) {
@@ -257,6 +277,11 @@ bool parse_options(int argc, char** argv, Options& options) {
       options.advertise = value;
     } else if (arg == "--portal-page") {
       options.portal_page = value;
+    } else if (arg == "--clock") {
+      options.clock = parse_clock(value);
+      if (!options.clock) {
+        return false;
+      }
     } else if (arg == "--max-header-bytes" || arg == "--idle-stop-s" ||
                arg == "--idle-stop-minutes") {
       char* end = nullptr;
@@ -361,7 +386,14 @@ class FolderRemover : public pb::portal::NoteRemover {
   fs::path root_;
 };
 
+// Set once at start from --clock, before any request is served.
+std::optional<pb::memory::LocalStamp>
+    fixed_clock;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+
 std::optional<pb::memory::LocalStamp> local_now() {
+  if (fixed_clock) {
+    return fixed_clock;
+  }
   const std::time_t now = std::time(nullptr);
   std::tm local{};
   if (::localtime_r(&now, &local) == nullptr) {
@@ -503,9 +535,10 @@ int main(int argc, char** argv) {
     std::fprintf(stderr,
                  "usage: pbsim [--host 127.0.0.1] [--port 8765] [--card DIR] [--state FILE] "
                  "[--advertise HOST] [--portal-page FILE] [--max-header-bytes N] "
-                 "[--idle-stop-s N] [--idle-stop-minutes N]\n");
+                 "[--idle-stop-s N] [--idle-stop-minutes N] [--clock YYYY-MM-DDTHH:MM]\n");
     return 2;
   }
+  fixed_clock = options.clock;
   std::signal(SIGPIPE, SIG_IGN);
   setvbuf(stdout, nullptr, _IOLBF, 0);
 
@@ -529,6 +562,8 @@ int main(int argc, char** argv) {
   McpServer server{ServerInfo{}};
   register_notebook_tools(server, memory);
   pb::memory::register_memory_tools(server, memory);
+  // The firmware registers these too (PocketBrainService): the same nine tools here.
+  pb::memory::register_habit_tools(server, memory, local_now);
   const fs::path identity_file = options.state.parent_path() / "identity.pem";
   pb::tls::Identity identity;
   std::string tls_error;
@@ -624,6 +659,11 @@ int main(int argc, char** argv) {
               options.advertise.c_str(), options.port,
               options.portal_page.empty() ? "no page given" : "page loaded");
   std::printf("pbsim: automatic stop: %s.\n", idle_stop_shown(idle).c_str());
+  if (options.clock) {
+    std::printf("pbsim: clock fixed at %04d-%02d-%02d %02d:%02d.\n", options.clock->year,
+                options.clock->month, options.clock->day, options.clock->hour,
+                options.clock->minute);
+  }
   std::puts("pbsim: type `help` for device commands.");
 
   bool running = true;

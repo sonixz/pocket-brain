@@ -1,0 +1,130 @@
+{
+  "title": "Sunday evening, one minute short of the week's total",
+  "shows": "C3: 209 minutes done against 210 asked: the week is not reached, and nothing rounds it up. C7.4: the same 209 of 210 over the 28 days do not meet the rate: « building ». A total's day is done as soon as something is noted (G7): 29 minutes of 30 today is a done day, and they are 29 minutes logged against the budget.",
+  "profile": "examples/valid/camping-only.json",
+  "in_use_since": "2027-06-14",
+  "today": "2027-06-20",
+  "days": [
+    {
+      "date": "2027-06-14",
+      "values": {
+        "exercise": 60
+      }
+    },
+    {
+      "date": "2027-06-16",
+      "values": {
+        "exercise": 60
+      }
+    },
+    {
+      "date": "2027-06-18",
+      "values": {
+        "exercise": 60
+      }
+    },
+    {
+      "date": "2027-06-20",
+      "values": {
+        "exercise": 29
+      }
+    }
+  ],
+  "expected": {
+    "date": "2027-06-20",
+    "mode": "weekend",
+    "budget": {
+      "budget_minutes": 90,
+      "planned_minutes": 30,
+      "logged_minutes": 29
+    },
+    "showed_up": {
+      "days_7": 4,
+      "days_28": 4
+    },
+    "targets": [
+      {
+        "kind": "goal",
+        "habit": "reading",
+        "count": "days",
+        "today": {
+          "open": false,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 0,
+          "needed_days": 0,
+          "done_days": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 0,
+          "done_days": 0
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "paused",
+        "returned": false
+      },
+      {
+        "kind": "goal",
+        "habit": "exercise",
+        "count": "total",
+        "today": {
+          "open": true,
+          "amount": 30,
+          "noted": true,
+          "value": 29,
+          "done": true
+        },
+        "week": {
+          "open_days": 7,
+          "target": 210,
+          "done": 209,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 7,
+          "done_days": 4,
+          "done": 209,
+          "target": 210
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "building",
+        "returned": false
+      },
+      {
+        "kind": "limit",
+        "habit": "scrolling",
+        "count": "days",
+        "today": {
+          "open": false,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 0,
+          "needed_days": 0,
+          "done_days": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 0,
+          "done_days": 0
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "paused",
+        "returned": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,396 @@
+{
+ "about": "Each example and what the judge must say. `code`: the one code the C++ validator (lib/pb_profile) gives. `schema`: what schema.json alone says of the same bytes, as tools/pbprofile/check_schema.py reads them (`unreadable`: refused before any schema, as text). Written by hand before the judges saw the files.",
+ "valid": [
+  "examples/valid/everyday.json",
+  "examples/valid/minimal.json",
+  "examples/valid/all-signals.json",
+  "examples/valid/limits-only.json",
+  "examples/valid/full-house.json",
+  "examples/valid/camping-only.json",
+  "examples/valid/with-extension.json",
+  "examples/valid/written-otherwise.json",
+  "examples/valid/largest.json"
+ ],
+ "invalid": {
+  "examples/invalid/cut-short.json": {
+   "code": "not_json",
+   "schema": "unreadable",
+   "why": "The file stops in the middle: a copy that did not finish."
+  },
+  "examples/invalid/single-quotes.json": {
+   "code": "not_json",
+   "schema": "unreadable",
+   "why": "Single quotes are not JSON, although some parsers take them."
+  },
+  "examples/invalid/something-after.json": {
+   "code": "not_json",
+   "schema": "unreadable",
+   "why": "A second document follows the first: which one counts?"
+  },
+  "examples/invalid/comment.json": {
+   "code": "not_json",
+   "schema": "unreadable",
+   "why": "JSON has no comments."
+  },
+  "examples/invalid/trailing-comma.json": {
+   "code": "not_json",
+   "schema": "unreadable",
+   "why": "A comma before the closing brace."
+  },
+  "examples/invalid/key-twice.json": {
+   "code": "not_json",
+   "schema": "unreadable",
+   "why": "`id` is given twice: two parsers would keep two different values under one digest."
+  },
+  "examples/invalid/key-with-escape.json": {
+   "code": "not_json",
+   "schema": "unreadable",
+   "why": "A key written with an escape reads as `id` to one parser and as an unknown key to another."
+  },
+  "examples/invalid/not-utf8.json": {
+   "code": "not_json",
+   "schema": "unreadable",
+   "why": "A byte that is not UTF-8 inside a label."
+  },
+  "examples/invalid/byte-order-mark.json": {
+   "code": "not_json",
+   "schema": "unreadable",
+   "why": "A byte-order mark before the document."
+  },
+  "examples/invalid/nested-too-deep.json": {
+   "code": "not_json",
+   "schema": "unreadable",
+   "why": "`x` is free, but not bottomless: at most 8 levels in the whole document."
+  },
+  "examples/invalid/leading-zero.json": {
+   "code": "not_json",
+   "schema": "unreadable",
+   "why": "A number with a leading zero."
+  },
+  "examples/invalid/too-large.json": {
+   "code": "too_large",
+   "schema": "unreadable",
+   "why": "8,193 bytes: one more than a profile may be."
+  },
+  "examples/invalid/format-0-draft.json": {
+   "code": "bad_format",
+   "schema": "invalid",
+   "why": "The provisional format of the Hub's builder is not this format."
+  },
+  "examples/invalid/format-missing.json": {
+   "code": "bad_format",
+   "schema": "invalid",
+   "why": "No `format`: not a profile at all."
+  },
+  "examples/invalid/format-2.json": {
+   "code": "bad_format",
+   "schema": "invalid",
+   "why": "A later version: this judge does not guess what it means."
+  },
+  "examples/invalid/a-list.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A profile is one object."
+  },
+  "examples/invalid/unknown-field.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A field the format does not know: nothing is ignored outside `x`."
+  },
+  "examples/invalid/unknown-field-in-goal.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A goal with a `streak`: the format has none, on purpose."
+  },
+  "examples/invalid/no-camping-mode.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "The three modes are always there."
+  },
+  "examples/invalid/fraction.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "20.0 is not written as a whole number."
+  },
+  "examples/invalid/exponent.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "2e1 is not written as a whole number."
+  },
+  "examples/invalid/null-amount.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "`null` is not « no amount »: leave the mode out to pause a goal."
+  },
+  "examples/invalid/null-habit.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A goal names a habit or a signal; `null` is neither."
+  },
+  "examples/invalid/number-as-text.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A budget written as a text."
+  },
+  "examples/invalid/true-as-number.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "`true` is not 1."
+  },
+  "examples/invalid/id-with-capital.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "An id is lower case: it may become part of a file name."
+  },
+  "examples/invalid/id-with-capital-inside.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "Lower case all along, not only at the start."
+  },
+  "examples/invalid/name-too-long.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "33 characters: one more than the screen's line."
+  },
+  "examples/invalid/name-without-french.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "The reader speaks English and French: both names are there."
+  },
+  "examples/invalid/control-character.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A line break inside a name."
+  },
+  "examples/invalid/no-habit.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "An empty list of habits."
+  },
+  "examples/invalid/thirteen-habits.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "Thirteen habits: the reader shows twelve."
+  },
+  "examples/invalid/habit-key-with-dash.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A habit key is a-z, 0-9 and _."
+  },
+  "examples/invalid/unit-yes-no-underscore.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "The unit is written `yes/no`, as the reader answers it."
+  },
+  "examples/invalid/step-missing.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "Every habit says its step, 0 included."
+  },
+  "examples/invalid/weekend-day-twice.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "Saturday twice."
+  },
+  "examples/invalid/weekend-day-in-full.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "Days are mon to sun."
+  },
+  "examples/invalid/budget-over-16-hours.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A budget is at most 960 minutes."
+  },
+  "examples/invalid/routine-unknown.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A routine is full or short."
+  },
+  "examples/invalid/goal-habit-and-signal.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A goal is on a habit or on a signal, not both."
+  },
+  "examples/invalid/limit-on-signal.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A limit is on a habit."
+  },
+  "examples/invalid/limit-without-days.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A limit is counted in days: it says how many."
+  },
+  "examples/invalid/no-amount.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A goal with no amount in any mode asks nothing."
+  },
+  "examples/invalid/goal-amount-zero.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A goal of 0 asks nothing: leave the mode out."
+  },
+  "examples/invalid/eight-days-a-week.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "A week has seven days."
+  },
+  "examples/invalid/window-of-30-days.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "The counts are over 28 days and 4 weeks in this version."
+  },
+  "examples/invalid/x-is-a-text.json": {
+   "code": "bad_shape",
+   "schema": "invalid",
+   "why": "`x` is an object."
+  },
+  "examples/invalid/reserved-key.json": {
+   "code": "bad_habit",
+   "schema": "valid",
+   "why": "`sleep_hours` is a word of the day note: a habit cannot take it."
+  },
+  "examples/invalid/gauge-key.json": {
+   "code": "bad_habit",
+   "schema": "valid",
+   "why": "`energy` is one of the six gauges."
+  },
+  "examples/invalid/label-with-comma.json": {
+   "code": "bad_habit",
+   "schema": "invalid",
+   "why": "The reader keeps labels in one line of its settings note, separated by commas."
+  },
+  "examples/invalid/label-over-32-bytes.json": {
+   "code": "bad_habit",
+   "schema": "valid",
+   "why": "17 accented letters are 17 characters and 34 bytes: the reader counts bytes."
+  },
+  "examples/invalid/step-on-a-count.json": {
+   "code": "bad_habit",
+   "schema": "valid",
+   "why": "A step is minutes added by one tap: only a minutes habit has one."
+  },
+  "examples/invalid/duplicate-habit.json": {
+   "code": "duplicate_habit",
+   "schema": "valid",
+   "why": "Two habits share one key."
+  },
+  "examples/invalid/unknown-habit.json": {
+   "code": "unknown_habit",
+   "schema": "valid",
+   "why": "A goal on a habit that is not in the list."
+  },
+  "examples/invalid/unknown-habit-in-limit.json": {
+   "code": "unknown_habit",
+   "schema": "valid",
+   "why": "A limit on a habit that is not in the list."
+  },
+  "examples/invalid/two-goals-one-signal.json": {
+   "code": "duplicate_target",
+   "schema": "valid",
+   "why": "Two goals on the check-in."
+  },
+  "examples/invalid/two-limits-one-habit.json": {
+   "code": "duplicate_target",
+   "schema": "valid",
+   "why": "Two limits on one habit."
+  },
+  "examples/invalid/goal-on-habit-to-watch.json": {
+   "code": "wrong_kind",
+   "schema": "valid",
+   "why": "A goal on a habit to watch: it takes a limit."
+  },
+  "examples/invalid/limit-on-good-habit.json": {
+   "code": "wrong_kind",
+   "schema": "valid",
+   "why": "A limit on a good habit."
+  },
+  "examples/invalid/days-without-number.json": {
+   "code": "bad_count",
+   "schema": "valid",
+   "why": "Counted in days, with no number of days a week."
+  },
+  "examples/invalid/total-with-days.json": {
+   "code": "bad_count",
+   "schema": "valid",
+   "why": "A total has no number of days a week."
+  },
+  "examples/invalid/total-on-yes-no.json": {
+   "code": "bad_count",
+   "schema": "valid",
+   "why": "A yes/no habit cannot be totalled."
+  },
+  "examples/invalid/total-on-signal.json": {
+   "code": "bad_count",
+   "schema": "valid",
+   "why": "A signal is counted in days."
+  },
+  "examples/invalid/yes-no-goal-of-two.json": {
+   "code": "bad_amount",
+   "schema": "valid",
+   "why": "A yes/no goal is 1."
+  },
+  "examples/invalid/yes-no-limit-of-one.json": {
+   "code": "bad_amount",
+   "schema": "valid",
+   "why": "A yes/no limit is 0: « not at all »."
+  },
+  "examples/invalid/count-over-99.json": {
+   "code": "bad_amount",
+   "schema": "valid",
+   "why": "The reader counts up to 99."
+  },
+  "examples/invalid/sleep-goal-of-five.json": {
+   "code": "bad_amount",
+   "schema": "valid",
+   "why": "On the reader's scale 5 means « under 6 »: a sleep goal is 6 to 9."
+  },
+  "examples/invalid/sleep-goal-of-ten.json": {
+   "code": "bad_amount",
+   "schema": "valid",
+   "why": "On the reader's scale 9 means « 9 or more »: nothing above it can be answered."
+  },
+  "examples/invalid/two-checkins-a-day.json": {
+   "code": "bad_amount",
+   "schema": "valid",
+   "why": "The check-in signal is 1 on a day that holds one: 2 can never be reached."
+  },
+  "examples/invalid/minutes-each-on-minutes.json": {
+   "code": "bad_minutes_each",
+   "schema": "valid",
+   "why": "A habit in minutes already says how long it takes."
+  },
+  "examples/invalid/minutes-each-on-sleep.json": {
+   "code": "bad_minutes_each",
+   "schema": "valid",
+   "why": "Sleep takes no time from the day's budget."
+  },
+  "examples/invalid/unreachable-days.json": {
+   "code": "unreachable_days",
+   "schema": "valid",
+   "why": "Six days a week asked of a goal open on the five weekdays."
+  },
+  "examples/invalid/unreachable-days-in-limit.json": {
+   "code": "unreachable_days",
+   "schema": "valid",
+   "why": "Three days a week asked of a limit open on the two weekend days."
+  },
+  "examples/invalid/seven-targets.json": {
+   "code": "too_many_targets",
+   "schema": "valid",
+   "why": "Four goals and three limits: six is the most."
+  },
+  "examples/invalid/over-budget.json": {
+   "code": "over_budget",
+   "schema": "valid",
+   "why": "A weekday plans 20 + 20 + 10 = 50 minutes and the budget is 45."
+  },
+  "examples/invalid/over-budget-by-times.json": {
+   "code": "over_budget",
+   "schema": "valid",
+   "why": "Stretching 4 times at 10 minutes each is 40 minutes of camping, where the budget is 30 and reading takes 20."
+  }
+ }
+}

@@ -17,7 +17,7 @@ For what the product is, see the [README](../README.md). For how the parts fit, 
 
 ```sh
 make test          # builds with sanitizers, runs the core, MCP, memory, TLS, screen and portal unit tests, the firmware's note store against a stand-in card, and pbcard checks
-make e2e           # starts pbsim and drives it over pinned HTTPS like a coding agent, then like the web portal's page
+make e2e           # starts pbsim and drives it over pinned HTTPS like a coding agent, then like the web portal's page, then replays the reader's MCP contract
 make portal-page   # the web portal's page in headless Chromium against pbsim (PYTHON=<a Python with Playwright>)
 make portal-page-firmware  # the same test against the page as the firmware carries it: gzip bytes and policy hashes from the build
 make portal-gzip   # after changing lib/pb_portal/web/portal.html: writes portal.html.gz again (commit both; the builds and tests refuse a stale file)
@@ -46,8 +46,10 @@ On a slow disk (a Windows folder seen from WSL, for example), put the build outp
 | `lib/pb_memory` | The notebook memory: a bounded BM25 search over the notes, the tools `pb_memory_search`, `pb_read_note` and `pb_list_notes`, and the habit notes and tools ([pocket-habit.md](pocket-habit.md)). |
 | `lib/pb_portal` | The web portal for the owner's browser: sign-in by a code, one session, the routes under `/portal`, and the page itself in `web/portal.html` ([web-portal.md](web-portal.md)). Runs in the simulator; not in the firmware. |
 | `lib/pb_ui` | The Pocket Habit screens for the reader, as plain C++ that also runs on a computer: the Today page, one-tap logging with Undo, routines, timed sessions and trends. |
+| `lib/pb_profile` | A prototype (Loop 026): the judge of a Pocket Habit profile, the engine that computes a day from it, and the choice of the profile in use on a card ([pocket-habit-engine.md](pocket-habit-engine.md)). Host only: the firmware build does not copy it. |
 | `firmware/` | The X4 Pro firmware: a pinned CrossPoint commit, three small patches and an overlay with the Pocket Brain and Pocket Habit screens ([firmware/README.md](../firmware/README.md)). |
 | `tools/pbcard` | A read-only command-line tool that checks a card folder before it goes into the device. |
+| `tools/pbprofile` | A read-only command-line tool that judges a profile, runs a contract folder, and computes a day for a card folder. |
 | `tools/pbsim` | The device on your computer. It indexes a card folder and serves MCP over pinned HTTPS on 127.0.0.1; your terminal plays the device's screen and buttons. |
 | `tools/pb-pair.sh` | Pairs an agent in one command. |
 | `tools/pbshots` | Draws every Pocket Habit screen to an image, with the reader's fonts and made-up data ([tools/pbshots/README.md](../tools/pbshots/README.md)). |
@@ -94,6 +96,33 @@ curl -s -k --pinnedpubkey 'sha256//<PIN printed by pbsim>' \
 ```
 
 `-k` only skips the certificate-authority check. `--pinnedpubkey` still refuses any certificate that is not the device's. The answer lists the best notes first, with their path and a short excerpt. `pb_read_note` returns one note and `pb_list_notes` lists them. See [test/e2e/pbsim_e2e.sh](../test/e2e/pbsim_e2e.sh) for every request.
+
+pbsim serves the nine tools the firmware registers, the Pocket Habit ones included (pair with `tools/pb-pair.sh … --habits` to be offered them). `make sim SIM_ARGS="--clock 2026-12-17T09:05"` fixes the reader's date and time, so that answers with dates are the same on any day.
+
+## The reader's MCP contract
+
+What a program such as Pocket Hub can rely on is written down in [contracts/reader-mcp/1/](../contracts/reader-mcp/1/README.md) and explained in [reader-mcp.md](reader-mcp.md). `make e2e` replays its six exchanges against pbsim:
+
+```sh
+python3 -I test/e2e/reader_mcp_contract.py --pbsim build/host/pbsim                         # as a read-only client
+python3 -I test/e2e/reader_mcp_contract.py --pbsim build/host/pbsim --with-refused-writes   # and the writes the reader refuses
+python3 -I test/e2e/reader_mcp_contract.py --pbsim build/host/pbsim --only 02 --record /tmp/answers   # what the server really answered
+```
+
+The probe pins the server's key before it sends a byte and talks to this computer only. When the reader's code changes an answer on purpose, record the new answers with `--record`, read them, and update the fixture and `contract.json` in the same commit; fixture 05 fails when a tool's description or input schema changes.
+
+## A Pocket Habit profile
+
+A profile (`pocket-habit-profile/1`) is a design of Loop 026 that no firmware reads; its contract is [contracts/pocket-habit-profile/1/](../contracts/pocket-habit-profile/1/README.md) and its architecture [pocket-habit-engine.md](pocket-habit-engine.md). `make test` builds the judge and the engine (`lib/pb_profile`, a host library the firmware build does not copy) and runs them on the contract:
+
+```sh
+build/host/pbprofile check my-profile.json          # valid, or each problem: a code, a field, a sentence
+build/host/pbprofile contract contracts/pocket-habit-profile/1    # the 85 examples and the 10 scenarios
+build/host/pbprofile today <card folder> 2027-06-17               # the profile in use in that folder, and that day
+python3 -I tools/pbprofile/check_schema.py contracts/pocket-habit-profile/1   # the examples against the schema alone
+```
+
+Adding an example or a scenario: write the verdict or the expected numbers by hand first (`expected.json`, the scenario's `expected`), then run the judge. `make test` fails on an example with no verdict. Loop 028's presets are run too when `contracts/pocket-habit-presets/1` is in the tree; when it is not, `make test` says they were not run.
 
 ## Try the Pocket Habit screens
 

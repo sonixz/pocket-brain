@@ -1,0 +1,322 @@
+{
+ "schema": "pocket-brain-reader-mcp-fixture/1",
+ "name": "A client that insists with a bad token is made to wait, valid token or not",
+ "about": "Five failed authentications from one address are free; after that the address waits, and a valid token from the same address waits too. A client that gets 401 must stop and tell the person, not try again.",
+ "group": "protocol",
+ "card": {
+  "Inbox/idea.md": "An idea, not sorted yet.\n",
+  "Projects/pocket-brain.md": "---\ntitle: \"Pocket Brain\"\ntags: [esp32, mcp]\n---\nA notebook on the X4 Pro e-ink reader with an MCP server for coding agents.\n",
+  "Areas/garden.md": "# Garden\nWater the tomatoes every morning.\n",
+  "Resources/esp32.md": "ESP32-S3 has 8 MB of PSRAM on the X4 Pro.\n"
+ },
+ "steps": [
+  {
+   "note": "the owner opens pairing; the client sends the code",
+   "device": [
+    "pair"
+   ],
+   "request": {
+    "method": "POST",
+    "path": "/pair",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "code": "{{code}}",
+     "client_name": "Pocket Hub",
+     "scopes": [
+      "read"
+     ]
+    }
+   },
+   "response": {
+    "status": 202,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "poll": "/pair/{{request}}",
+     "request_id": "{{request}}",
+     "status": "pending"
+    }
+   }
+  },
+  {
+   "note": "while the owner has not answered: pending, and no token",
+   "request": {
+    "method": "GET",
+    "path": "/pair/{{request}}"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "status": "pending",
+     "$absent": [
+      "token",
+      "token_id"
+     ]
+    }
+   }
+  },
+  {
+   "note": "the owner approves; the token comes once",
+   "device": [
+    "approve"
+   ],
+   "request": {
+    "method": "GET",
+    "path": "/pair/{{request}}"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "mcp_url": "https://{{any}}/mcp",
+     "scopes": "read",
+     "status": "approved",
+     "token": "{{read_token}}",
+     "token_id": "{{read_token_id}}"
+    }
+   }
+  },
+  {
+   "note": "a bad token, first time",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer pbx_bad"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "ping"
+    }
+   },
+   "response": {
+    "status": 401,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json",
+     "www-authenticate": "Bearer realm=\"pocket-brain\""
+    },
+    "body": {
+     "error": "unauthorized",
+     "message": "Missing or invalid bearer token. To pair this agent: on the device choose Pocket Brain > Pair agent, then POST /pair with the code shown in the QR code. See GET /.well-known/pocket-brain."
+    }
+   }
+  },
+  {
+   "note": "a bad token, second time",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer pbx_bad"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "ping"
+    }
+   },
+   "response": {
+    "status": 401,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json",
+     "www-authenticate": "Bearer realm=\"pocket-brain\""
+    },
+    "body": {
+     "error": "unauthorized",
+     "message": "Missing or invalid bearer token. To pair this agent: on the device choose Pocket Brain > Pair agent, then POST /pair with the code shown in the QR code. See GET /.well-known/pocket-brain."
+    }
+   }
+  },
+  {
+   "note": "a bad token, third time",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer pbx_bad"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "ping"
+    }
+   },
+   "response": {
+    "status": 401,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json",
+     "www-authenticate": "Bearer realm=\"pocket-brain\""
+    },
+    "body": {
+     "error": "unauthorized",
+     "message": "Missing or invalid bearer token. To pair this agent: on the device choose Pocket Brain > Pair agent, then POST /pair with the code shown in the QR code. See GET /.well-known/pocket-brain."
+    }
+   }
+  },
+  {
+   "note": "a bad token, fourth time",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer pbx_bad"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "ping"
+    }
+   },
+   "response": {
+    "status": 401,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json",
+     "www-authenticate": "Bearer realm=\"pocket-brain\""
+    },
+    "body": {
+     "error": "unauthorized",
+     "message": "Missing or invalid bearer token. To pair this agent: on the device choose Pocket Brain > Pair agent, then POST /pair with the code shown in the QR code. See GET /.well-known/pocket-brain."
+    }
+   }
+  },
+  {
+   "note": "a bad token, fifth time",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer pbx_bad"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "ping"
+    }
+   },
+   "response": {
+    "status": 401,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json",
+     "www-authenticate": "Bearer realm=\"pocket-brain\""
+    },
+    "body": {
+     "error": "unauthorized",
+     "message": "Missing or invalid bearer token. To pair this agent: on the device choose Pocket Brain > Pair agent, then POST /pair with the code shown in the QR code. See GET /.well-known/pocket-brain."
+    }
+   }
+  },
+  {
+   "note": "the sixth one is made to wait",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer pbx_bad"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "ping"
+    }
+   },
+   "response": {
+    "status": 429,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json",
+     "retry-after": "{{any}}"
+    },
+    "body": {
+     "error": "too_many_attempts",
+     "message": "too many failed attempts from this address; wait and retry"
+    }
+   }
+  },
+  {
+   "note": "and so is the good token from the same address",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "ping"
+    }
+   },
+   "response": {
+    "status": 429,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json",
+     "retry-after": "{{any}}"
+    },
+    "body": {
+     "error": "too_many_attempts",
+     "message": "too many failed attempts from this address; wait and retry"
+    }
+   }
+  },
+  {
+   "note": "discovery still answers",
+   "request": {
+    "method": "GET",
+    "path": "/.well-known/pocket-brain"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "auth": "bearer token from device-confirmed pairing",
+     "mcp_endpoint": "/mcp",
+     "mcp_protocol_versions": [
+      "2026-07-28",
+      "2025-11-25",
+      "2025-06-18"
+     ],
+     "name": "Pocket Brain",
+     "pair_endpoint": "/pair",
+     "pairing_open": false,
+     "scheme": "https",
+     "tls_pin": "sha256//{{pin}}"
+    }
+   }
+  }
+ ]
+}

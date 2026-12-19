@@ -1,0 +1,176 @@
+{
+  "format": "pocket-habit-profile/1",
+  "id": "full-house-0123456789abc",
+  "name": {
+    "en": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+    "fr": "éééééééééééééééééééééééééééééééé"
+  },
+  "summary": {
+    "en": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS",
+    "fr": "àààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààààà"
+  },
+  "habits": [
+    {
+      "key": "h00_kkkkkkkkkkkkkkkkkkkk",
+      "label": "Habit number 00 with 32 bytes..",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "h01_kkkkkkkkkkkkkkkkkkkk",
+      "label": "Habit number 01 with 32 bytes..",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "h02_kkkkkkkkkkkkkkkkkkkk",
+      "label": "Habit number 02 with 32 bytes..",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "h03_kkkkkkkkkkkkkkkkkkkk",
+      "label": "Habit number 03 with 32 bytes..",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "h04_kkkkkkkkkkkkkkkkkkkk",
+      "label": "Habit number 04 with 32 bytes..",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "h05_kkkkkkkkkkkkkkkkkkkk",
+      "label": "Habit number 05 with 32 bytes..",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "h06_kkkkkkkkkkkkkkkkkkkk",
+      "label": "Habit number 06 with 32 bytes..",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "h07_kkkkkkkkkkkkkkkkkkkk",
+      "label": "Habit number 07 with 32 bytes..",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "h08_kkkkkkkkkkkkkkkkkkkk",
+      "label": "Habit number 08 with 32 bytes..",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "h09_kkkkkkkkkkkkkkkkkkkk",
+      "label": "Habit number 09 with 32 bytes..",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "alcohol",
+      "label": "Alcohol",
+      "unit": "count",
+      "kind": "bad",
+      "step": 0
+    },
+    {
+      "key": "scrolling",
+      "label": "Scroll",
+      "unit": "minutes",
+      "kind": "bad",
+      "step": 120
+    }
+  ],
+  "weekend_days": [
+    "fri",
+    "sat",
+    "sun"
+  ],
+  "modes": {
+    "weekday": {
+      "budget_minutes": 960,
+      "routine": "short"
+    },
+    "weekend": {
+      "budget_minutes": 90,
+      "routine": "full"
+    },
+    "camping": {
+      "budget_minutes": 1,
+      "routine": "short"
+    }
+  },
+  "goals": [
+    {
+      "habit": "h00_kkkkkkkkkkkkkkkkkkkk",
+      "count": "days",
+      "amounts": {
+        "weekday": 900,
+        "weekend": 60
+      },
+      "days_per_week": 7
+    },
+    {
+      "habit": "h01_kkkkkkkkkkkkkkkkkkkk",
+      "count": "total",
+      "amounts": {
+        "weekday": 60,
+        "weekend": 30
+      }
+    },
+    {
+      "habit": "h02_kkkkkkkkkkkkkkkkkkkk",
+      "count": "days",
+      "amounts": {
+        "camping": 1
+      },
+      "days_per_week": 7
+    },
+    {
+      "signal": "sleep_hours",
+      "count": "days",
+      "amounts": {
+        "weekday": 9,
+        "weekend": 6
+      },
+      "days_per_week": 7
+    }
+  ],
+  "limits": [
+    {
+      "habit": "alcohol",
+      "amounts": {
+        "weekday": 99,
+        "weekend": 0
+      },
+      "days_per_week": 1
+    },
+    {
+      "habit": "scrolling",
+      "amounts": {
+        "weekday": 1440,
+        "weekend": 0,
+        "camping": 0
+      },
+      "days_per_week": 7
+    }
+  ],
+  "consistency": {
+    "window_days": 28,
+    "weeks": 4
+  }
+}

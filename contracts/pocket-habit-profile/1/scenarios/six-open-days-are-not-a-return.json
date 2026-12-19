@@ -1,0 +1,112 @@
+{
+  "title": "A profile six days old, done for the first time today",
+  "shows": "C8 as Loop 028 ruled it on 2026-12-18: « returned » needs at least seven open days in the 28 days before today, with no done day among the seven nearest. Here the profile has been in use for six days, none of them done, and today is done. Three open days and more: the goal is « building », not « starting ». Six open days behind are too few to come back from: « returned » is not said. The first engine of Loop 026 said it; the rule's owner decided otherwise.",
+  "profile": "examples/valid/camping-only.json",
+  "in_use_since": "2027-06-17",
+  "today": "2027-06-23",
+  "days": [
+    {
+      "date": "2027-06-23",
+      "values": {
+        "exercise": 30
+      }
+    }
+  ],
+  "expected": {
+    "date": "2027-06-23",
+    "mode": "weekend",
+    "budget": {
+      "budget_minutes": 90,
+      "planned_minutes": 30,
+      "logged_minutes": 30
+    },
+    "showed_up": {
+      "days_7": 1,
+      "days_28": 1
+    },
+    "targets": [
+      {
+        "kind": "goal",
+        "habit": "reading",
+        "count": "days",
+        "today": {
+          "open": false,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 0,
+          "needed_days": 0,
+          "done_days": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 0,
+          "done_days": 0
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "paused",
+        "returned": false
+      },
+      {
+        "kind": "goal",
+        "habit": "exercise",
+        "count": "total",
+        "today": {
+          "open": true,
+          "amount": 30,
+          "noted": true,
+          "value": 30,
+          "done": true
+        },
+        "week": {
+          "open_days": 7,
+          "target": 210,
+          "done": 30,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 7,
+          "done_days": 1,
+          "done": 30,
+          "target": 210
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "building",
+        "returned": false
+      },
+      {
+        "kind": "limit",
+        "habit": "scrolling",
+        "count": "days",
+        "today": {
+          "open": false,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 0,
+          "needed_days": 0,
+          "done_days": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 0,
+          "done_days": 0
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "paused",
+        "returned": false
+      }
+    ]
+  }
+}

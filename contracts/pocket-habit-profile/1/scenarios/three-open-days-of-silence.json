@@ -1,0 +1,129 @@
+{
+  "title": "Back from four days away, three days at home with no entry",
+  "shows": "C7.3 at its edge: exactly three open days among the seven before today, none of them noted, and nothing noted today: « quiet ». Reading, open in camping only, had its four open days last week and has none this week: « paused », and last week is one of its four although the week before, with no open day, is not (C5).",
+  "profile": "examples/valid/camping-only.json",
+  "in_use_since": "2027-06-07",
+  "today": "2027-06-23",
+  "camping": [
+    {
+      "from": "2027-06-16",
+      "to": "2027-06-19"
+    }
+  ],
+  "days": [
+    {
+      "date": "2027-06-07",
+      "values": {
+        "exercise": 30
+      }
+    },
+    {
+      "date": "2027-06-08",
+      "values": {
+        "exercise": 30
+      }
+    },
+    {
+      "date": "2027-06-10",
+      "values": {
+        "exercise": 45
+      }
+    }
+  ],
+  "expected": {
+    "date": "2027-06-23",
+    "mode": "weekend",
+    "budget": {
+      "budget_minutes": 90,
+      "planned_minutes": 30,
+      "logged_minutes": 0
+    },
+    "showed_up": {
+      "days_7": 0,
+      "days_28": 3
+    },
+    "targets": [
+      {
+        "kind": "goal",
+        "habit": "reading",
+        "count": "days",
+        "today": {
+          "open": false,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 0,
+          "needed_days": 0,
+          "done_days": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 4,
+          "done_days": 0
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 1
+        },
+        "state": "paused",
+        "returned": false
+      },
+      {
+        "kind": "goal",
+        "habit": "exercise",
+        "count": "total",
+        "today": {
+          "open": true,
+          "amount": 30,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 7,
+          "target": 210,
+          "done": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 12,
+          "done_days": 3,
+          "done": 105,
+          "target": 360
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 2
+        },
+        "state": "quiet",
+        "returned": false
+      },
+      {
+        "kind": "limit",
+        "habit": "scrolling",
+        "count": "days",
+        "today": {
+          "open": false,
+          "noted": false,
+          "done": false
+        },
+        "week": {
+          "open_days": 0,
+          "needed_days": 0,
+          "done_days": 0,
+          "reached": false
+        },
+        "rhythm": {
+          "open_days": 0,
+          "done_days": 0
+        },
+        "weeks_kept": {
+          "kept": 0,
+          "of": 0
+        },
+        "state": "paused",
+        "returned": false
+      }
+    ]
+  }
+}

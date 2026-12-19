@@ -1,0 +1,575 @@
+{
+ "schema": "pocket-brain-reader-mcp-fixture/1",
+ "name": "Reading the notebook with the read permission",
+ "about": "The four notebook tools with the `read` permission. Pocket Habit notes are health data: without the `habits` permission they are not listed, not found by a search and not read. Two answers here carry a known defect of the wording (see contract.json, known_defects), so only isError is fixed.",
+ "group": "data",
+ "clock": "2026-12-17T09:05",
+ "card": {
+  "Inbox/idea.md": "An idea, not sorted yet.\n",
+  "Projects/pocket-brain.md": "---\ntitle: \"Pocket Brain\"\ntags: [esp32, mcp]\n---\nA notebook on the X4 Pro e-ink reader with an MCP server for coding agents.\n",
+  "Areas/garden.md": "# Garden\nWater the tomatoes every morning.\n",
+  "Resources/esp32.md": "ESP32-S3 has 8 MB of PSRAM on the X4 Pro.\n",
+  "Areas/Habits/config/habits-2026-12-15-0900.md": "---\ntitle: Habits to track\ntype: habit-config\ndate: 2026-12-15\ntime: \"09:00\"\nhabits: [reading, exercise, family, alcohol]\nlabels: [Reading, Exercise, Family, Alcohol]\nunits: [minutes, minutes, yes/no, count]\nkinds: [good, good, good, bad]\nsteps: [10, 10, 0, 0]\ntags: [habits]\n---\n# Habits to track\n\n- Reading (`reading`): minutes, one tap adds 10 min\n- Exercise (`exercise`): minutes, one tap adds 10 min\n- Family (`family`): yes/no\n- Alcohol (`alcohol`): count, to watch\n\nThe newest note in this folder is the one in use.\n",
+  "Areas/Habits/2026-12/2026-12-16-0705.md": "---\ntitle: Check-in 2026-12-16 07:05\ntype: checkin\ndate: 2026-12-16\ntime: \"07:05\"\nenergy: 7\nrecovery: 6\ncomfort: 8\nmotivation: 5\ncalm: 7\ntags: [checkin, habits]\n---\n# Check-in 2026-12-16 07:05\n\n- Sleep quality: 6/10\n- Energy: 7/10\n- Mood: not recorded\n- Body: 8/10\n- Calm: 7/10\n- Motivation: 5/10\n\nReadiness: 62/100 (5 of 6 recorded). Subjective, not a medical measure.\n",
+  "Areas/Habits/2026-12/2026-12-16-day.md": "---\ntitle: Day 2026-12-16\ntype: habit-day\ndate: 2026-12-16\ntime: \"21:04\"\nsleep_hours: 7\npain_place: none\npain: 0\npriority: reading\nkept: 2\nday: 7\nevening: yes\nreading: 30\nexercise: 20\nfamily: 1\nalcohol: 0\nsessions: [reading 2000 30 0]\nsource: device\ntags: [habits, day]\n---\n# Day 2026-12-16\n\n- Sleep: 7 h\n- Priority of the day: Reading (kept: yes)\n- Satisfied with the day: 7/10\n\n## Habits\n\n- Reading: 30 min\n- Exercise: 20 min\n- Family: yes\n- Alcohol: 0\n\n## Sessions\n\n- 20:00 Reading, 30 min\n",
+  "Areas/Habits/2026-12/2026-12-17-0710.md": "---\ntitle: Check-in 2026-12-17 07:10\ntype: checkin\ndate: 2026-12-17\ntime: \"07:10\"\nenergy: 6\nrecovery: 8\nmood: 7\ntags: [checkin, habits]\n---\n# Check-in 2026-12-17 07:10\n\n- Sleep quality: 8/10\n- Energy: 6/10\n- Mood: 7/10\n- Body: not recorded\n- Calm: not recorded\n- Motivation: not recorded\n\nReadiness: 67/100 (3 of 6 recorded). Subjective, not a medical measure.\n",
+  "Areas/Habits/profiles/profile-2026-12-15-0900.json": "{\"format\":\"pocket-habit-profile/1\",\"id\":\"example\",\"name\":{\"en\":\"Example\",\"fr\":\"Exemple\"},\"summary\":{\"en\":\"Read a little on most days.\",\"fr\":\"Lire un peu presque tous les jours.\"},\"habits\":[{\"key\":\"reading\",\"label\":\"Reading\",\"unit\":\"minutes\",\"kind\":\"good\",\"step\":10},{\"key\":\"exercise\",\"label\":\"Exercise\",\"unit\":\"minutes\",\"kind\":\"good\",\"step\":10},{\"key\":\"family\",\"label\":\"Family\",\"unit\":\"yes/no\",\"kind\":\"good\",\"step\":0},{\"key\":\"alcohol\",\"label\":\"Alcohol\",\"unit\":\"count\",\"kind\":\"bad\",\"step\":0}],\"weekend_days\":[\"sat\",\"sun\"],\"modes\":{\"weekday\":{\"budget_minutes\":30,\"routine\":\"full\"},\"weekend\":{\"budget_minutes\":60,\"routine\":\"full\"},\"camping\":{\"budget_minutes\":30,\"routine\":\"short\"}},\"goals\":[{\"habit\":\"reading\",\"count\":\"days\",\"amounts\":{\"weekday\":20,\"weekend\":30,\"camping\":20},\"days_per_week\":5}],\"limits\":[{\"habit\":\"alcohol\",\"amounts\":{\"weekday\":0,\"weekend\":2},\"days_per_week\":5}],\"consistency\":{\"window_days\":28,\"weeks\":4}}\n"
+ },
+ "steps": [
+  {
+   "note": "the owner opens pairing; the client sends the code",
+   "device": [
+    "pair"
+   ],
+   "request": {
+    "method": "POST",
+    "path": "/pair",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "code": "{{code}}",
+     "client_name": "Pocket Hub",
+     "scopes": [
+      "read"
+     ]
+    }
+   },
+   "response": {
+    "status": 202,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "poll": "/pair/{{request}}",
+     "request_id": "{{request}}",
+     "status": "pending"
+    }
+   }
+  },
+  {
+   "note": "while the owner has not answered: pending, and no token",
+   "request": {
+    "method": "GET",
+    "path": "/pair/{{request}}"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "status": "pending",
+     "$absent": [
+      "token",
+      "token_id"
+     ]
+    }
+   }
+  },
+  {
+   "note": "the owner approves; the token comes once",
+   "device": [
+    "approve"
+   ],
+   "request": {
+    "method": "GET",
+    "path": "/pair/{{request}}"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "mcp_url": "https://{{any}}/mcp",
+     "scopes": "read",
+     "status": "approved",
+     "token": "{{read_token}}",
+     "token_id": "{{read_token_id}}"
+    }
+   }
+  },
+  {
+   "note": "the places",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_list_places",
+      "arguments": {}
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 1,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "PARA places on the card:\n- Inbox/\n- Projects/\n- Areas/\n- Resources/\n- Archives/",
+        "type": "text"
+       }
+      ],
+      "isError": false,
+      "structuredContent": {
+       "places": [
+        {
+         "folder": "Inbox"
+        },
+        {
+         "folder": "Projects"
+        },
+        {
+         "folder": "Areas"
+        },
+        {
+         "folder": "Resources"
+        },
+        {
+         "folder": "Archives"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "note": "every note the token may see",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_list_notes",
+      "arguments": {}
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 2,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "Areas/garden.md\nInbox/idea.md\nProjects/pocket-brain.md\nResources/esp32.md\n",
+        "type": "text"
+       }
+      ],
+      "isError": false,
+      "structuredContent": {
+       "notes": [
+        {
+         "path": "Areas/garden.md",
+         "size": 43
+        },
+        {
+         "path": "Inbox/idea.md",
+         "size": 25
+        },
+        {
+         "path": "Projects/pocket-brain.md",
+         "size": 125
+        },
+        {
+         "path": "Resources/esp32.md",
+         "size": 42
+        }
+       ],
+       "truncated": false
+      }
+     }
+    }
+   }
+  },
+  {
+   "note": "one folder",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_list_notes",
+      "arguments": {
+       "folder": "Areas"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 3,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "Areas/garden.md\n",
+        "type": "text"
+       }
+      ],
+      "isError": false,
+      "structuredContent": {
+       "notes": [
+        {
+         "path": "Areas/garden.md",
+         "size": 43
+        }
+       ],
+       "truncated": false
+      }
+     }
+    }
+   }
+  },
+  {
+   "note": "a note",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 4,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_read_note",
+      "arguments": {
+       "path": "Projects/pocket-brain.md"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 4,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "---\ntitle: \"Pocket Brain\"\ntags: [esp32, mcp]\n---\nA notebook on the X4 Pro e-ink reader with an MCP server for coding agents.\n",
+        "type": "text"
+       }
+      ],
+      "isError": false
+     }
+    }
+   }
+  },
+  {
+   "note": "a search",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 5,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_memory_search",
+      "arguments": {
+       "query": "tomatoes"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 5,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "{{any}}",
+        "type": "text"
+       }
+      ],
+      "isError": false,
+      "structuredContent": {
+       "results": [
+        {
+         "excerpt": "# Garden Water the tomatoes every morning. ",
+         "path": "Areas/garden.md",
+         "title": "garden"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "note": "a note that is not there",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 6,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_read_note",
+      "arguments": {
+       "path": "Projects/none.md"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 6,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "note not found",
+        "type": "text"
+       }
+      ],
+      "isError": true
+     }
+    }
+   }
+  },
+  {
+   "note": "a path outside the notebook",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 7,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_read_note",
+      "arguments": {
+       "path": "../tokens.json"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 7,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "invalid note path: path must not contain '.' or '..'",
+        "type": "text"
+       }
+      ],
+      "isError": true
+     }
+    }
+   }
+  },
+  {
+   "note": "a habit note, without the habits permission",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 8,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_read_note",
+      "arguments": {
+       "path": "Areas/Habits/2026-12/2026-12-16-day.md"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 8,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "this note needs the habits permission, granted on the device at pairing",
+        "type": "text"
+       }
+      ],
+      "isError": true
+     }
+    }
+   }
+  },
+  {
+   "note": "a search for a habit word finds nothing",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 9,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_memory_search",
+      "arguments": {
+       "query": "readiness"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 9,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "No note matches.",
+        "type": "text"
+       }
+      ],
+      "isError": false,
+      "structuredContent": {
+       "results": []
+      }
+     }
+    }
+   }
+  },
+  {
+   "note": "a habit tool, without the habits permission",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 10,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_habit_summary",
+      "arguments": {
+       "days": 3,
+       "until": "2026-12-17"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 10,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "{{any}}",
+        "type": "text"
+       }
+      ],
+      "isError": true
+     }
+    }
+   }
+  }
+ ]
+}

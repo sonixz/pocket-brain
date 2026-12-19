@@ -1,0 +1,230 @@
+{
+  "schemaVersion": "loop0.report/1",
+  "projectId": "pocket-brain",
+  "loopId": "loop-026",
+  "summary": "An architecture loop on the owner's mandate of 2026-12-18 and its addition, done on a computer only. (1) The reader's MCP server was audited in its code and written down as real or planned: HTTPS only on port 8765 with a self-signed key the client pins (there is no HTTP), pairing approved on the reader, three permissions, nine tools of which six only read, one connection at a time, up only while the Pocket Brain screen is open. It is a contract (contracts/reader-mcp/1) replayed against the simulator in make e2e. (2) A configurable Pocket Habit was designed: a profile file pocket-habit-profile/1 with a schema, 85 examples and 10 scenarios worked out by hand; a judge, an engine and the choice of the profile in use on a card were prototyped in a host library outside the firmware. Loop 028's presets and scenarios are reached with no difference, after that stream ruled one reading against this engine (« returned » needs seven open days behind) and the engine was changed. No firmware reads a profile. The firmware built from this branch is the same image as Loop 022a. Nothing was sent to a reader, flashed, merged or published. D-090 to D-097 are proposed or assumed; only the direction of D-092 (read-only first, writes only on approval) is the owner's. Not run: anything on a reader, the contract against a real reader, mDNS, the engine's memory on an ESP32.",
+  "delivered": [
+    "docs/reader-mcp.md: the audit of the reader's MCP server, each fact marked measured on a reader (RC5), established on a computer, read in the code, never run on a reader, or planned; four known defects a client must live with; what Pocket Hub's first version does.",
+    "contracts/reader-mcp/1: contract.json (transport, endpoints, pairing with its polling rule, permissions, limits, nine tools, the allow-list of six read-only tools, nine connection states, known defects, planned-not-built) and six recorded exchanges (73 requests).",
+    "test/e2e/reader_mcp_contract.py and .sh: a standard-library probe that replays the contract over HTTPS with the pin checked; it calls no writing tool unless asked, refuses plain HTTP and any address outside this computer, and never prints a token. Part of make e2e.",
+    "tools/pbsim: the simulator now registers the three Pocket Habit tools (it offered six of the nine), so the contract can be replayed on it.",
+    "contracts/pocket-habit-profile/1: schema.json, 9 valid and 76 refused examples with expected.json (15 refusal codes; what the schema alone says for each), 10 scenarios with every expected number written by hand, README with one table of limits.",
+    "lib/pb_profile (host library, not copied by firmware/build.sh): the judge (check_profile), the engine (compute_standing from the reader's own HabitHistory or from pb_habit_summary's answer), the choice of the profile in use on a card (select_profile), the habit list for pb_habit_setup.",
+    "tools/pbprofile: a read-only command-line tool (check, habits, standing, scenario, contract, presets, today, card); tools/pbprofile/check_schema.py: a second, independent judge for what a schema can say, refusing any keyword it does not know.",
+    "docs/pocket-habit-engine.md: what RC6 really has, the profile, the rules on the card, interpreting offline, sync in three stages, MCP exposure, compatibility, limits, how far the tests can be trusted, open points; three Mermaid diagrams, linted.",
+    "docs/hub-reader-interface-needs.md: what the Hub's MCP section and the profile builder must be able to show, the limits a form must enforce, and what must never be shown as real.",
+    "DECISIONS.md D-090 to D-097 with their true status; STATUS.md, loops/TRACKER.md, BACKLOG.md item 18, ARCHITECTURE.md and docs/development.md rows; devlog/loop-026.html.",
+    "Coordination: answers to the Hub stream on pairing, revocation and the tool list; the UX stream ran its own judge and this loop's validator on each other's files (its message of 2026-12-18); Loop 028's stream ran this loop's tool on its files, then settled the two readings left open (its commit 3cc420c): one changed this engine, one confirmed it."
+  ],
+  "changedFiles": [
+    ".gitattributes",
+    "ARCHITECTURE.md",
+    "BACKLOG.md",
+    "DECISIONS.md",
+    "Makefile",
+    "STATUS.md",
+    "contracts/pocket-habit-profile/1/README.md",
+    "contracts/pocket-habit-profile/1/examples/invalid/ (76 files)",
+    "contracts/pocket-habit-profile/1/examples/valid/ (9 files)",
+    "contracts/pocket-habit-profile/1/expected.json",
+    "contracts/pocket-habit-profile/1/scenarios/ (10 files)",
+    "contracts/pocket-habit-profile/1/schema.json",
+    "contracts/reader-mcp/1/README.md",
+    "contracts/reader-mcp/1/contract.json",
+    "contracts/reader-mcp/1/fixtures/ (6 files)",
+    "devlog/index.html",
+    "devlog/loop-026.html",
+    "docs/development.md",
+    "docs/hub-reader-interface-needs.md",
+    "docs/pocket-habit-engine.md",
+    "docs/reader-mcp.md",
+    "docs/web-portal-api.md",
+    "lib/pb_profile/include/pb/profile/engine.hpp",
+    "lib/pb_profile/include/pb/profile/profile.hpp",
+    "lib/pb_profile/include/pb/profile/store.hpp",
+    "lib/pb_profile/src/engine.cpp",
+    "lib/pb_profile/src/profile.cpp",
+    "lib/pb_profile/src/store.cpp",
+    "loops/026-mission.md",
+    "loops/026-report.json",
+    "loops/TRACKER.md",
+    "test/e2e/reader_mcp_contract.py",
+    "test/e2e/reader_mcp_contract.sh",
+    "test/host/test_profile.cpp",
+    "test/tools/test_check_schema.py",
+    "test/tools/test_reader_mcp_contract.py",
+    "tools/pbprofile/check_schema.py",
+    "tools/pbprofile/pbprofile.cpp",
+    "tools/pbsim/pbsim.cpp"
+  ],
+  "decisions": [
+    "No decision of this loop is approved. D-090 to D-096 are proposed, D-097 is assumed. The direction of D-092 is the owner's own words (« Prévoir read-only initial, écritures seulement sur approbation »); its details are proposed.",
+    "D-090 (proposed): Pocket Hub's own process is the reader's MCP client over HTTPS with the reader's key pinned; its page never calls the reader.",
+    "D-091 (proposed): the reader is found by an address the owner gives and recognised by its pin; mDNS is a help, never a proof.",
+    "D-092 (direction: the owner; details proposed): read-only first; the Hub asks for read, and for habits only when the owner ticks it, never for write; any write needs a separate approval.",
+    "D-093 (proposed): a profile is one strict JSON file, pocket-habit-profile/1, at most 8,192 bytes, identified by the SHA-256 of its bytes.",
+    "D-094 (proposed; changed during the loop): write-once files Areas/Habits/profiles/profile-YYYY-MM-DD-hhmm.json, the newest valid one in use. The mission's draft numbered them (profile-rNNNNNN.json); a dated name needs no counter and gives the first day in use that Loop 028's rule C9 needs.",
+    "D-095 (proposed): the reader is the judge of a profile; the Hub reaches the same verdicts on shared examples. The schema alone is not enough: 28 of the 76 refused examples pass it.",
+    "D-096 (proposed): sync in stages; stage 0 needs no firmware and no write; stages 1 and 2 are a design.",
+    "D-097 (assumed): the prototype stays outside the firmware; the RC6 image does not change.",
+    "Readings settled with Loop 028's stream on 2026-12-18 (a peer session, not the owner): « returned » needs at least seven open days behind, where this engine said it from one, and the engine follows; days noted before a profile's first day in use count; no count needs more than the reader's 90 days. Still this loop's own choice: a file dated after today is not in use yet. The rules themselves are not approved by the owner.",
+    "D-051, D-052, D-053, D-055 and D-056 are still not approved; nothing in this loop records them otherwise."
+  ],
+  "tests": [
+    {
+      "command": "make format-check",
+      "result": "passed",
+      "notes": "clang-format 19.1.7; the new sources are in the list."
+    },
+    {
+      "command": "make lint",
+      "result": "passed",
+      "notes": "Syntax-only compiles with -Werror and the project's warnings; a third one for the profile sources and their tool."
+    },
+    {
+      "command": "make tidy",
+      "result": "passed",
+      "notes": "clang-tidy on the project's 33 files, then on the four profile sources, exit 0; the profile sources were analysed again after the last change to the engine, exit 0. Its first run on the new code found 8 problems the tests had not: 4 accesses to an optional not checked on that path, 3 wasteful string joins, 1 sscanf. All corrected."
+    },
+    {
+      "command": "make test (g++ 13, C++17, ASan and UBSan)",
+      "result": "passed",
+      "notes": "16,647 checks, 0 failures: test_core 55, test_mcp 215, test_memory 257, test_tls 49, test_ui 178, test_portal 911, test_hal_note_store 152, test_profile 14,830. Python: test_flashimg 8, test_pbexchange 19, test_embed_page 12, test_reader_mcp_contract 21, test_check_schema 25, all OK. The portal page's logic: 18 tests with Node 20."
+    },
+    {
+      "command": "build/host/pbprofile contract contracts/pocket-habit-profile/1 (in make test)",
+      "result": "passed",
+      "notes": "85 profiles judged, 10 scenarios computed, 0 differences. Every verdict and every expected number was written by hand before the judge or the engine ran; the tenth scenario was written after Loop 028 ruled C8, and the engine of the commit before (fef77b6) differs from it on that one field."
+    },
+    {
+      "command": "python3 -I tools/pbprofile/check_schema.py contracts/pocket-habit-profile/1 (in make test)",
+      "result": "passed",
+      "notes": "85 examples read, 0 differences: the second judge reaches what expected.json says the schema alone must say (12 unreadable, 36 invalid, 28 that the schema lets through, 9 valid)."
+    },
+    {
+      "command": "test_profile: the derived habit list against the reader's own code",
+      "result": "passed",
+      "notes": "For each of the 9 valid examples the habit list passes the firmware's check_habits, and the real pb_habit_setup tool run in memory refuses it to a token without write and, with write, keeps exactly that list. With pb_habit_log and pb_habit_summary run in memory, the engine gives the same answer from the tool's JSON and from the history code directly."
+    },
+    {
+      "command": "test_profile: the profile in use on a card",
+      "result": "passed",
+      "notes": "Each of the 76 refused examples placed as the newest file leaves the earlier profile in use and is named with the contract's code; a file dated after today, two files of one minute, a store that fails, a full folder, a file of another folder; the card is never asked for more than 8,192 bytes; 4,000 damaged copies of a profile never crash the judge. A guard fails if a checkout rewrote the line ends of the example written with a carriage return (shown on a copy)."
+    },
+    {
+      "command": "pbprofile presets on Loop 028's files (copies of commits 23b2db5 and 3cc420c of branch loop-012a, outside this tree)",
+      "result": "passed",
+      "notes": "At 3cc420c: 17 profiles judged, 9 scenarios computed, 0 differences. At 23b2db5: 17 and 7, 0 differences. The engine of fef77b6 differed from 3cc420c on one field (« returned » in reader-first-full-day): the rule's owner ruled seven open days at least, and the engine was changed. Inside make test on this branch the line reads « the presets of Loop 028 were NOT run »: its folder is not in this branch."
+    },
+    {
+      "command": "make e2e",
+      "result": "passed",
+      "notes": "« E2E PASS », « PORTAL E2E PASS », « MCP CONTRACT PASS ». The contract against the simulator over pinned HTTPS: as a read-only client 70 matched, 0 failed, 3 skipped (the writes); with the writes sent on purpose 73 matched, 0 failed (the server refuses the three); a wrong pin stops with exit 3 and no request in the server's log; plain http and an address outside this computer are refused by the probe. Run here before the last change to lib/pb_profile, which the simulator does not link; CI ran it again on the last commit."
+    },
+    {
+      "command": "Deliberate faults in the probe and the contract (first part of the loop)",
+      "result": "passed",
+      "notes": "9 changes to the server's behaviour or to the contract, 9 make the probe or its tests fail."
+    },
+    {
+      "command": "Deliberate faults in lib/pb_profile, each built under ASan and UBSan and run against the contract, Loop 028's files and test_profile",
+      "result": "passed",
+      "notes": "On the library as committed: 148 faults, 148 caught (judge 64, engine 72, choice of the profile in use 12). Earlier runs did not pass and each led to a change: 114 faults with the examples alone, 87 caught, 24 missed, 3 that did not compile; 129, 127 caught; 134, 133 caught and 1 not applied; 146, 144 caught (one check written twice in the code, removed; one limit nothing tested, now tested); 146 of 146; then, after the rule on « returned » changed, 149, 148 caught (the survivor removed a condition the new rule had made useless; it was taken out of the code and the property is tested). Loop 028's files in these runs are the copy of 23b2db5."
+    },
+    {
+      "command": "The tool as the documents give it: build/host/pbprofile check, contract, today; check_schema.py",
+      "result": "passed",
+      "notes": "Built at the default place with make, then run word for word as docs/development.md and the contract's README write them: a valid file (exit 0), refused files with a code, a field and a sentence (exit 1), a card folder with made-up notes (the profile in use, 4 notes read, the day's numbers as worked out by hand), the day before the profile (« no profile is in use », exit 1). Transcripts in the devlog."
+    },
+    {
+      "command": "bash firmware/build.sh <fresh folder> (compile only)",
+      "result": "passed",
+      "notes": "Exit 0, no warning. firmware.bin 5,846,832 bytes, SHA-256 c1943c598e3c8dce59559b7487b4b2b52f81660c71ae8cd9ee82f4ed75b9d5b2: the image of Loop 022a, byte for byte. Nothing was uploaded. Built before the last change to lib/pb_profile, which the firmware build does not copy; CI built it twice more to the same digest."
+    },
+    {
+      "command": "git diff 4717fea -- hub firmware lib/pb_core lib/pb_mcp lib/pb_memory lib/pb_tls lib/pb_ui lib/pb_portal third_party",
+      "result": "passed",
+      "notes": "Empty: no file of the Hub, of the firmware or of a library the firmware links was changed. make hub-test on this tree: 249 tests OK, 4 skipped."
+    },
+    {
+      "command": "Mermaid diagrams (loop0 lint)",
+      "result": "passed",
+      "notes": "docs/reader-mcp.md 2 diagrams, docs/pocket-habit-engine.md 3 diagrams: no issue."
+    },
+    {
+      "command": "make scan",
+      "result": "passed",
+      "notes": "604 files clean, the new and untracked files included."
+    },
+    {
+      "command": "make site",
+      "result": "passed",
+      "notes": "Exit 0, 103 files in build/site; devlog/loop-026.html is in it."
+    },
+    {
+      "command": "Memory of the judge and the engine, counted on a 64-bit computer",
+      "result": "passed",
+      "notes": "A counting allocator around the prototype: judging the largest profile (8,192 bytes) peaks near 13.9 KB beyond its text and keeps 1.2 to 3.2 KB; a file too large is refused after 0.35 KB; computing a day stays under 1 KB; the prototype's 90-day history takes 36.7 KB (6 habits) to 101.6 KB (12 habits). These are measurements on a computer, not on the reader."
+    },
+    {
+      "command": "The same memory on 32 bits or on an ESP32",
+      "result": "not_run",
+      "notes": "This computer has no 32-bit libraries, and nothing may run on the reader. The reader's figures are unknown."
+    },
+    {
+      "command": "GitHub Actions on the draft pull request",
+      "result": "passed",
+      "notes": "Run 50435742135 on 68f4fba, the last commit that changes code (pull request #24): 6 jobs of 6 green. In its log: test_profile 14,830 checks with 0 failures, 85 profiles and 10 scenarios with 0 differences, the schema's 85 examples with 0 differences, the contract replayed (70 matched and 3 skipped as a read-only client, 73 matched with the refused writes), « MCP CONTRACT PASS », 604 files clean, and the firmware built twice to c1943c59…b9d5b2. Run 50431673350 on fef77b6 was green too, 6 of 6. Run 50438263040 on 6c5edb6, a commit that changes the report and the devlog only: 5 jobs of 6 at the first attempt. The Hub's job on Ubuntu failed on one test of hub/ (tests.test_mydevice, « every event goes to the journal file »: 1 line counted where 2 were expected), and passed when that job alone was run again on the same code: 6 of 6. Read in the Hub's code, not reproduced: the job is marked done just before its last journal line is written, and the test reads the file in between. The file belongs to the Hub stream, which was told; nothing under hub/ was changed here. The commit that carries this line changes the report and the devlog only; its own run is on the pull request."
+    },
+    {
+      "command": "The contract against a real reader",
+      "result": "not_run",
+      "notes": "Forbidden in this mission: this session sent nothing to the reader. The probe itself refuses any address outside this computer."
+    },
+    {
+      "command": "mDNS (pocketbrain.local) on the owner's network",
+      "result": "not_run",
+      "notes": "Read in the code only."
+    },
+    {
+      "command": "Pocket Hub's client against the contract",
+      "result": "not_run",
+      "notes": "The Hub stream's work (Loop 025). It reported that its client follows the contract; that was not run here."
+    },
+    {
+      "command": "Anything on a reader",
+      "result": "not_run",
+      "notes": "No flash, no serial port, no request. RC6 has never started on a reader; no firmware reads a profile."
+    }
+  ],
+  "blockers": [
+    "No blocker stopped this loop.",
+    "Nothing can be shown on a reader without the owner's separate go; none was asked for or given in this loop.",
+    "No write from Pocket Hub to the reader is approved: the habit list (pb_habit_setup) and any future profile install wait for the owner."
+  ],
+  "remainingWork": [
+    "Owner: approve or adjust D-090 to D-097.",
+    "Owner: may Pocket Hub send a profile's habit list to the reader with pb_habit_setup (a write needing habits and write)? Not approved.",
+    "Owner: should a firmware be built with the two read-only profile tools (stage 1), then the install approved on the reader's screen (stage 2)?",
+    "Owner, with Loop 028's stream: whether « returned » may be said the first time a goal is ever met; where a camping period is stored (its rule M10: every declared period counts).",
+    "Firmware work, each step with its own go: link the judge; compute from the firmware's own HabitHistory (the prototype's 90-day history took 36.7 to 101.6 KB on a 64-bit computer, too much for the reader); measure on the reader; the day's mode; the camping period note; the tools of stages 1 and 2.",
+    "The four known defects of the reader's MCP server are documented, not corrected: no firmware change in this loop.",
+    "Hub stream: one of its tests is intermittent in CI (tests.test_mydevice, the journal file read just after a job ends); it failed once in the four times that job ran on this branch (three runs and one re-run), and was green when run again. Not this loop's to change.",
+    "Carried over from Loop 022a, unchanged: RC6 has never started on a reader; no real MCP client was connected to an RC6 server; the owner's answers on D-051 to D-056.",
+    "Not observed: mDNS on the owner's network; the contract against a real reader; the engine's memory on an ESP32."
+  ],
+  "recommendedNextSteps": [
+    "Owner: read devlog/loop-026.html, then answer on D-090 to D-097 and on the two questions about writes.",
+    "Hub stream: keep replaying its client or mock with test/e2e/reader_mcp_contract.py; UX stream: keep its judge on contracts/pocket-habit-profile/1/expected.json.",
+    "When the owner approves stage 1: a firmware loop that links the judge and adds the two read-only tools, with the memory measured on the reader under the owner's go."
+  ],
+  "reportedAt": "2026-12-18T22:55:00-05:00",
+  "submittedBy": "Claude Code (Fable 5.2), session Pocket Brain — RC6 Portail ESP32 — Agent B AUTO",
+  "cost": {
+    "durationSeconds": null,
+    "inputTokens": null,
+    "outputTokens": null,
+    "usd": null
+  },
+  "notes": "What « established on a computer » means here: run in this session under the project's flags (g++ 13, C++17, ASan and UBSan) or replayed against the simulator, which runs the same server and tool sources as the firmware. It is not a measurement on the reader. RC5 facts marked « measured on a reader » come from the dated records of earlier loops (2026-12-17), not from this session, which sent nothing to the reader. Fixtures and examples hold made-up data only: no note, health value, token or hardware identifier of the owner. One hand-computed number was wrong and was corrected against the rule (a 28-day window started one day early). One reading of this loop was overruled by the stream that owns the rules, after the first push: the engine of fef77b6 says « returned » from one open day behind; the rule asks for seven. The deliberate-fault runs are reported with their misses: 114 faults (87 caught, 24 missed, 3 that did not compile), 129 (127 caught), 134 (133 caught, 1 not applied), 146 (144 caught), 146 (146 caught), 149 after the rule on « returned » changed (148 caught), then 148 of 148 on the code as committed. The 32-bit build of the prototype could not be made on this computer (no 32-bit libraries), so its memory was counted on 64 bits only. The first push of the profile examples (83fc0fb) had lost one carriage return: git rewrote the line ends of the example that is about them. The tests still passed, which is why a guard was added; the examples are now stored byte for byte (.gitattributes)."
+}

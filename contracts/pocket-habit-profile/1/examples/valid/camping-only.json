@@ -1,0 +1,109 @@
+{
+  "format": "pocket-habit-profile/1",
+  "id": "camping-only",
+  "name": {
+    "en": "Everyday",
+    "fr": "Quotidien"
+  },
+  "summary": {
+    "en": "Read a little on most days and keep the evenings light.",
+    "fr": "Lire un peu presque tous les jours et garder des soirées légères."
+  },
+  "habits": [
+    {
+      "key": "reading",
+      "label": "Reading",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "exercise",
+      "label": "Exercise",
+      "unit": "minutes",
+      "kind": "good",
+      "step": 10
+    },
+    {
+      "key": "family",
+      "label": "Family",
+      "unit": "yes/no",
+      "kind": "good",
+      "step": 0
+    },
+    {
+      "key": "stretching",
+      "label": "Stretching",
+      "unit": "count",
+      "kind": "good",
+      "step": 0
+    },
+    {
+      "key": "alcohol",
+      "label": "Alcohol",
+      "unit": "count",
+      "kind": "bad",
+      "step": 0
+    },
+    {
+      "key": "scrolling",
+      "label": "Scroll",
+      "unit": "minutes",
+      "kind": "bad",
+      "step": 10
+    }
+  ],
+  "weekend_days": [
+    "mon",
+    "tue",
+    "wed",
+    "thu",
+    "fri",
+    "sat",
+    "sun"
+  ],
+  "modes": {
+    "weekday": {
+      "budget_minutes": 60,
+      "routine": "full"
+    },
+    "weekend": {
+      "budget_minutes": 90,
+      "routine": "full"
+    },
+    "camping": {
+      "budget_minutes": 30,
+      "routine": "short"
+    }
+  },
+  "goals": [
+    {
+      "habit": "reading",
+      "count": "days",
+      "amounts": {
+        "camping": 30
+      },
+      "days_per_week": 7
+    },
+    {
+      "habit": "exercise",
+      "count": "total",
+      "amounts": {
+        "weekend": 30
+      }
+    }
+  ],
+  "limits": [
+    {
+      "habit": "scrolling",
+      "amounts": {
+        "weekday": 10
+      },
+      "days_per_week": 7
+    }
+  ],
+  "consistency": {
+    "window_days": 28,
+    "weeks": 4
+  }
+}

@@ -4,3 +4,6 @@
 *.bin binary
 *.ttf binary
 *.gz binary
+# A profile is identified by the SHA-256 of its bytes, and some examples are about
+# those bytes (a carriage return, a byte-order mark): never rewrite their line ends.
+contracts/pocket-habit-profile/1/examples/** -text

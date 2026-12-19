@@ -1,0 +1,215 @@
+{
+ "schema": "pocket-brain-reader-mcp-fixture/1",
+ "name": "Before any pairing: discovery, and what is refused",
+ "about": "What any program on the network gets without a token. The discovery document holds no secret; its pin must be the key the server really presents. A request that carries an Origin header, as every web page's request does, is refused: a page cannot be the client.",
+ "group": "protocol",
+ "card": {
+  "Inbox/idea.md": "An idea, not sorted yet.\n",
+  "Projects/pocket-brain.md": "---\ntitle: \"Pocket Brain\"\ntags: [esp32, mcp]\n---\nA notebook on the X4 Pro e-ink reader with an MCP server for coding agents.\n",
+  "Areas/garden.md": "# Garden\nWater the tomatoes every morning.\n",
+  "Resources/esp32.md": "ESP32-S3 has 8 MB of PSRAM on the X4 Pro.\n"
+ },
+ "steps": [
+  {
+   "note": "discovery, no secret in it",
+   "request": {
+    "method": "GET",
+    "path": "/.well-known/pocket-brain"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "auth": "bearer token from device-confirmed pairing",
+     "mcp_endpoint": "/mcp",
+     "mcp_protocol_versions": [
+      "2026-07-28",
+      "2025-11-25",
+      "2025-06-18"
+     ],
+     "name": "Pocket Brain",
+     "pair_endpoint": "/pair",
+     "pairing_open": false,
+     "scheme": "https",
+     "tls_pin": "sha256//{{pin}}"
+    }
+   }
+  },
+  {
+   "note": "no token",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "tools/list"
+    }
+   },
+   "response": {
+    "status": 401,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json",
+     "www-authenticate": "Bearer realm=\"pocket-brain\""
+    },
+    "body": {
+     "error": "unauthorized",
+     "message": "Missing or invalid bearer token. To pair this agent: on the device choose Pocket Brain > Pair agent, then POST /pair with the code shown in the QR code. See GET /.well-known/pocket-brain."
+    }
+   }
+  },
+  {
+   "note": "a token the reader never gave",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer pbx_not_a_token"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "tools/list"
+    }
+   },
+   "response": {
+    "status": 401,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json",
+     "www-authenticate": "Bearer realm=\"pocket-brain\""
+    },
+    "body": {
+     "error": "unauthorized",
+     "message": "Missing or invalid bearer token. To pair this agent: on the device choose Pocket Brain > Pair agent, then POST /pair with the code shown in the QR code. See GET /.well-known/pocket-brain."
+    }
+   }
+  },
+  {
+   "note": "GET on /mcp: no stream",
+   "request": {
+    "method": "GET",
+    "path": "/mcp"
+   },
+   "response": {
+    "status": 405,
+    "headers": {
+     "allow": "POST",
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": "method_not_allowed",
+     "message": "use POST on /mcp"
+    }
+   }
+  },
+  {
+   "note": "an unknown path",
+   "request": {
+    "method": "GET",
+    "path": "/status"
+   },
+   "response": {
+    "status": 404,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": "not_found",
+     "message": "unknown path"
+    }
+   }
+  },
+  {
+   "note": "pairing asked while the reader shows no code",
+   "request": {
+    "method": "POST",
+    "path": "/pair",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "code": "AAAAAAAA",
+     "client_name": "Pocket Hub",
+     "scopes": [
+      "read"
+     ]
+    }
+   },
+   "response": {
+    "status": 409,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": "pairing_refused",
+     "message": "pairing is not open: choose Pair agent on the device first"
+    }
+   }
+  },
+  {
+   "note": "a request that says it comes from a web page",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "origin": "http://127.0.0.1:8770"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "tools/list"
+    }
+   },
+   "response": {
+    "status": 403,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": "forbidden_origin",
+     "message": "requests from this browser origin are refused"
+    }
+   }
+  },
+  {
+   "note": "a body over 64 KB",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream"
+    },
+    "body_fill": 65537
+   },
+   "response": {
+    "status": 413,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": "too_large",
+     "message": "request body is larger than 64 KB"
+    }
+   }
+  }
+ ]
+}

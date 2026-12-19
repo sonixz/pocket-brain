@@ -248,7 +248,7 @@ One row a day, oldest first, with a row for every day of the range. **A field th
 | `pain_place`, `pain` | `none`, `head`, `back`, `neck`, `joints`, `other`; 0 to 10 |
 | `priority`, `priority_kept` | a habit key or `none`; 0 no, 1 partly, 2 yes |
 | `day_rating` | 1 to 10 |
-| `habits` | value by habit key, in the habit's `unit`: `minutes`, `count` or `yes_no` |
+| `habits` | value by habit key, in the habit's `unit`: `minutes`, `count` or `yes/no` |
 | `sessions` | by habit key, `{count, satisfying}` for timed sessions |
 
 `habits` at the top is the habit list in force (the reader's own, or the one in `Areas/Habits/habits.json`); `kind` is `good` or `bad`.
