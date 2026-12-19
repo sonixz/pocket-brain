@@ -2,7 +2,7 @@
 
 **Integration points only, from the Hub stream (Loop 025).** This branch holds no code of the AI Builder.
 
-The UX stream owns the builder's screens. On the owner's mandate of 2026-12-18 it built the page and a mock backend in its own isolated branch: Loop 027, commit `bbe824f` on `am/pocket-brain-hub-habit-builder`, local, not pushed, not merged, decisions D-080 to D-088 proposed. That work makes no AI call, keeps no real key (it takes only a made-up `demo-` key), and sends nothing to the reader. See `docs/pocket-hub-habit-builder.md` on that branch.
+The UX stream owns the builder's screens. On the owner's mandate of 2026-12-18 it built the page and a mock backend in its own isolated branch: Loop 027, commit `5c40c22` on `am/pocket-brain-hub-habit-builder`, local, not pushed, not merged, decisions D-080 to D-088 proposed. That work makes no AI call, keeps no real key (it takes only a made-up `demo-` key), and sends nothing to the reader. See `docs/pocket-hub-habit-builder.md` on that branch.
 
 This page says where those screens meet what the Hub already has, so neither stream builds it twice. The seams named there:
 

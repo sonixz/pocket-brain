@@ -1129,6 +1129,8 @@ async function runMyCheck(kind) {
   const view = myCheckView(answer);
   if (view) {
     if (view.ready) state.myDeadline = performance.now() + planLifetime(state.rules, answer.expires_at, Date.now()) * 1000;
+    state.myBusy = false;
+    renderMyDevice(); // the checks are on screen before a screen reader hears the verdict
     announce(t(view.verdict, view.params));
   }
   state.myBusy = false;
@@ -1503,6 +1505,7 @@ async function runTakeCheck() {
     state.take = await api("/api/backup/prepare", { device_id: $("take-device").value, outcome: $("take-outcome").value });
     const view = backupCheckView(state.take);
     if (view.ready) state.takeDeadline = performance.now() + planLifetime(state.rules, state.take.expires_at, Date.now()) * 1000;
+    renderTake(); // the checks are on screen before a screen reader hears the verdict
     announce(t(view.verdict, view.params));
   } catch (err) {
     if (!(err instanceof HubError)) throw err;

@@ -42,7 +42,7 @@ What the Hub stream (Loop 025) built in the page, and what the UX stream (« Poc
 
 The Hub stream changed these in Loop 025: `server.py`, `cli.py`, `index.html` (in `#mydev` and the new `#mcp` only), `app.js`, `core.mjs`, `strings.mjs`, `style.css`, `tests/test_web_page.py` (the form count), `tests/test_safety.py`, `tests/test_browser.py`.
 
-The UX stream's Loop 027 (commit `bbe824f`, local, cut from `4717fea`) touches the same files:
+The UX stream's Loop 027 (commit `5c40c22`, local, cut from `4717fea`) touches the same files:
 
 - `server.py`: static entries, refusal codes, a `habit` argument, `/api/habit`, `habit_builder` in the status;
 - `index.html`, `core.mjs`, `strings.mjs` and `app.js`: a seventh section, `#s-habit`;

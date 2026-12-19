@@ -672,6 +672,7 @@ class BrowserTests(unittest.TestCase):
         self.assertTrue(page.locator("#take-job").is_hidden())
         self.server.source.set_scenario("busy")
         page.click("#refresh")
+        self.said(page, "Le Hub répond")  # Refresh's own announcement first, so it cannot replace the verdict's
         page.click("#take-check")
         self.said(page, "Un contrôle ne passe pas. Rien ne peut encore être planifié.")
         self.assertTrue(page.locator("#take-confirm").is_hidden())
