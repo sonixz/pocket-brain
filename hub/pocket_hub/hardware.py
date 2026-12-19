@@ -27,6 +27,7 @@ from typing import Any
 from .devices import Device
 from .esptool_exec import EsptoolExecutor, Runner
 from .operations import BACKUP_MAX_AGE_S, OperationRequest, OperationsService, Refused
+from .reader_ref import ReaderRef
 from .releases import Catalogue
 from .usb import UsbLister
 
@@ -110,7 +111,10 @@ def run_phase(
         found = catalogue.find_image(sha256)
         return catalogue.folder / str(found["tag"]) / "firmware.bin" if found else None
 
-    executor = EsptoolExecutor(runner, esptool, device.port, data_dir, image_for, clock)
+    # Backups taken here say which reader they came from (D-073), so « My device » can restore them.
+    executor = EsptoolExecutor(
+        runner, esptool, device.port, data_dir, image_for, clock, reader_ref=ReaderRef(data_dir).of
+    )
     probe = executor.version()
     if probe.code != 0:
         say(

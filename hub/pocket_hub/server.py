@@ -36,6 +36,7 @@ from .devices import SimulatedSource
 from .firmware import BadRelease
 from .mydevice import MyDevice
 from .operations import OperationRequest, OperationsService, Refused, rules
+from .reader_mcp import ReaderMcp
 from .releases import Catalogue
 from .update import prechecks
 from .usb import UsbLister
@@ -68,6 +69,16 @@ REFUSAL_STATUS = {
     "releases_off": HTTPStatus.NOT_FOUND,
     "hardware_off": HTTPStatus.NOT_FOUND,
     "not_built": HTTPStatus.NOT_IMPLEMENTED,
+    "mcp_off": HTTPStatus.NOT_FOUND,
+    "unknown_action": HTTPStatus.NOT_FOUND,
+    "not_read_only": HTTPStatus.FORBIDDEN,
+    # The reader link (Loop 025): what the owner typed is not usable. Never a 5xx: the Hub itself is fine.
+    "not_on_the_home_network": HTTPStatus.BAD_REQUEST,
+    "not_an_address": HTTPStatus.BAD_REQUEST,
+    "not_a_local_name": HTTPStatus.BAD_REQUEST,
+    "bad_pair_text": HTTPStatus.BAD_REQUEST,
+    "bad_pin": HTTPStatus.BAD_REQUEST,
+    "too_many": HTTPStatus.TOO_MANY_REQUESTS,
 }
 
 
@@ -85,6 +96,7 @@ class HubServer(ThreadingHTTPServer):
         catalogue: Catalogue | None = None,
         backups: BackupFlow | None = None,
         mydevice: MyDevice | None = None,
+        reader_mcp: ReaderMcp | None = None,
     ) -> None:
         self.token = secrets.token_urlsafe(32)
         self.source = source
@@ -97,6 +109,8 @@ class HubServer(ThreadingHTTPServer):
         self.backups = backups
         # « My device » (Loop 024, D-070): the owner's real reader, on the owner's click. None = off.
         self.mydevice = mydevice
+        # « MCP / My device » (Loop 025, D-074): the reader's MCP server over Wi-Fi, read-only. None = off.
+        self.reader_mcp = reader_mcp
         super().__init__((HOST, port), HubHandler)
 
     def server_bind(self) -> None:
@@ -270,6 +284,9 @@ class HubHandler(BaseHTTPRequestHandler):
                 self._json(200, {"job": self._mine().job_json(url.path.rsplit("/", 1)[1])})
             except Refused as err:
                 self._error(REFUSAL_STATUS.get(err.code, HTTPStatus.CONFLICT), err.code, err.message)
+        elif url.path == "/api/mcp":
+            mcp = self.server.reader_mcp
+            self._json(200, mcp.view() if mcp else {"mode": "off"})
         elif url.path == "/api/rules":
             self._json(200, rules())
         elif url.path == "/api/journal":
@@ -313,15 +330,24 @@ class HubHandler(BaseHTTPRequestHandler):
             elif path == "/api/mydevice/forget":
                 self._json(200, self._mine().forget())
             elif path == "/api/mydevice/prepare":
-                kind = data.get("kind")
-                if not isinstance(kind, str):
-                    raise Refused("bad_request", "kind must be a string.")
-                self._json(200, self._mine().prepare(kind))
+                kind, tag, backup = data.get("kind"), data.get("tag", ""), data.get("backup", "")
+                if not all(isinstance(v, str) for v in (kind, tag, backup)):
+                    raise Refused("bad_request", "kind, tag and backup must be strings.")
+                self._json(200, self._mine().prepare(str(kind), str(tag), str(backup)))
+            elif path == "/api/mydevice/writes/open":
+                sentence = data.get("sentence")
+                if not isinstance(sentence, str):
+                    raise Refused("bad_request", "sentence must be a string.")
+                self._json(200, self._mine().open_writes(sentence))
+            elif path == "/api/mydevice/writes/close":
+                self._json(200, self._mine().close_writes())
             elif path == "/api/mydevice/start":
                 plan_id, phrase = data.get("plan_id"), data.get("phrase")
                 if not isinstance(plan_id, str) or not isinstance(phrase, str):
                     raise Refused("bad_request", "plan_id and phrase must be strings.")
                 self._json(202, {"job": self._mine().start(plan_id, phrase).to_json()})
+            elif path.startswith("/api/mcp/"):
+                self._json(200, self._mcp_post(path[len("/api/mcp/") :], data))
             elif path == "/api/releases/download":
                 tag = data.get("tag")
                 if not isinstance(tag, str):
@@ -407,6 +433,49 @@ class HubHandler(BaseHTTPRequestHandler):
             raise Refused("backups_off", "Backups from the page are off in this Hub.")
         return self.server.backups
 
+    def _mcp_post(self, action: str, data: dict[str, Any]) -> dict[str, Any]:
+        mcp = self.server.reader_mcp
+        if mcp is None:
+            raise Refused("mcp_off", "The reader's MCP link is off in this Hub.")
+
+        def text(key: str, default: str = "") -> str:
+            value = data.get(key, default)
+            if not isinstance(value, str):
+                raise Refused("bad_request", f"{key} must be a string.")
+            return value
+
+        if action == "mode":
+            return mcp.set_mode(text("mode"))
+        if action == "configure":
+            port = data.get("port", 8765)
+            if not isinstance(port, int) or isinstance(port, bool):
+                raise Refused("bad_request", "port must be a number.")
+            return mcp.configure(text("pair_text"), text("address"), port, text("pin"))
+        if action == "lookup":
+            return mcp.lookup(text("name", "pocketbrain.local"))
+        if action == "pair":
+            return mcp.pair(text("code"))
+        if action == "poll":
+            return mcp.poll()
+        if action == "test":
+            return mcp.test()
+        if action == "tools":
+            return mcp.list_tools()
+        if action == "call":
+            arguments = data.get("arguments", {})
+            if not isinstance(arguments, dict):
+                raise Refused("bad_request", "arguments must be an object.")
+            return {"answer": mcp.call(text("name"), arguments), "view": mcp.view()}
+        if action == "forget":
+            return mcp.forget()
+        if action == "sim/approve":
+            return mcp.sim_decide(True)
+        if action == "sim/deny":
+            return mcp.sim_decide(False)
+        if action == "sim/new-code":
+            return mcp.sim_new_code()
+        raise Refused("unknown_action", "No such MCP action.")
+
     def _mine(self) -> MyDevice:
         if self.server.mydevice is None:
             raise Refused(
@@ -441,6 +510,7 @@ class HubHandler(BaseHTTPRequestHandler):
             # « on_request »: the real reader is reached only from « My device », on the owner's click.
             "hardware_actions": "on_request" if self._real_on() else "disabled",
             "my_device": self.server.mydevice.state if self.server.mydevice else "off",
+            "reader_mcp": self.server.reader_mcp.mode if self.server.reader_mcp else "off",
             "device_source": "simulated",
             "scenario": self.server.source.scenario,
             "device_count": len(self.server.source.devices()),

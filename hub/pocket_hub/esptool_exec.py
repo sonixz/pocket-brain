@@ -11,12 +11,16 @@ backup     ``flash-id``, ``read-flash 0x0 16MB`` twice into two new files, then 
            SHA-256 must match and the backup must pass ``dump.check_backup``
 flash_app  ``flash-id``, ``write-flash 0x10000 <verified image>``, ``verify-flash``, then restart; the
            image is recomputed just before, and the backup named by the plan is checked again
-restore    not built: refused (it stays a manual procedure, docs/flash-procedure.md §4b)
+restore    ``flash-id``, ``write-flash 0x0 <kept backup>``, ``verify-flash``, then restart; only a backup
+           this Hub kept read-only, that passes its checks, and that was read from this same reader
+           (D-073: a keyed hash of its MAC, see reader_ref.py). Built in Loop 025 (D-072, proposed)
+           for « My device »; the terminal command does not offer it
 =========  ===========================================================================================
 
 What esptool prints is read for the few values the checks need (flash size, manufacturer, device,
 « Hash of data verified », « digest matched ») and then dropped: it carries the chip's MAC address,
-which is never kept, shown or logged.
+which is never kept, shown or logged. When a ``reader_ref`` is given, the MAC is turned into its keyed
+hash at once (reader_ref.py) and only that is kept.
 
 Nothing here runs unless the owner started the Hub's ``hardware`` command with a port, made the
 plan and typed its phrase (cli.py). Tests use a fake runner.
@@ -25,6 +29,7 @@ plan and typed its phrase (cli.py). Tests use a fake runner.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -108,6 +113,8 @@ class EsptoolExecutor:
         data_dir: Path,
         image_for: Callable[[str], Path | None],
         clock: Callable[[], float] = time.time,
+        reader_ref: Callable[[str], str] | None = None,
+        allow_restore: bool = False,
     ) -> None:
         self.runner = runner
         self.esptool = tuple(esptool)
@@ -115,6 +122,10 @@ class EsptoolExecutor:
         self.backups = data_dir / "backups"
         self.image_for = image_for
         self.clock = clock
+        self.reader_ref = reader_ref
+        self.allow_restore = allow_restore and reader_ref is not None  # « My device » only
+        # The keyed hash of the MAC the last flash-id printed (never the MAC); "" when unknown.
+        self.reader_seen = ""
         self.done: list[str] = []
         # Told the name of each esptool command just before it starts (the page shows progress).
         self.on_step: Callable[[str], None] | None = None
@@ -157,8 +168,11 @@ class EsptoolExecutor:
                 return self._backup()
             if kind == "flash_app":
                 return self._flash_app(plan)
+            if kind == "restore" and self.allow_restore:
+                return self._restore(plan)
             return self._stop(
-                "restore_not_built", "Restore is not built into the Hub: follow docs/flash-procedure.md §4b."
+                "restore_not_built",
+                "Restore runs only from « My device », which checks that the backup is this reader's.",
             )
         except OSError as err:
             return self._stop(
@@ -180,6 +194,7 @@ class EsptoolExecutor:
                 "esptool_failed", f"flash-id failed (exit {res.code}): is the reader on {self.port}?"
             )
         found = parse_flash_id(res.output)
+        self.reader_seen = self.reader_ref(res.output) if self.reader_ref is not None else ""
         if found != FLASH_ID:
             shown = ", ".join(f"{k} {v or '?'}" for k, v in found.items())
             return self._stop("wrong_flash", f"The flash id is not the X4 Pro's ({shown}).")
@@ -234,6 +249,8 @@ class EsptoolExecutor:
             "checks": checked["checks"],
             "ok": checked["ok"],
         }
+        if self.reader_seen:
+            record["reader_ref"] = self.reader_seen
         record_path = self.backups / f"{first.stem}.json"
         record_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
         protect(first)
@@ -293,3 +310,55 @@ class EsptoolExecutor:
             "flashed",
             f"Image {req.image_sha256[:12]}… written at {offset} and verified. The reader restarted.",
         )
+
+    def _restore(self, plan: Plan) -> ExecutionResult:
+        """Writes a kept backup back over the whole flash, then verifies it (D-072, D-073)."""
+        req = plan.request
+        record = self.backup_record(req.image_sha256)
+        if record is None or req.backup_sha256 != req.image_sha256:
+            return self._stop("backup_unknown", "The plan names a backup this Hub did not take.")
+        expected = str(record.get("reader_ref", ""))
+        if not expected:
+            return self._stop(
+                "no_reader_ref", "This backup does not say which reader it came from: it cannot be restored."
+            )
+        backup = self.backups / str(record["file"])
+        if os.access(backup, os.W_OK):
+            return self._stop("backup_not_protected", "The backup is no longer read-only: it is not trusted.")
+        checked = check_backup(backup)
+        if not checked["ok"] or checked["sha256"] != req.image_sha256:
+            return self._stop(
+                "backup_check_failed", "The backup file changed or no longer passes its checks."
+            )
+        if file_sha256(backup) != (FLASH_SIZE, req.image_sha256):
+            return self._stop("backup_check_failed", "The backup is not a whole 16 MB copy.")
+        stop = self._flash_id("no-reset-stub")
+        if stop:
+            return stop
+        if not self.reader_seen or not hmac_equal(self.reader_seen, expected):
+            return self._stop(
+                "other_reader", "This backup was read from another reader. Nothing was written."
+            )
+        res = self._step(
+            "write-flash", self._argv("no-reset", "no-reset-stub", "write-flash", *KEEP, "0x0", str(backup))
+        )
+        if res.code != 0 or "Hash of data verified" not in res.output:
+            return self._stop(
+                "write_failed",
+                f"write-flash did not confirm its hash (exit {res.code}). Do not unplug; restore again.",
+            )
+        res = self._step(
+            "verify-flash", self._argv("no-reset", "hard-reset", "verify-flash", *KEEP, "0x0", str(backup))
+        )
+        if res.code != 0 or "digest matched" not in res.output:
+            return self._stop(
+                "verify_failed", f"verify-flash did not match (exit {res.code}). Restore again."
+            )
+        return self._result(
+            "restored",
+            f"Backup {record['file']} written at 0x0 and verified. The reader restarted.",
+        )
+
+
+def hmac_equal(a: str, b: str) -> bool:
+    return hmac.compare_digest(a.encode("ascii"), b.encode("ascii"))

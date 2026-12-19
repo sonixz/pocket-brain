@@ -873,6 +873,62 @@ D-036 to D-039 are left free for the Desktop Hub work stream, which runs in para
 - **Evidence (a computer only):** `tests/test_mydevice.py` (25 tests with a made-up port list and the simulated esptool as runner), `tests/test_safety.py` (`test_the_page_reaches_the_real_reader_only_through_my_device`), three browser tests, `tests/web/core.test.mjs`. **Not shown:** any of it against the real reader.
 - **Who decides:** the owner.
 
+## D-072 · Real writes from « My device » behind a per-launch lock — proposed (2026-12-18); built in Loop 025, **never run on the reader**
+
+- **Context:** the owner asked for restore and RC6 install from the page, « avec garde-fous », without a terminal, and for no write in this loop.
+- **Choice (proposed):** `flash_app` (write at 0x10000, then verify) and `restore` (write the 16 MB at 0x0, then verify) in « My device ».
+  - **The lock.** Both need a write lock the owner opens in the page by typing « write to my reader ». It is closed again at every launch, and checked at the plan and again at the start.
+  - **The checks.** An identify of the same port within 15 minutes. A real backup from this Hub, under 24 h, read-only, passing `check_backup`, of this same reader (D-073). For install, a release verified on this computer.
+  - **The confirmation.** The plan, a « REAL WRITE » warning and the phrase.
+  - **Who may restore.** Only an executor built for « My device » may (`allow_restore`); the terminal cannot.
+- **Alternatives:**
+  - the phrase alone, as for reads: one step from a write on a Hub left open;
+  - a lock in the configuration file: survives restarts, so it is forgotten;
+  - restore from the terminal only: against the owner's « sans terminal ».
+- **Who decides:** the owner. D-069 (rollback) stays open: the path exists but is not authorised to run.
+
+## D-073 · The same reader, without keeping its MAC — proposed (2026-12-18); built in Loop 025
+
+- **Context:** restoring another reader's backup would overwrite this reader's identity, Wi-Fi settings and tokens. The MAC that `flash-id` prints is a hardware identifier the repository must not hold, and the Hub has never kept it.
+- **Choice (proposed):**
+  - **What is kept.** HMAC-SHA-256 of the MAC under a 32-byte random key, made once in `<data>/reader-key` (0600). The backup record keeps only this `reader_ref`.
+  - **What a restore requires.** That the reference equals the identified reader's, compared in constant time, and that it still matches at `flash-id` just before the write.
+  - **What the page sees.** `this_reader` true or false, never the reference.
+- **Alternatives:**
+  - a plain SHA-256 of the MAC: guessable from the small MAC space;
+  - the flash id only: the same for every X4 Pro;
+  - no check: a wrong backup bricks nothing, but it takes another reader's identity.
+- **Consequence:** backups taken before Loop 025 cannot be restored from the page; deleting `reader-key` makes all of them unrestorable (safe side).
+- **Who decides:** the owner. It is a hardware identifier in another form.
+
+## D-074 · Pocket Hub reads the reader's MCP server over the home Wi-Fi, read-only — proposed (2026-12-18); built in Loop 025, tested against a mock and a local HTTPS server only
+
+- **Context:** the owner asked for a « MCP / Mon appareil » section over the LAN (not USB MCP): local address, connection status, token auth, the tool list and read-only queries. They also said not to assume that RC6's MCP server works, and to keep simulated and real apart.
+- **Choice (proposed):**
+  - **One module may open a socket to the reader.** `mcp_link.py` dials private IPv4 addresses only (10/8, 172.16/12, 192.168/16, 169.254/16) or a `.local` name resolving to one.
+  - **Pinned TLS.** The SPKI SHA-256 of the reader's key must match the pin before any byte is sent. The module knows four requests, with a 256 KB answer cap.
+  - **Read scope only.** Pairing asks for `read`, and the owner approves on the reader. The Hub calls the four read tools only, refusing others before any request.
+  - **Simulated by default**, with a mock that keeps the real contract. Every answer is tagged Simulated or Real.
+- **Alternatives:**
+  - USB MCP: refused by the owner;
+  - the page talking to the reader directly: the CSP and the token rule forbid it;
+  - a CA-signed certificate: the reader has none.
+- **Who decides:** the owner. Agent B's questions are in `docs/contracts/hub-reader.md`.
+
+## D-075 · Secrets on this computer: DPAPI on Windows, one entry per secret — proposed (2026-12-18); built in Loop 025
+
+- **Context:** the reader's MCP token, and later an OpenAI key for the AI Builder, must be kept « de façon sécurisée », distinct, never shown or logged. The standard library has no secret store.
+- **Choice (proposed):**
+  - **Where secrets live.** `secret_store.py`, with one file per named secret under `<data>/secrets`. The names are `reader-mcp-token` and `openai-api-key` (reserved).
+  - **Windows.** `CryptProtectData` for the current user, with the name as entropy and no UI. It is reached through `ctypes`, in this module only, and only `crypt32` and `kernel32.LocalFree`.
+  - **Elsewhere.** A 0600 file, which the page calls « not encrypted ».
+  - **The page** sees only whether a secret is set, never its value.
+- **Alternatives:**
+  - the `keyring` package: a dependency;
+  - Windows Credential Manager through ctypes: more native calls for the same protection;
+  - a file encrypted with a passphrase: one more thing to type at each launch.
+- **Who decides:** the owner. Relaxing the `ctypes` ban is a safety rule changed on purpose, held by `test_native_code_only_asks_windows_to_protect`.
+
 ## D-071 · Opening Pocket Hub without a terminal — proposed (2026-12-18), not built
 
 - **Context:** the owner wants an interface without a terminal (Loop 024). The Hub is still started with `python -m pocket_hub serve`, and its address, with this run's key, is printed in that terminal.

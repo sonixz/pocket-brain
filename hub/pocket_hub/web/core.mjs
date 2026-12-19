@@ -93,7 +93,9 @@ export function realOffered(status) {
 export function stripMode(status, realJob) {
   const m = sourceMode(status);
   if (m === "loading" || m === "unknown") return m;
-  if (realJob && realJob.real === true && realJob.state === "running") return "real";
+  if (realJob && realJob.real === true && realJob.state === "running") {
+    return MY_WRITES.includes(realJob.kind) ? "real_write" : "real";
+  }
   return realOffered(status) ? "simulation_real" : "simulation";
 }
 
@@ -296,7 +298,12 @@ export function refusalKey(code) {
     "bad_request", "unknown_operation", "no_device", "port_busy", "bad_image", "backup_required",
     "backup_too_old", "unknown_plan", "plan_expired", "wrong_phrase", "not_confirmed", "device_changed",
     "offline", "unauthorized", "image_not_verified", "job_running", "unknown_job", "backups_off",
-    "releases_off", "hardware_off", "not_built", "port_not_listed",
+    "releases_off", "hardware_off", "not_built", "port_not_listed", "wrong_sentence",
+    // « MCP / My device » (Loop 025)
+    "mcp_off", "wrong_mode", "no_reader", "not_an_address", "not_on_the_home_network", "not_a_local_name",
+    "not_found", "bad_pair_text", "bad_pin", "pairing_refused", "pairing_denied", "pairing_expired",
+    "pairing_ended", "no_pairing", "not_paired", "token_refused", "too_many", "reader_error",
+    "unreachable", "wrong_pin", "not_read_only", "bad_certificate", "too_big",
   ];
   return `refusal.${known.includes(code) ? code : "other"}`;
 }
@@ -582,18 +589,32 @@ export function recordView(record) {
     failed: checks.filter((c) => c && c.ok !== true).map((c) => String(c.id)),
     real: record.real === true,
     simulated: record.real !== true && record.simulated !== false,
+    readerKnown: record.reader_known === true,
+    thisReader: record.this_reader === true,
   };
 }
 
 // --- « My device »: the real reader, on the owner's click (Loop 024) ------------------------------
 
-export const MY_CHECKS = ["port_chosen", "port_listed", "identified", "esptool", "folder_ready", "free_space", "no_job"];
-export const MY_STAGES = { identify: ["flash_id"], backup: ["flash_id", "read_1", "read_2", "checks"] };
-export const MY_KINDS = ["identify", "backup"];
+export const MY_CHECKS = [
+  "writes_open", "port_chosen", "port_listed", "identified", "release", "backup", "same_reader",
+  "esptool", "folder_ready", "free_space", "no_job",
+];
+export const MY_STAGES = {
+  identify: ["flash_id"],
+  backup: ["flash_id", "read_1", "read_2", "checks"],
+  flash_app: ["flash_id", "write", "verify"],
+  restore: ["flash_id", "write", "verify"],
+};
+export const MY_KINDS = ["identify", "backup", "flash_app", "restore"];
+export const MY_WRITES = ["flash_app", "restore"];
+const MY_DONE = { identify: "identified", backup: "backed_up", flash_app: "flashed", restore: "restored" };
 const MY_RESULTS = [
-  "identified", "backed_up", "esptool_failed", "wrong_flash", "read_failed", "reads_differ",
-  "backup_check_failed", "file_exists", "file_error", "no_device", "plan_expired", "device_changed",
-  "unknown_plan", "not_built",
+  "identified", "backed_up", "flashed", "restored", "esptool_failed", "wrong_flash", "read_failed",
+  "reads_differ", "backup_check_failed", "file_exists", "file_error", "no_device", "plan_expired",
+  "device_changed", "unknown_plan", "not_built", "writes_locked", "other_reader", "no_reader_ref",
+  "backup_not_protected", "backup_unknown", "image_not_verified", "image_changed", "write_failed",
+  "verify_failed",
 ];
 
 /** GET /api/mydevice, as the panel shows it. Nothing is offered unless the Hub says « on ». */
@@ -618,6 +639,12 @@ export function myDeviceView(view, conn, nowS) {
     canChoose: on && !running,
     canIdentify: on && usable && !running,
     canBackup: on && usable && fresh && !running,
+    // Writes (Loop 025, D-072): offered only with the lock open, a fresh identify of this reader.
+    writesOpen: on && view.writes_open === true,
+    canWrite: on && usable && fresh && !running && view.writes_open === true && view.identified_reader === true,
+    releases: on && Array.isArray(view.releases)
+      ? view.releases.filter((r) => r && typeof r.tag === "string").map((r) => ({ tag: r.tag, version: String(r.version || "") }))
+      : [],
     hintKey: !on ? "" : !chosen ? "my.hint.choose" : !usable ? "my.hint.not_x4" : !fresh ? "my.hint.identify_first" : "my.hint.ready",
     identifiedMinutes: at > 0 ? Math.max(0, Math.floor((nowS - at) / 60)) : null,
     records: on && Array.isArray(view.records) ? view.records.map(recordView).filter(Boolean) : [],
@@ -639,6 +666,7 @@ export function myCheckView(answer) {
   const failed = checks.filter((c) => !c.ok).length;
   return {
     kind: answer.kind,
+    write: MY_WRITES.includes(answer.kind),
     port: String(answer.port || ""),
     checks,
     ready,
@@ -665,10 +693,82 @@ export function myJobView(job) {
     kind: job.kind,
     port: String(job.port || ""),
     running,
-    ok: job.state === "done" && code === (job.kind === "backup" ? "backed_up" : "identified"),
+    ok: job.state === "done" && code === MY_DONE[job.kind],
+    write: MY_WRITES.includes(job.kind),
     stages,
     resultKey: running ? "" : `my.result.${MY_RESULTS.includes(code) ? code : "other"}`,
     message: result ? String(result.message || "") : "",
     record: result && result.record ? recordView(result.record) : null,
+  };
+}
+
+// --- « MCP / My device »: the reader over Wi-Fi, read-only (Loop 025, D-074) ---------------------
+
+export const MCP_READ_TOOLS = ["pb_list_places", "pb_list_notes", "pb_memory_search", "pb_read_note"];
+const MCP_AUTH = ["accepted", "not_paired", "refused", "unknown"];
+
+/** GET /api/mcp, as the panel shows it. Real only when the Hub says real; never the token. */
+export function mcpView(view, conn) {
+  const live = conn !== "offline" && conn !== "unauthorized";
+  const mode = view && ["simulated", "real"].includes(view.mode) ? view.mode : "off";
+  const on = live && mode !== "off";
+  const real = on && mode === "real" && view.real === true;
+  const paired = on && view.paired === true;
+  const token = paired && view.token && typeof view.token.id === "string"
+    ? { id: view.token.id, scopes: Array.isArray(view.token.scopes) ? view.token.scopes.map(String) : [] }
+    : null;
+  const status = view && view.status && typeof view.status === "object" ? view.status : {};
+  const tools = on && Array.isArray(view.tools)
+    ? view.tools.filter((t) => t && typeof t.name === "string").map((t) => ({
+        name: t.name,
+        title: String(t.title || ""),
+        readOnly: t.read_only === true,
+        callable: t.callable === true && MCP_READ_TOOLS.includes(t.name),
+        arguments: Array.isArray(t.arguments)
+          ? t.arguments.filter((a) => a && typeof a.name === "string").map((a) => ({ name: a.name, type: a.type === "integer" ? "integer" : "string" }))
+          : [],
+      }))
+    : [];
+  return {
+    on,
+    real,
+    mode: on ? mode : "off",
+    tagKey: real ? "mcp.tag.real" : "mcp.tag.sim",
+    target: real && view.target ? { address: String(view.target.address), port: Number(view.target.port) || 0, pin: String(view.target.pin || "").slice(0, 20) } : null,
+    needsTarget: real && !view.target,
+    paired,
+    token,
+    readOnlyToken: Boolean(token) && token.scopes.length > 0 && token.scopes.every((s) => s === "read"),
+    protectionKey: `mcp.protection.${["dpapi-user", "file-0600-not-encrypted"].includes(view && view.protection) ? view.protection : "memory"}`,
+    pending: on && Boolean(view.pairing) && view.pairing.status === "pending",
+    simCode: on && mode === "simulated" && typeof view.sim_code === "string" ? view.sim_code : "",
+    simWaiting: on && view.sim_waiting === true,
+    canPair: on && !paired && !(real && !view.target),
+    status: {
+      checked: Number(status.checked_at) > 0,
+      reachable: status.reachable === true,
+      authKey: `mcp.auth.${MCP_AUTH.includes(status.auth) ? status.auth : "unknown"}`,
+      server: String(status.server || ""),
+      instructions: String(status.instructions || ""),
+      message: String(status.message || ""),
+      error: typeof status.error === "string" ? status.error : "",
+    },
+    tools,
+    callable: tools.filter((t) => t.callable),
+    journal: on && Array.isArray(view.journal) ? view.journal.slice(-8).reverse() : [],
+  };
+}
+
+/** One answer of POST /api/mcp/call: its text, and whether it came from the real reader. */
+export function mcpAnswerView(answer) {
+  if (!answer || typeof answer.tool !== "string") return null;
+  const real = answer.real === true && answer.simulated !== true;
+  return {
+    tool: answer.tool,
+    real,
+    tagKey: real ? "mcp.answer.real" : "mcp.answer.sim",
+    error: answer.error === true,
+    text: String(answer.text || ""),
+    cut: answer.cut === true,
   };
 }

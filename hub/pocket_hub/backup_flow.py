@@ -110,6 +110,11 @@ SIM_VERSION = "simulated esptool 5.3.0 (no program, no port)"
 _FLASH_ID = "Manufacturer: 0b\nDevice: 4018\nDetected flash size: {size}\n"
 
 
+def made_up_mac(reader: int) -> str:
+    """A made-up, locally administered MAC (02:…), different for each simulated reader."""
+    return ":".join(["02", "00", "00", "00", "00", f"{reader % 256:02x}"])
+
+
 def made_up_flash(boot: int = 0) -> bytes:
     """16 MB shaped like an X4 Pro's: partition table with MD5, otadata selecting app0 or app1, an app."""
     data = bytearray(b"\xff" * FLASH_SIZE)
@@ -148,6 +153,7 @@ class SimulatedEsptool:
         self.outcome = outcome
         self.read_s = read_s
         self.reads = 0
+        self.reader = 1  # which made-up reader is plugged in: tests change it to plug « another » one
 
     def run(self, argv: Sequence[str], timeout_s: float) -> RunResult:
         if argv[-1] == "version":
@@ -157,7 +163,7 @@ class SimulatedEsptool:
         )
         if command == "flash-id":
             size = "4MB" if self.outcome == "wrong_flash" else "16MB"
-            return RunResult(0, _FLASH_ID.format(size=size))
+            return RunResult(0, _FLASH_ID.format(size=size) + f"MAC: {made_up_mac(self.reader)}\n")
         if command == "read-flash":
             self.reads += 1
             time.sleep(self.read_s)

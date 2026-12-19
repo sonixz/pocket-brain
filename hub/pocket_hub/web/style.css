@@ -453,6 +453,20 @@ input:disabled, select:disabled, textarea:disabled { border-style: dashed; color
 .tag.realact::before { content: ""; flex: none; width: 9px; height: 9px; margin-left: -2px; border-radius: 50%; background: currentColor; }
 .real-warn { margin: 0 0 10px; padding: 10px 12px; border: 3px solid var(--ink); border-radius: var(--r-field); font-weight: 700; }
 .my-actions h3, .real-panel h3 { font-size: 16px; margin: 18px 0 6px; }
+/* Loop 025: writes behind a lock, and the reader over Wi-Fi. Brand ink only: open = solid ink. */
+.my-writes { margin-top: 18px; padding-top: 6px; border-top: 3px dashed var(--ink); }
+#my-lock-state[data-open] { background: var(--ink); color: var(--on-ink); }
+.lock-form, .mcp-config, .mcp-pair, .mcp-query { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+.write-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 12px 0; }
+.write-pick select, .mcp-panel select, .mcp-panel textarea { width: 100%; min-height: 48px; padding: 8px 12px; border: 3px solid var(--ink); border-radius: var(--r-field); background: var(--card); color: var(--ink); font: inherit; }
+.mcp-panel { margin-top: 18px; }
+.mcp-panel h3 { font-size: 16px; margin: 18px 0 6px; }
+.mcp-panel .tag[data-real]::before { content: ""; flex: none; width: 9px; height: 9px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+.mcp-panel .tag:not([data-real])::before { content: ""; flex: none; width: 13px; height: 13px; margin-left: -3px; border: 2px solid currentColor; border-radius: 3px; background: var(--dither); }
+.mcp-manual { margin: 4px 0; }
+.mcp-manual summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+.mcp-answer { margin-top: 12px; padding: 12px 14px; border: 3px solid var(--ink); border-radius: var(--r-field); }
+.mcp-answer pre { margin: 8px 0 0; max-height: 360px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.45 var(--mono); }
 .strip[data-mode="real"] { background: var(--ink); color: var(--on-ink); }
 .strip[data-mode="real"] .strip-dither { background: repeating-linear-gradient(135deg, var(--on-ink) 0 7px, transparent 7px 14px); border-right-color: var(--on-ink); }
 .strip[data-mode="real"] .strip-mode { background: var(--on-ink); color: var(--ink); }

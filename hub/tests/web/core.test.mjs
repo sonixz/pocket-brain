@@ -573,3 +573,104 @@ test("a real plan and a real job are drawn only when the Hub marked them real", 
   assert.equal(core.myJobView({ ...job, result: { code: "something_new" }, state: "failed" }).resultKey, "my.result.other");
   assert.equal(core.refusalKey("not_built"), "refusal.not_built");
 });
+
+// --- Loop 025: writes on the real reader, and the reader over Wi-Fi ---------------------------------
+
+test("a write job turns the strip to REAL WRITE; a read job stays REAL", () => {
+  const on = { device_source: "simulated", hardware_actions: "on_request", my_device: "on" };
+  assert.equal(core.stripMode(on, { real: true, state: "running", kind: "flash_app" }), "real_write");
+  assert.equal(core.stripMode(on, { real: true, state: "running", kind: "restore" }), "real_write");
+  assert.equal(core.stripMode(on, { real: true, state: "running", kind: "backup" }), "real");
+});
+
+test("writes are offered only with the lock open, this reader identified, nothing running", () => {
+  const base = {
+    state: "on", ports: [{ port: "COM7", choosable: true, likely: true }], chosen: "COM7", listed: true,
+    identified_at: 1000, identify_fresh_s: 900, writes_open: true, identified_reader: true,
+    releases: [{ tag: "pocket-brain-v0.7.0-rc6", version: "0.7.0-rc6" }, { version: "no tag" }],
+  };
+  const open = core.myDeviceView(base, "ok", 1100);
+  assert.equal(open.canWrite, true);
+  assert.deepEqual(open.releases.map((r) => r.tag), ["pocket-brain-v0.7.0-rc6"]);
+  assert.equal(core.myDeviceView({ ...base, writes_open: false }, "ok", 1100).canWrite, false);
+  assert.equal(core.myDeviceView({ ...base, writes_open: "yes" }, "ok", 1100).canWrite, false, "only true opens");
+  assert.equal(core.myDeviceView({ ...base, identified_reader: false }, "ok", 1100).canWrite, false);
+  assert.equal(core.myDeviceView(base, "ok", 3000).canWrite, false, "identify too old");
+  assert.equal(core.myDeviceView({ ...base, running: { state: "running" } }, "ok", 1100).canWrite, false);
+  assert.equal(core.myDeviceView(base, "offline", 1100).canWrite, false);
+});
+
+test("write checks, jobs and records read as writes", () => {
+  const answer = {
+    kind: "restore", real: true, ready: true, port: "COM7", expires_at: 1,
+    checks: [{ id: "writes_open", ok: true }, { id: "same_reader", ok: true }, { id: "made_up", ok: true }],
+    plan: { id: "p1", phrase: "restore x 0a1b", steps: [] },
+  };
+  const check = core.myCheckView(answer);
+  assert.equal(check.write, true);
+  assert.equal(check.verdict, "my.verdict.ready.restore");
+  assert.deepEqual(check.checks.map((c) => c.id), ["writes_open", "same_reader", "unknown"]);
+  const job = core.myJobView({
+    id: "j", real: true, kind: "flash_app", state: "done", port: "COM7",
+    stages: [{ id: "flash_id", state: "done" }, { id: "write", state: "done" }, { id: "verify", state: "done" }],
+    result: { code: "flashed" },
+  });
+  assert.equal(job.ok, true);
+  assert.equal(job.write, true);
+  assert.equal(job.resultKey, "my.result.flashed");
+  assert.equal(core.myJobView({ id: "j", real: true, kind: "restore", state: "failed", result: { code: "other_reader" } }).resultKey, "my.result.other_reader");
+  const record = core.recordView({ sha256: "ab".repeat(32), real: true, reader_known: true, this_reader: true });
+  assert.equal(record.thisReader, true);
+  assert.equal("reader_ref" in record, false);
+});
+
+test("the reader link says simulated or real, and only the Hub's word makes it real", () => {
+  assert.equal(core.mcpView(null, "ok").on, false);
+  assert.equal(core.mcpView({ mode: "simulated" }, "offline").on, false);
+  const sim = core.mcpView({ mode: "simulated", real: false, sim_code: "ABCD2345", sim_waiting: true }, "ok");
+  assert.equal(sim.real, false);
+  assert.equal(sim.tagKey, "mcp.tag.sim");
+  assert.equal(sim.simCode, "ABCD2345");
+  assert.equal(sim.canPair, true);
+  const half = core.mcpView({ mode: "real", real: false }, "ok");
+  assert.equal(half.real, false, "mode alone does not make it real");
+  const real = core.mcpView({ mode: "real", real: true, target: null }, "ok");
+  assert.equal(real.needsTarget, true);
+  assert.equal(real.canPair, false);
+  assert.equal(core.mcpView({ mode: "weird" }, "ok").on, false);
+});
+
+test("the reader link never carries a token, and only read tools are callable", () => {
+  const view = core.mcpView(
+    {
+      mode: "real", real: true, paired: true, protection: "dpapi-user",
+      target: { address: "192.168.1.42", port: 8765, pin: "sha256//abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG=" },
+      token: { id: "tok_1", scopes: ["read"], token: "pbt_must_not_pass" },
+      tools: [
+        { name: "pb_read_note", callable: true, read_only: true, arguments: [{ name: "path", type: "string" }] },
+        { name: "pb_capture_note", callable: true, read_only: false },
+        { name: "pb_list_places", callable: false, read_only: true },
+      ],
+      status: { checked_at: 5, reachable: true, auth: "accepted", server: "pocket-brain 0.7.0" },
+    },
+    "ok",
+  );
+  assert.deepEqual(view.token, { id: "tok_1", scopes: ["read"] });
+  assert.equal(JSON.stringify(view).includes("pbt_must_not_pass"), false);
+  assert.deepEqual(view.callable.map((t) => t.name), ["pb_read_note"], "a write tool is never callable");
+  assert.equal(view.readOnlyToken, true);
+  assert.equal(view.protectionKey, "mcp.protection.dpapi-user");
+  assert.equal(view.target.pin.length, 20, "the pin is shortened");
+  assert.equal(view.status.authKey, "mcp.auth.accepted");
+  const wide = core.mcpView({ mode: "real", real: true, paired: true, token: { id: "t", scopes: ["read", "write"] } }, "ok");
+  assert.equal(wide.readOnlyToken, false);
+});
+
+test("an answer is real only when the Hub says real and not simulated", () => {
+  assert.equal(core.mcpAnswerView(null), null);
+  assert.equal(core.mcpAnswerView({ tool: "pb_read_note", real: true, simulated: false, text: "x" }).tagKey, "mcp.answer.real");
+  assert.equal(core.mcpAnswerView({ tool: "pb_read_note", real: true, simulated: true }).real, false);
+  assert.equal(core.mcpAnswerView({ tool: "pb_read_note", text: 5 }).text, "5");
+  assert.equal(core.refusalKey("wrong_pin"), "refusal.wrong_pin");
+  assert.equal(core.refusalKey("not_read_only"), "refusal.not_read_only");
+});

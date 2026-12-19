@@ -1,4 +1,4 @@
-"""« My device » (Loop 024): the real reader from the page, tested with fakes only.
+"""« My device » (Loops 024, 025): the real reader from the page, tested with fakes only.
 
 The port list is made up (no registry is read) and the runner is the simulated esptool, with two
 more ways to fail (no esptool, a port that does not answer). No program is started, no port is
@@ -22,8 +22,8 @@ from pocket_hub.mydevice import (
     CHECK_IDS,
     IDENTIFY_FRESH_S,
     JOURNAL_FILE,
-    LATER,
     NEEDED_BYTES,
+    WRITES,
     MyDevice,
 )
 from pocket_hub.operations import FLASH_SIZE, Journal, Refused
@@ -51,10 +51,11 @@ class FakePorts:
 class FakeRunner:
     """SimulatedEsptool plus two failures it does not have, and a record of every argument list."""
 
-    def __init__(self, outcome: str = "works", calls: list[list[str]] | None = None) -> None:
+    def __init__(self, outcome: str = "works", calls: list[list[str]] | None = None, reader: int = 1) -> None:
         self.outcome = outcome
         self.calls = calls if calls is not None else []
         self.sim = SimulatedEsptool("works" if outcome in {"no_esptool", "port_silent"} else outcome)
+        self.sim.reader = reader
 
     def run(self, argv: Sequence[str], timeout_s: float) -> RunResult:
         self.calls.append(list(argv))
@@ -92,10 +93,11 @@ class Base(unittest.TestCase):
         self.ports = FakePorts()
         self.clock = Clock()
         self.calls: list[list[str]] = []
+        self.reader = 1  # which made-up reader answers on the port
         self.md = MyDevice(
             self.ports,
             self.data,
-            lambda: FakeRunner(self.outcome, self.calls),
+            lambda: FakeRunner(self.outcome, self.calls, self.reader),
             ("esptool",),
             clock=self.clock,
             free_bytes=lambda _p: 10 * NEEDED_BYTES,
@@ -278,18 +280,17 @@ class BackupTests(Base):
 
 
 class SafetyTests(Base):
-    def test_restore_and_flash_are_not_built_here(self) -> None:
+    def test_only_four_actions_exist_and_writes_start_locked(self) -> None:
         self.md.choose("COM7")
-        for kind in LATER:
+        self.assertEqual(BUILT, ("identify", "backup", "flash_app", "restore"))
+        for kind in ("erase", "efuse", "write", "unlock"):
             with self.subTest(kind=kind), self.assertRaises(Refused) as err:
                 self.md.prepare(kind)
-            self.assertEqual(err.exception.code, "not_built")
-            self.assertIn("Loop 025", err.exception.message)
-        for kind in ("erase", "efuse", "write"):
-            with self.subTest(kind=kind), self.assertRaises(Refused):
-                self.md.prepare(kind)
-        self.assertEqual(BUILT, ("identify", "backup"))
-        self.assertEqual(self.calls, [])
+            self.assertEqual(err.exception.code, "unknown_operation")
+        self.assertFalse(self.md.writes_open)
+        for kind in WRITES:
+            self.assertIn("writes_open", self.failed(self.md.prepare(kind, "rc6", "x")))
+        self.assertEqual([c for c in self.calls if "write-flash" in c], [])
 
     def test_one_real_job_at_a_time(self) -> None:
         self.md.choose("COM7")
@@ -326,6 +327,231 @@ class SafetyTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FakeCatalogue:
+    """One verified release, rc6, as releases.Catalogue lists it: a small made-up image."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        image = folder / "rc6" / "firmware.bin"
+        image.parent.mkdir(parents=True)
+        image.write_bytes(b"\xe9" + bytes(4095))
+        import hashlib
+
+        self.sha = hashlib.sha256(image.read_bytes()).hexdigest()
+        self.releases = [
+            {
+                "tag": "rc6",
+                "version": "0.7.0",
+                "compatible": True,
+                "image_sha256": self.sha,
+                "image_bytes": 4096,
+            }
+        ]
+
+    def local(self) -> list[dict[str, Any]]:
+        return [dict(r) for r in self.releases]
+
+    def find_image(self, sha256: str) -> dict[str, Any] | None:
+        return next((dict(r) for r in self.releases if r["image_sha256"] == sha256 and r["compatible"]), None)
+
+
+class WriteTests(Base):
+    """Loop 025 (D-072, D-073): install and restore, behind the lock, against the simulated esptool."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.catalogue = FakeCatalogue(self.data / "releases")
+        self.md.catalogue = self.catalogue
+
+    def ready_reader(self) -> str:
+        """Identify, back up, identify again (a backup restarts the reader), open the lock."""
+        self.identify()
+        backup = self.run_kind("backup")["result"]["record"]["file"]
+        self.run_kind("identify")
+        self.md.open_writes("write to my reader")
+        return str(backup)
+
+    def write(self, kind: str, **target: str) -> dict[str, Any]:
+        ready = self.md.prepare(kind, target.get("tag", ""), target.get("backup", ""))
+        self.assertTrue(ready["ready"], ready)
+        self.assertTrue(ready["write"])
+        return wait(self.md, self.md.start(ready["plan"]["id"], ready["plan"]["phrase"]).id)
+
+    def writes(self) -> list[list[str]]:
+        return [c for c in self.calls if "write-flash" in c or "verify-flash" in c]
+
+    # --- the lock -----------------------------------------------------------------------------
+
+    def test_the_lock_opens_only_with_the_sentence_in_either_language(self) -> None:
+        self.md.choose("COM7")
+        for wrong in ("", "yes", "write to my reader please", "WRITE"):
+            with self.subTest(wrong=wrong), self.assertRaises(Refused) as err:
+                self.md.open_writes(wrong)
+            self.assertEqual(err.exception.code, "wrong_sentence")
+        self.assertFalse(self.md.writes_open)
+        self.md.open_writes("  Écrire   sur ma liseuse ")
+        self.assertTrue(self.md.view()["writes_open"])
+        self.md.close_writes()
+        self.assertFalse(self.md.writes_open)
+        events = [e["event"] for e in self.md.journal.entries()]
+        self.assertIn("writes_opened", events)
+        self.assertIn("writes_closed", events)
+
+    def test_a_new_hub_starts_locked(self) -> None:
+        self.ready_reader()
+        again = MyDevice(self.ports, self.data, lambda: FakeRunner(), ("esptool",), clock=self.clock)
+        self.assertFalse(again.writes_open)
+
+    def test_closing_the_lock_after_the_plan_stops_before_esptool(self) -> None:
+        self.ready_reader()
+        ready = self.md.prepare("flash_app", "rc6")
+        self.md.close_writes()
+        job = wait(self.md, self.md.start(ready["plan"]["id"], ready["plan"]["phrase"]).id)
+        self.assertEqual(job["result"]["code"], "writes_locked")
+        self.assertEqual(self.writes(), [])
+
+    # --- install ------------------------------------------------------------------------------
+
+    def test_an_install_writes_at_0x10000_then_verifies(self) -> None:
+        self.ready_reader()
+        job = self.write("flash_app", tag="rc6")
+        self.assertEqual(job["result"]["code"], "flashed")
+        self.assertEqual(
+            [c for c in job["stages"]], [{"id": s, "state": "done"} for s in ("flash_id", "write", "verify")]
+        )
+        write, verify = self.writes()
+        self.assertEqual(
+            write[write.index("write-flash") :][-2:],
+            ["0x10000", str(self.data / "releases" / "rc6" / "firmware.bin")],
+        )
+        self.assertEqual(verify[verify.index("verify-flash") :][-2], "0x10000")
+
+    def test_each_install_guardrail_fails_alone(self) -> None:
+        self.ready_reader()
+        self.assertEqual(self.failed(self.md.prepare("flash_app", "rc6")), [])
+        with self.subTest("release"):
+            self.assertEqual(self.failed(self.md.prepare("flash_app", "rc7")), ["release"])
+        with self.subTest("identify too old"):
+            self.clock.now += IDENTIFY_FRESH_S + 1
+            self.assertEqual(self.failed(self.md.prepare("flash_app", "rc6")), ["identified"])
+            self.clock.now -= IDENTIFY_FRESH_S + 1
+        with self.subTest("backup older than 24 hours"):
+            self.clock.now += 25 * 3600
+            self.run_kind("identify")
+            self.assertEqual(self.failed(self.md.prepare("flash_app", "rc6")), ["backup"])
+            self.clock.now -= 25 * 3600
+            self.run_kind("identify")
+        with self.subTest("another reader on the port"):
+            self.reader = 2
+            self.run_kind("identify")
+            self.assertEqual(set(self.failed(self.md.prepare("flash_app", "rc6"))), {"backup", "same_reader"})
+            self.reader = 1
+            self.run_kind("identify")
+        with self.subTest("esptool missing"):
+            self.outcome = "no_esptool"
+            self.assertEqual(self.failed(self.md.prepare("flash_app", "rc6")), ["esptool"])
+            self.outcome = "works"
+        with self.subTest("lock"):
+            self.md.close_writes()
+            self.assertEqual(self.failed(self.md.prepare("flash_app", "rc6")), ["writes_open"])
+        self.assertEqual(self.writes(), [])
+
+    def test_a_backup_that_is_no_longer_read_only_is_not_relied_on(self) -> None:
+        backup = self.ready_reader()
+        (self.data / "backups" / backup).chmod(0o600)
+        self.assertEqual(self.failed(self.md.prepare("flash_app", "rc6")), ["backup"])
+        self.assertEqual(self.failed(self.md.prepare("restore", "", backup)), ["backup"])
+
+    def test_an_install_that_does_not_verify_says_so(self) -> None:
+        self.ready_reader()
+        self.outcome = "verify_fails"
+        job = self.write("flash_app", tag="rc6")
+        self.assertEqual((job["state"], job["result"]["code"]), ("failed", "verify_failed"))
+
+    # --- restore ------------------------------------------------------------------------------
+
+    def test_a_restore_writes_this_readers_backup_at_0x0_then_verifies(self) -> None:
+        backup = self.ready_reader()
+        job = self.write("restore", backup=backup)
+        self.assertEqual(job["result"]["code"], "restored")
+        write, verify = self.writes()
+        self.assertEqual(write[-2:], ["0x0", str(self.data / "backups" / backup)])
+        self.assertEqual(verify[-2:], ["0x0", str(self.data / "backups" / backup)])
+
+    def test_a_restore_is_refused_for_another_readers_backup(self) -> None:
+        backup = self.ready_reader()
+        self.reader = 2
+        self.run_kind("identify")
+        self.assertEqual(self.failed(self.md.prepare("restore", "", backup)), ["same_reader"])
+
+    def test_the_executor_checks_the_reader_again_at_the_last_moment(self) -> None:
+        backup = self.ready_reader()
+        ready = self.md.prepare("restore", "", backup)
+        self.reader = 2  # another reader plugged in between the plan and the start
+        job = wait(self.md, self.md.start(ready["plan"]["id"], ready["plan"]["phrase"]).id)
+        self.assertEqual(job["result"]["code"], "other_reader")
+        self.assertEqual(self.writes(), [])
+
+    def test_a_restore_is_refused_for_an_old_unchecked_or_unnamed_backup(self) -> None:
+        backup = self.ready_reader()
+        with self.subTest("old"):
+            self.clock.now += 25 * 3600
+            self.run_kind("identify")
+            self.assertEqual(self.failed(self.md.prepare("restore", "", backup)), ["backup"])
+            self.clock.now -= 25 * 3600
+            self.run_kind("identify")
+        with self.subTest("not one of this Hub's"):
+            self.assertEqual(
+                set(self.failed(self.md.prepare("restore", "", "x4pro-other-a.bin"))),
+                {"backup", "same_reader"},
+            )
+        with self.subTest("fails its checks"):
+            self.outcome = "boots_app1"
+            self.clock.now += 1  # a backup's file name is its second: never the same file twice
+            failing = self.run_kind("backup")["result"]["record"]["file"]
+            self.outcome = "works"
+            self.run_kind("identify")
+            self.assertIn("backup", self.failed(self.md.prepare("restore", "", failing)))
+        with self.subTest("says no reader"):
+            record = self.data / "backups" / backup.replace(".bin", ".json")
+            record.chmod(0o600)
+            data = json.loads(record.read_text())
+            del data["reader_ref"]
+            record.write_text(json.dumps(data))
+            self.assertEqual(self.failed(self.md.prepare("restore", "", backup)), ["same_reader"])
+        self.assertEqual(self.writes(), [])
+
+    def test_two_reads_that_differ_leave_nothing_to_restore(self) -> None:
+        self.identify()
+        self.outcome = "reads_differ"
+        self.md.prepare("backup")
+        ready = self.md.prepare("backup")
+        job = wait(self.md, self.md.start(ready["plan"]["id"], ready["plan"]["phrase"]).id)
+        self.assertEqual(job["result"]["code"], "reads_differ")
+        self.assertEqual(self.md.records(), [])  # no record: nothing a restore could name
+
+    # --- what is kept -------------------------------------------------------------------------
+
+    def test_the_reader_is_known_by_a_keyed_hash_never_its_mac(self) -> None:
+        from pocket_hub.backup_flow import made_up_mac
+
+        backup = self.ready_reader()
+        record = json.loads((self.data / "backups" / backup.replace(".bin", ".json")).read_text())
+        self.assertRegex(record["reader_ref"], r"^[0-9a-f]{64}$")
+        mac = made_up_mac(1)
+        for text in (
+            json.dumps(record),
+            json.dumps(self.md.view()),
+            (self.data / JOURNAL_FILE).read_text(),
+        ):
+            self.assertNotIn(mac, text)
+            self.assertNotIn(record["reader_ref"], json.dumps(self.md.view()))
+        view = self.md.view()
+        self.assertTrue(view["records"][0]["this_reader"])
+        self.assertTrue(view["identified_reader"])
+        self.assertEqual(view["releases"][0]["tag"], "rc6")
 
 
 class HttpTests(unittest.TestCase):
@@ -403,8 +629,12 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/mydevice/choose", {"port": "COM7"}, origin=False)[0], 403)
         self.assertIsNone(self.md.chosen.port)
         self.call("POST", "/api/mydevice/choose", {"port": "COM7"})
-        status, answer = self.call("POST", "/api/mydevice/prepare", {"kind": "restore"})
-        self.assertEqual((status, answer["error"]), (501, "not_built"))
+        status, answer = self.call("POST", "/api/mydevice/prepare", {"kind": "restore", "backup": "x"})
+        self.assertEqual(status, 200)
+        self.assertFalse(answer["ready"])
+        self.assertFalse(answer["checks"][0]["ok"])  # writes_open: the lock is closed at launch
+        status, answer = self.call("POST", "/api/mydevice/prepare", {"kind": "erase"})
+        self.assertEqual((status, answer["error"]), (409, "unknown_operation"))
         status, answer = self.call("POST", "/api/mydevice/prepare", {"kind": 7})
         self.assertEqual(status, 409)
 

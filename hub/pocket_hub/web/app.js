@@ -20,6 +20,8 @@ import {
   jobView,
   journalRows,
   modeKey,
+  mcpAnswerView,
+  mcpView,
   myCheckView,
   myDeviceView,
   myJobView,
@@ -97,6 +99,11 @@ const state = {
   myBusy: false,
   myError: "", // a refusal key
   myJob: null, // the real job being followed (GET /api/mydevice/jobs/<id>)
+  mcp: null, // GET /api/mcp: the reader over Wi-Fi, simulated or real (Loop 025); never the token
+  mcpBusy: false,
+  mcpError: "",
+  mcpNote: "", // a short sentence after an action (saved, forgotten…)
+  mcpAnswer: null, // the last answer of POST /api/mcp/call
 };
 const planners = {};
 const drawn = {};
@@ -301,6 +308,7 @@ function refresh() {
       if (!state.rules) state.rules = await api("/api/rules");
       if (status.backup && status.backup !== "off") state.records = (await api("/api/backups")).records;
       state.my = realOffered(status) ? await api("/api/mydevice") : null;
+      state.mcp = status.reader_mcp && status.reader_mcp !== "off" ? await api("/api/mcp") : null;
       if ((state.local === null || state.localStale) && status.releases && status.releases !== "off") {
         state.localStale = false;
         state.local = (await api("/api/firmware")).releases; // import-release may have replaced a folder
@@ -331,12 +339,13 @@ function renderChrome() {
   const m = mode();
   const strip = $("strip");
   const sm = stripMode(state.status, state.myJob);
-  strip.dataset.mode = m === "unknown" ? "unknown" : sm === "real" ? "real" : "simulation";
-  if (sm === "real") {
+  strip.dataset.mode = m === "unknown" ? "unknown" : sm === "real" || sm === "real_write" ? "real" : "simulation";
+  if (sm === "real" || sm === "real_write") {
     const port = String(state.myJob.port || "");
-    $("strip-mode").textContent = t("strip.real.mode");
-    $("strip-main").textContent = t("strip.real.main", { port });
-    $("strip-sub").textContent = t("strip.real.sub");
+    const family = sm === "real_write" ? "strip.write" : "strip.real";
+    $("strip-mode").textContent = t(`${family}.mode`);
+    $("strip-main").textContent = t(`${family}.main`, { port });
+    $("strip-sub").textContent = t(`${family}.sub`);
     $("strip-real-value").textContent = t("strip.real.chosen", { port });
   } else if (sm === "simulation_real") {
     for (const node of strip.querySelectorAll("[data-i18n]")) node.textContent = staticText(node);
@@ -909,6 +918,36 @@ function renderMyDevice() {
   $("my-identify").disabled = busy || !view.canIdentify;
   $("my-backup").disabled = busy || !view.canBackup;
 
+  // Writes (Loop 025): the lock, the firmware and backup to write, then the same checks, plan and phrase.
+  $("my-lock-state").textContent = t(view.writesOpen ? "my.lock.opened" : "my.lock.closed");
+  $("my-lock-state").toggleAttribute("data-open", view.writesOpen);
+  $("my-lock-form").hidden = view.writesOpen;
+  $("my-lock-close").hidden = !view.writesOpen;
+  fillOptions(
+    $("my-release"),
+    view.releases.map((r) => ({ value: r.tag, text: r.version ? `${r.tag} · ${r.version}` : r.tag })),
+    t("my.release.none"),
+  );
+  fillOptions(
+    $("my-restore-from"),
+    view.records
+      .filter((r) => r.ok && r.real)
+      .map((r) => ({
+        value: r.file,
+        text: t("my.restore.option", {
+          file: r.file,
+          when: new Date(r.takenAt * 1000).toLocaleString(state.lang),
+          mine: r.thisReader ? t("my.restore.mine") : r.readerKnown ? "" : t("my.restore.unknown"),
+        }),
+      })),
+    t("my.restore.none"),
+  );
+  $("my-install").disabled = busy || !view.canWrite || !$("my-release").value;
+  $("my-restore").disabled = busy || !view.canWrite || !$("my-restore-from").value;
+  $("my-write-hint").textContent = t(
+    !view.writesOpen ? "my.write.hint.locked" : !view.canWrite ? "my.write.hint.identify" : "my.write.hint.ready",
+  );
+
   const error = $("my-error");
   error.hidden = !state.myError;
   error.textContent = state.myError ? t(state.myError) : "";
@@ -988,6 +1027,30 @@ function renderMyDevice() {
   );
 }
 
+/** Options of a select, kept when unchanged so the choice and the keyboard stay where they are. */
+function fillOptions(select, items, emptyText) {
+  const signature = JSON.stringify([items, emptyText]);
+  if (select.dataset.drawn === signature) return;
+  select.dataset.drawn = signature;
+  const chosen = select.value;
+  if (items.length === 0) {
+    const option = el("option", "", emptyText);
+    option.value = "";
+    select.replaceChildren(option);
+    select.disabled = true;
+    return;
+  }
+  select.disabled = false;
+  select.replaceChildren(
+    ...items.map((item) => {
+      const option = el("option", "", item.text);
+      option.value = item.value;
+      return option;
+    }),
+  );
+  if (items.some((item) => item.value === chosen)) select.value = chosen;
+}
+
 function tickMy() {
   const view = myCheckView(state.myCheck);
   if (!view || !view.ready || state.myJob) return;
@@ -1033,6 +1096,23 @@ async function forgetMyPort() {
   await refresh();
 }
 
+async function openWrites() {
+  if (state.myBusy) return;
+  state.myError = "";
+  const answer = await myCall("/api/mydevice/writes/open", { sentence: $("my-lock-typed").value });
+  $("my-lock-typed").value = "";
+  if (answer) announce(t("my.lock.done"));
+  await refresh();
+}
+
+async function closeWrites() {
+  state.myError = "";
+  state.myCheck = null;
+  const answer = await myCall("/api/mydevice/writes/close", {});
+  if (answer) announce(t("my.lock.locked"));
+  await refresh();
+}
+
 async function runMyCheck(kind) {
   if (state.myBusy) return;
   state.myBusy = true;
@@ -1041,7 +1121,10 @@ async function runMyCheck(kind) {
   state.myJob = null;
   $("my-typed").value = "";
   renderMyDevice();
-  const answer = await myCall("/api/mydevice/prepare", { kind });
+  const request = { kind };
+  if (kind === "flash_app") request.tag = $("my-release").value;
+  if (kind === "restore") request.backup = $("my-restore-from").value;
+  const answer = await myCall("/api/mydevice/prepare", request);
   state.myCheck = answer;
   const view = myCheckView(answer);
   if (view) {
@@ -1089,6 +1172,204 @@ async function followMyJob(jobId) {
   }
   if (view) announce(t(view.resultKey));
   await refresh();
+}
+
+// --- « MCP / My device »: the reader over Wi-Fi, read-only (Loop 025) -----------------------------
+
+function renderMcp() {
+  const view = mcpView(state.mcp, state.conn);
+  $("mcp-off").hidden = view.on;
+  $("mcp-off").textContent = view.on ? "" : t("mcp.off");
+  $("mcp-on").hidden = !view.on;
+  const tag = $("mcp-tag");
+  tag.textContent = view.on ? t(view.tagKey) : "";
+  tag.classList.toggle("solid", view.real);
+  tag.toggleAttribute("data-real", view.real);
+  if (!view.on) return;
+  const busy = state.mcpBusy;
+  for (const input of document.querySelectorAll('input[name="mcp-mode"]')) {
+    if (!busy) input.checked = input.value === view.mode; // during a request, the owner's click stays
+    input.disabled = busy;
+  }
+  $("mcp-config").hidden = !view.real;
+  $("mcp-target").textContent = view.target
+    ? t("mcp.target", { address: view.target.address, port: view.target.port, pin: view.target.pin })
+    : t("mcp.target.none");
+  $("mcp-sim").hidden = view.real;
+  $("mcp-sim-code").textContent = view.simCode;
+  $("mcp-sim-decide").hidden = !view.simWaiting;
+  $("mcp-pair").hidden = view.paired;
+  $("mcp-pair-go").disabled = busy || !view.canPair;
+  $("mcp-pair-state").textContent = view.pending ? t("mcp.pair.pending") : state.mcpNote;
+  $("mcp-paired").textContent = view.token
+    ? t("mcp.paired", { id: view.token.id, scopes: view.token.scopes.join(", "), protection: t(view.protectionKey) }) +
+      (view.readOnlyToken ? "" : ` ${t("mcp.paired.wide")}`)
+    : t("mcp.paired.no");
+  for (const id of ["mcp-test", "mcp-tools"]) $(id).disabled = busy || (view.real && !view.target);
+  $("mcp-forget").disabled = busy || !view.paired;
+
+  const st = view.status;
+  const rows = [];
+  if (!st.checked) rows.push(serverText("li", "check-found", t("mcp.status.none")));
+  else {
+    rows.push(mcpRow(st.reachable, st.reachable ? t("mcp.status.reachable") : t("mcp.status.unreachable", { message: st.error ? t(refusalKey(st.error)) : st.message })));
+    rows.push(mcpRow(st.authKey === "mcp.auth.accepted", t(st.authKey)));
+    if (st.server) rows.push(mcpRow(true, t("mcp.status.server", { server: st.server })));
+    if (st.instructions) rows.push(mcpRow(true, t("mcp.status.instructions", { text: st.instructions })));
+  }
+  $("mcp-status").replaceChildren(...rows);
+  $("mcp-tool-list").replaceChildren(
+    ...(view.tools.length
+      ? view.tools.map((tool) => mcpRow(tool.callable, `${t("mcp.tool.row", { name: tool.name, title: tool.title })} · ${t(tool.callable ? "mcp.tool.read" : "mcp.tool.not_called")}`))
+      : [serverText("li", "check-found", t("mcp.tools.none"))]),
+  );
+
+  $("mcp-query").hidden = !view.paired;
+  fillOptions(
+    $("mcp-tool"),
+    (view.callable.length ? view.callable : MCP_DEFAULT_TOOLS).map((tool) => ({ value: tool.name, text: tool.title ? `${tool.name} · ${tool.title}` : tool.name })),
+    t("mcp.tools.none"),
+  );
+  drawMcpArguments(view);
+  $("mcp-query-go").disabled = busy || !view.paired;
+
+  const error = $("mcp-error");
+  error.hidden = !state.mcpError;
+  error.textContent = state.mcpError ? t(state.mcpError) : "";
+  const answer = mcpAnswerView(state.mcpAnswer);
+  $("mcp-answer").hidden = !answer;
+  if (answer) {
+    const answerTag = $("mcp-answer-tag");
+    answerTag.textContent = `${t(answer.tagKey)} · ${answer.tool}`;
+    answerTag.classList.toggle("solid", answer.real);
+    answerTag.toggleAttribute("data-real", answer.real);
+    $("mcp-answer-text").textContent =
+      (answer.error ? `${t("mcp.answer.error")}\n` : "") + answer.text + (answer.cut ? `\n${t("mcp.answer.cut")}` : "");
+  }
+  $("mcp-journal").replaceChildren(
+    ...(view.journal.length
+      ? view.journal.map((e) => {
+          const when = new Date(Number(e.at) * 1000).toLocaleTimeString(state.lang);
+          return serverText("li", "check-found", t("mcp.journal.entry", { when, event: String(e.event), detail: String(e.detail || "") }));
+        })
+      : [serverText("li", "check-found", t("mcp.journal.empty"))]),
+  );
+}
+
+// Before « List the tools », the four read tools the Hub knows (their arguments come with the list).
+const MCP_DEFAULT_TOOLS = [
+  { name: "pb_list_places", title: "", arguments: [] },
+  { name: "pb_list_notes", title: "", arguments: [{ name: "folder", type: "string" }, { name: "limit", type: "integer" }] },
+  { name: "pb_memory_search", title: "", arguments: [{ name: "query", type: "string" }, { name: "limit", type: "integer" }] },
+  { name: "pb_read_note", title: "", arguments: [{ name: "path", type: "string" }] },
+];
+
+function mcpRow(ok, text) {
+  const row = el("li");
+  if (!ok) row.setAttribute("data-fail", "");
+  row.append(icon(ok ? "i-check" : "i-cross"), serverText("p", "", text));
+  return row;
+}
+
+function drawMcpArguments(view) {
+  const name = $("mcp-tool").value;
+  const tool = [...view.callable, ...MCP_DEFAULT_TOOLS].find((item) => item.name === name);
+  const args = tool ? tool.arguments : [];
+  const box = $("mcp-args");
+  const signature = JSON.stringify([name, args]);
+  if (box.dataset.drawn === signature) return;
+  box.dataset.drawn = signature;
+  if (args.length === 0) {
+    box.replaceChildren(el("p", "hint", t("mcp.args.none")));
+    return;
+  }
+  box.replaceChildren(
+    ...args.map((arg) => {
+      const field = el("div", "field");
+      const label = el("label", "", arg.name);
+      label.htmlFor = `mcp-arg-${arg.name}`;
+      const input = el("input");
+      input.id = `mcp-arg-${arg.name}`;
+      input.dataset.arg = arg.name;
+      input.dataset.type = arg.type;
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      if (arg.type === "integer") input.inputMode = "numeric";
+      field.append(label, input);
+      return field;
+    }),
+  );
+}
+
+async function mcpDo(action, body) {
+  if (state.mcpBusy) return null;
+  state.mcpBusy = true;
+  state.mcpError = "";
+  renderMcp();
+  let answer = null;
+  try {
+    answer = await api(`/api/mcp/${action}`, body || {});
+  } catch (err) {
+    if (!(err instanceof HubError)) throw err;
+    state.mcpError = refusalKey(err.code);
+    announce(t(state.mcpError));
+  }
+  state.mcpBusy = false;
+  if (answer && answer.view) state.mcp = answer.view;
+  else if (answer && answer.mode) state.mcp = answer;
+  renderMcp();
+  return answer;
+}
+
+async function mcpPair() {
+  state.mcpNote = "";
+  const answer = await mcpDo("pair", { code: $("mcp-code").value.trim() });
+  if (!answer) return;
+  announce(t("mcp.pair.pending"));
+  mcpPoll(0);
+}
+
+async function mcpPoll(round) {
+  const answer = await mcpDo("poll");
+  if (!answer) return;
+  if (answer.paired) {
+    $("mcp-code").value = "";
+    state.mcpNote = t("mcp.pair.done");
+    announce(state.mcpNote);
+    renderMcp();
+    return;
+  }
+  if (answer.pairing && round < 150) window.setTimeout(() => mcpPoll(round + 1), 2000);
+}
+
+async function mcpConfigure() {
+  const text = $("mcp-pair-text").value.trim();
+  const port = Number.parseInt($("mcp-port").value, 10);
+  const body = text
+    ? { pair_text: text }
+    : { address: $("mcp-address").value.trim(), port: Number.isFinite(port) ? port : 0, pin: $("mcp-pin").value.trim() };
+  const answer = await mcpDo("configure", body);
+  if (!answer) return;
+  $("mcp-pair-text").value = "";
+  if (answer.code) $("mcp-code").value = answer.code;
+  state.mcpNote = t("mcp.configured");
+  announce(state.mcpNote);
+  renderMcp();
+}
+
+async function mcpCall() {
+  const name = $("mcp-tool").value;
+  const args = {};
+  for (const input of $("mcp-args").querySelectorAll("input[data-arg]")) {
+    const value = input.value.trim();
+    if (!value) continue;
+    args[input.dataset.arg] = input.dataset.type === "integer" ? Number.parseInt(value, 10) : value;
+  }
+  const answer = await mcpDo("call", { name, arguments: args });
+  if (!answer) return;
+  state.mcpAnswer = answer.answer;
+  renderMcp();
+  $("mcp-answer").focus();
 }
 
 // --- taking a backup: prechecks, plan, phrase, job --------------------------------------------------
@@ -1697,6 +1978,7 @@ function render() {
   renderTake();
   renderRecords();
   renderMyDevice();
+  renderMcp();
   renderRules();
   renderSettings();
   for (const planner of Object.values(planners)) planner.update();
@@ -1818,6 +2100,56 @@ function start() {
   $("my-forget").addEventListener("click", () => forgetMyPort());
   $("my-identify").addEventListener("click", () => runMyCheck("identify"));
   $("my-backup").addEventListener("click", () => runMyCheck("backup"));
+  $("my-install").addEventListener("click", () => runMyCheck("flash_app"));
+  $("my-restore").addEventListener("click", () => runMyCheck("restore"));
+  $("my-lock-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    openWrites();
+  });
+  $("my-lock-close").addEventListener("click", () => closeWrites());
+  $("mcp-mode").addEventListener("change", (ev) => {
+    if (ev.target.name !== "mcp-mode") return;
+    state.mcpAnswer = null;
+    state.mcpNote = "";
+    mcpDo("mode", { mode: ev.target.value }).then((answer) => {
+      if (answer) announce(t("mcp.mode.changed", { mode: t(ev.target.value === "real" ? "mcp.tag.real" : "mcp.tag.sim") }));
+    });
+  });
+  $("mcp-config").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    mcpConfigure();
+  });
+  $("mcp-lookup").addEventListener("click", async () => {
+    const answer = await mcpDo("lookup", { name: "pocketbrain.local" });
+    if (answer && answer.address) {
+      $("mcp-address").value = answer.address;
+      state.mcpNote = t("mcp.looked_up", { address: answer.address });
+      announce(state.mcpNote);
+      renderMcp();
+    }
+  });
+  $("mcp-sim-approve").addEventListener("click", () => mcpDo("sim/approve"));
+  $("mcp-sim-deny").addEventListener("click", () => mcpDo("sim/deny"));
+  $("mcp-pair").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    mcpPair();
+  });
+  $("mcp-test").addEventListener("click", () => mcpDo("test"));
+  $("mcp-tools").addEventListener("click", () => mcpDo("tools"));
+  $("mcp-forget").addEventListener("click", async () => {
+    const answer = await mcpDo("forget");
+    if (answer) {
+      state.mcpAnswer = null;
+      state.mcpNote = t("mcp.forgotten", { id: answer.revoke_on_reader || "?" });
+      announce(state.mcpNote);
+      renderMcp();
+    }
+  });
+  $("mcp-tool").addEventListener("change", () => drawMcpArguments(mcpView(state.mcp, state.conn)));
+  $("mcp-query").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    mcpCall();
+  });
   $("my-confirm").addEventListener("submit", (ev) => {
     ev.preventDefault();
     startMy();
