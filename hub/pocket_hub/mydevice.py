@@ -471,6 +471,8 @@ class MyDevice:
             with self._lock:
                 self._identified[job.port] = int(self.clock())
         record = self._latest_record() if job.kind == "backup" and payload["code"] in KEPT else None
+        # The journal file is whole before anyone can see the job as finished.
+        self._persist()
         with self._lock:
             if record is not None:
                 payload["record"] = record
