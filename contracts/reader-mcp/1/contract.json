@@ -1,0 +1,602 @@
+{
+ "contract": "pocket-brain-reader-mcp/1",
+ "about": "What a program on the owner's network can rely on when it talks to the MCP server of a Pocket Brain reader (Xteink X4 Pro). Written for Pocket Hub's « MCP / My device » section. The facts come from the reader's own code; the exchanges in fixtures/ were recorded from that code run in the simulator and are replayed by test/e2e/reader_mcp_contract.py. Read docs/reader-mcp.md for what was measured on a reader and what never ran on one.",
+ "server": {
+  "name": "pocket-brain",
+  "title": "Pocket Brain",
+  "versions": {
+   "0.6.0": "RC5: on the owner's reader since 2026-12-17; its MCP surface was measured there",
+   "0.7.0": "RC6: built, never run on a reader; same MCP sources as 0.6.0 except the version text, the idle stop and the sentence about it in `instructions`"
+  }
+ },
+ "transport": {
+  "scheme": "https",
+  "plain_http": "none: no listener, on any port",
+  "port": 8765,
+  "tls": {
+   "minimum": "1.2",
+   "on_the_reader": "TLS 1.2 (ESP-IDF esp_https_server with mbedTLS)",
+   "certificate": "self-signed, EC P-256, made by the reader the first time its screen opens; subject and DNS name pocketbrain.local; valid 2026-01-01 to 2045-12-31; no authority signs it",
+   "trust": "the pin: base64 of the SHA-256 of the certificate's SubjectPublicKeyInfo, the value curl takes as --pinnedpubkey sha256//<pin>",
+   "rule": "complete the handshake, compare the pin, and only then send the request; on a mismatch send nothing and say so",
+   "new_identity": "if the reader's stored identity is lost it makes a new one and forgets every token: a changed pin means pair again, after the owner checks the new pin on the reader's screen"
+  },
+  "connections_at_once": 1,
+  "connection_rule": "one request at a time, each on its own connection; a second connection pushes the first one out. Keep-alive was not measured on a reader.",
+  "browser": "a request with an Origin header is refused with 403 forbidden_origin: the client is a program, never a web page",
+  "timeouts": "a body that stops arriving is dropped after three silent waits of 5 s (RC6); a client should give up a call after about 10 s"
+ },
+ "finding_the_reader": {
+  "typed": "the owner types what the reader's Ready screen shows: an IPv4 address; the port is always 8765",
+  "pairing_text": "pocketbrain://pair?host=pocketbrain.local&port=8765&code=<8 characters>&pin=<pin, URL-safe base64 without padding>&ip=<address>: the text of the reader's pairing QR code; it carries the address, the pin and the code in one paste",
+  "mdns": {
+   "name": "pocketbrain.local",
+   "service": "_pocketbrain._tcp",
+   "port": 8765,
+   "txt": {
+    "path": "/mcp",
+    "pair": "/pair",
+    "proto": "https",
+    "portal": "/portal, from RC6"
+   },
+   "rule": "a help to fill in the address, never a proof of identity; Windows and many routers do not resolve .local reliably"
+  },
+  "document": "GET /.well-known/pocket-brain, no token needed; `tls_pin` must equal the pin of the key the server presents, and `pairing_open` says whether the reader shows a code now",
+  "proof": "the pin shown on the reader's own screen, or carried by its QR text. Nothing read from the network proves which device answers."
+ },
+ "endpoints": [
+  {
+   "method": "GET",
+   "path": "/.well-known/pocket-brain",
+   "token": false,
+   "use": "discovery"
+  },
+  {
+   "method": "POST",
+   "path": "/pair",
+   "token": false,
+   "use": "send the pairing code, a client name and the permissions asked for"
+  },
+  {
+   "method": "GET",
+   "path": "/pair/<request_id>",
+   "token": false,
+   "use": "wait for the owner's answer; the token is in the first answer after approval and never again"
+  },
+  {
+   "method": "POST",
+   "path": "/mcp",
+   "token": true,
+   "use": "MCP, JSON-RPC 2.0, one JSON object in and one out"
+  },
+  {
+   "method": "GET",
+   "path": "/mcp",
+   "token": false,
+   "use": "405: the reader opens no stream"
+  }
+ ],
+ "protocol": {
+  "versions": [
+   "2026-07-28",
+   "2025-11-25",
+   "2025-06-18"
+  ],
+  "measured_on_a_reader": "2025-11-25, through initialize (a coding agent's client, 2026-12-16 and 2026-12-17)",
+  "use": "2025-11-25",
+  "session": "none: no session id is issued and no call depends on an earlier one; initialize is a courtesy that returns the version and the instructions",
+  "methods": [
+   "initialize",
+   "notifications/initialized",
+   "ping",
+   "tools/list",
+   "tools/call"
+  ],
+  "methods_2026_07_28": [
+   "server/discover",
+   "tools/list",
+   "tools/call"
+  ],
+  "not_served": [
+   "resources",
+   "prompts",
+   "sampling",
+   "batches",
+   "server-sent events",
+   "tools/list_changed notifications"
+  ],
+  "request_headers": {
+   "content-type": "application/json",
+   "accept": "must include application/json when present",
+   "authorization": "Bearer <token>"
+  },
+  "errors": {
+   "tool_problem": "HTTP 200, result.isError true, the reason in result.content[0].text (a sentence in English)",
+   "protocol_problem": "a JSON-RPC error; HTTP 200 for the 2025 revisions, 400 or 404 for 2026-07-28",
+   "codes": {
+    "-32700": "body is not JSON",
+    "-32600": "not a JSON-RPC 2.0 message, or a batch",
+    "-32601": "method not found",
+    "-32602": "unknown tool, or bad params",
+    "-32020": "a 2026-07-28 header is missing or differs from the body",
+    "-32022": "unsupported protocol version"
+   }
+  }
+ },
+ "http_errors": {
+  "401": "unauthorized: no token, a token the reader does not know, or one the owner revoked. Stop and tell the person; do not retry",
+  "403": "forbidden_origin (an Origin header), pairing_refused (wrong code), or status denied (the owner refused)",
+  "404": "not_found, or unknown_request (the token was already given, or the id is wrong)",
+  "405": "method_not_allowed on /mcp",
+  "406": "not_acceptable",
+  "409": "pairing_refused: the reader shows no code, or the code was already used",
+  "410": "the pairing code or the request expired",
+  "413": "too_large: a body over 65,536 bytes",
+  "415": "unsupported_media_type",
+  "429": "too_many_attempts, with Retry-After in seconds",
+  "431": "request headers over the reader's limit (the reader's web server answers this itself)"
+ },
+ "permissions": {
+  "read": "the notebook, except everything under Areas/Habits/",
+  "habits": "Pocket Habit data (health data): the habit tools that read, and with `read` the notes under Areas/Habits/",
+  "write": "create a note in Inbox/; with `habits`, add a habit log and replace the list of habits",
+  "granted": "at pairing, by the owner on the reader's screen, exactly as asked or not at all; they cannot be widened afterwards: pair again",
+  "seen_by_the_client": "the `scopes` text of the pairing answer; nothing tells them again later, so the client keeps them with the token"
+ },
+ "pairing": {
+  "code": "8 characters of A-Z and 2-7, shown on the reader for 120 s, one use, 5 wrong tries",
+  "request": {
+   "code": "the code",
+   "client_name": "1 to 48 printable ASCII characters, shown to the owner",
+   "scopes": "a list among read, write, habits; `read` alone when absent"
+  },
+  "answers": {
+   "202": "pending, with request_id and poll",
+   "200": "pending, then once approved: token, token_id, scopes, mcp_url",
+   "403": "denied",
+   "410": "expired",
+   "404": "unknown or already answered"
+  },
+  "token": "pbt_ followed by 43 characters (256 random bits); the reader keeps only its SHA-256",
+  "token_id": "tk_ followed by 8 characters: safe to show, it is what the owner sees in the reader's list of agents",
+  "pickup": "the approved token waits 60 s for the client's next poll, then is lost",
+  "tokens_at_most": 16,
+  "revocation": "by the owner, on the reader, one agent at a time; the token then gets 401",
+  "rotation": "there is none in place: revoke on the reader, then pair again",
+  "mcp_url_host": "the answer's mcp_url names pocketbrain.local, which the computer may not resolve: keep the address the owner gave"
+ },
+ "back_off": {
+  "counts": "a POST to /mcp without a valid token, and a wrong pairing code",
+  "per": "client address",
+  "free_failures": 5,
+  "waits_s": "1, then doubling at each further failure, at most 300",
+  "forgotten_after_s": 900,
+  "reset_by": "a request with a valid token, once the wait is over",
+  "note": "while an address waits, its valid tokens and its pairing requests get 429 too"
+ },
+ "limits": {
+  "request_body_bytes": 65536,
+  "request_headers_bytes": {
+   "0.6.0": 1024,
+   "0.7.0": 2048
+  },
+  "note_read_bytes": 262144,
+  "list_notes": 4000,
+  "search_results": 20,
+  "checkins_listed": 200,
+  "history_days": 90,
+  "paired_agents": 16
+ },
+ "availability": {
+  "up_when": "the owner has opened Home > File Transfer > Pocket Brain on the reader and it has joined Wi-Fi; the reader does not sleep while the server runs",
+  "down_when": "that screen is closed, the reader sleeps or is off, or Wi-Fi is out of reach: a connection then times out or is refused, and pocketbrain.local stops resolving",
+  "idle_stop": {
+   "0.6.0": "none",
+   "0.7.0": "after the owner's setting without an answered call with a valid token, a signed-in browser request or a key pressed on the reader: 15 minutes by default, or 30, 60, 120, or never"
+  },
+  "told_to_clients": "from 0.7.0, the last sentences of `instructions` say the rule of the moment, in English prose; there is no field for it",
+  "after_a_stop": "the owner opens Pocket Brain again; tokens are kept in the reader's own storage and still work",
+  "not_known_to_a_client": [
+   "battery",
+   "free memory",
+   "how long before the idle stop",
+   "whether the reader's clock is set"
+  ]
+ },
+ "memory_on_the_reader": {
+  "tls": "one TLS session at a time: about 45 KB of internal RAM for a handshake, about 32 KB while open",
+  "measured": "88 KB of internal RAM free with the server up, largest block 47 KB (RC2.1, 2026-12-16): the margin is thin, which is why there is one connection",
+  "time_per_call": "0.41 to 0.49 s for a call with its own handshake (RC2.1, 2026-12-16, from the same network)"
+ },
+ "hub_first_version": {
+  "rule": "read-only first; any write only after the owner's separate approval (the owner's words, 2026-12-18)",
+  "asks_at_pairing": [
+   "read"
+  ],
+  "asks_only_when_the_owner_ticks_it": [
+   "habits"
+  ],
+  "never_asks": [
+   "write"
+  ],
+  "calls": "only the tools of read_only_tools, checked by name against this list AND by readOnlyHint in the reader's answer",
+  "never_calls": [
+   "pb_capture_note",
+   "pb_habit_log",
+   "pb_habit_setup"
+  ],
+  "token": "stored once by the Hub's own process in the person's private storage, never shown, never logged, never sent to the page or to any other service",
+  "enforced_by_the_reader": "a token without `write` cannot write whatever the client does (fixtures 02 and 04)"
+ },
+ "states": [
+  {
+   "state": "no_address",
+   "seen_as": "nothing stored",
+   "say": "Give the address shown on the reader"
+  },
+  {
+   "state": "unreachable",
+   "seen_as": "no TCP connection within the timeout",
+   "say": "The reader does not answer: open Pocket Brain on the reader",
+   "never_say": "broken, offline for good, or anything about the token"
+  },
+  {
+   "state": "not_this_reader",
+   "seen_as": "the key presented does not match the stored pin",
+   "say": "This is not the reader you paired with. Nothing was sent",
+   "then": "stop; pairing again needs the owner and the reader's screen"
+  },
+  {
+   "state": "not_paired",
+   "seen_as": "reachable, pin right or not yet known, no token stored",
+   "say": "Pair on the reader"
+  },
+  {
+   "state": "waiting_for_the_owner",
+   "seen_as": "202, then pending",
+   "say": "Approve on the reader (2 minutes)"
+  },
+  {
+   "state": "refused",
+   "seen_as": "403 denied, 410 expired, 403 or 409 pairing_refused",
+   "say": "which one, in plain words"
+  },
+  {
+   "state": "connected_read_only",
+   "seen_as": "a call with the token is answered",
+   "say": "Connected, reading only",
+   "show": "server version, permissions kept from pairing, tools offered"
+  },
+  {
+   "state": "token_refused",
+   "seen_as": "401 with a stored token",
+   "say": "The reader no longer accepts this computer: it was removed on the reader, or the reader was reset",
+   "then": "stop; never retry in a loop"
+  },
+  {
+   "state": "asked_to_wait",
+   "seen_as": "429",
+   "say": "Wait N seconds",
+   "then": "wait Retry-After, once"
+  }
+ ],
+ "known_defects": [
+  {
+   "what": "tools/list offers pb_habit_log and pb_habit_setup to a token that has `habits` and not `write`; both refuse the call",
+   "since": "0.6.0, seen on the reader 2026-12-17",
+   "client": "go by read_only_tools and readOnlyHint"
+  },
+  {
+   "what": "a call refused for lack of `habits` answers « this token is read-only … allow write access »",
+   "since": "0.6.0, seen on the reader 2026-12-17",
+   "client": "trust isError, not the sentence"
+  },
+  {
+   "what": "pb_list_notes takes only the five place names; with « Areas/Habits » it answers « No notes »",
+   "since": "0.6.0, seen on the reader 2026-12-17",
+   "client": "list Areas and filter"
+  },
+  {
+   "what": "pb_habit_checkins says `truncated: true` as soon as Areas/Habits/ holds a note that is not a check-in (the list of habits, a day note, a log), even when every check-in was returned",
+   "since": "0.6.0 by its code (lib/pb_memory/src/memory_tools.cpp); found on the simulator 2026-12-18, not looked for on a reader",
+   "client": "do not show « more » from that field"
+  }
+ ],
+ "planned_not_built": [
+  "a read-only status tool (firmware version, idle setting and time left, clock set or not, free memory)",
+  "read-only tools for a Pocket Habit profile, then an install tool that needs the owner's approval: see docs/pocket-habit-engine.md",
+  "a way to rotate a token without pairing again"
+ ],
+ "read_only_tools": [
+  "pb_list_places",
+  "pb_memory_search",
+  "pb_read_note",
+  "pb_list_notes",
+  "pb_habit_checkins",
+  "pb_habit_summary"
+ ],
+ "tools": [
+  {
+   "name": "pb_list_places",
+   "title": "List PARA places",
+   "read_only": true,
+   "needs": [
+    "read"
+   ],
+   "listed_with": "read",
+   "description": "List the top-level PARA folders of the Pocket Brain notebook.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "name": "pb_capture_note",
+   "title": "Capture a note into Inbox",
+   "read_only": false,
+   "needs": [
+    "write"
+   ],
+   "listed_with": "write",
+   "note": "Writes a new note in Inbox/, at most 8,192 bytes of text.",
+   "description": "Create a new Markdown note in the Inbox of the Pocket Brain notebook. Needs a token with write permission.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "text": {
+      "description": "Markdown body, up to 8 KB",
+      "type": "string"
+     },
+     "title": {
+      "description": "Optional short title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "pb_memory_search",
+   "title": "Search the notebook",
+   "read_only": true,
+   "needs": [
+    "read"
+   ],
+   "listed_with": "read",
+   "note": "Notes under Areas/Habits/ are found only with `habits`. Default limit 8, at most 20; excerpts of about 200 bytes.",
+   "description": "Find notes in the Pocket Brain notebook by words (titles and tags count more). Returns ranked note paths with a short excerpt. Search runs on the device.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "limit": {
+      "maximum": 20,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "query": {
+      "description": "Words to look for",
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "pb_read_note",
+   "title": "Read a note",
+   "read_only": true,
+   "needs": [
+    "read"
+   ],
+   "listed_with": "read",
+   "note": "A path under Areas/Habits/ also needs `habits`. At most 262,144 bytes.",
+   "description": "Return the Markdown text of one note, by its path.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "description": "Card-relative path such as Projects/pocket-brain.md",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "pb_list_notes",
+   "title": "List notes",
+   "read_only": true,
+   "needs": [
+    "read"
+   ],
+   "listed_with": "read",
+   "note": "Paths under Areas/Habits/ are listed only with `habits`. Default limit 200, at most 4,000.",
+   "description": "List note paths, in one PARA folder (Inbox, Projects, Areas, Resources, Archives) or all.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "folder": {
+      "enum": [
+       "Inbox",
+       "Projects",
+       "Areas",
+       "Resources",
+       "Archives"
+      ],
+      "type": "string"
+     },
+     "limit": {
+      "maximum": 4000,
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "pb_habit_checkins",
+   "title": "Daily check-ins",
+   "read_only": true,
+   "needs": [
+    "habits"
+   ],
+   "listed_with": "habits",
+   "note": "Default limit 14, at most 200.",
+   "description": "The owner's daily check-ins from the device, newest first: energy, recovery (sleep quality), mood, comfort (body), calm and motivation from 1 to 10 (10 is the favourable state; a missing key was skipped), and a readiness score 0-100 when at least 3 were answered. Subjective self-reports: describe trends and associations, never causes or diagnoses.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "limit": {
+      "maximum": 200,
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "pb_habit_summary",
+   "title": "Habit and well-being summary",
+   "read_only": true,
+   "needs": [
+    "habits"
+   ],
+   "listed_with": "habits",
+   "note": "Default 7 days, at most 90; `until` defaults to today on the reader's clock.",
+   "description": "Day by day for the last N days (default 7, at most 90): the mean of the day's check-in gauges (energy, recovery = sleep quality, mood, comfort = body, calm, motivation, 1-10, 10 favourable), readiness 0-100, the habits tracked (good ones and bad ones to watch, with units), timed sessions, journal entries, and what the owner answered on the device: sleep_hours (5 = under 6, 9 = 9 or more), pain_place and pain (0-10), the priority of the day and priority_kept (0 no, 1 partly, 2 yes), day_rating (1-10); plus averages and totals. A habit at 0 is a logged zero; a habit left out was not logged. Days with no data are left out of the averages, never counted as zero. Subjective self-reports: describe trends and associations, never causes or diagnoses.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "days": {
+      "maximum": 90,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "journal": {
+      "description": "Include journal texts (default true)",
+      "type": "boolean"
+     },
+     "until": {
+      "description": "Last day, YYYY-MM-DD; default today on the device",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "pb_habit_log",
+   "title": "Log habits or a journal entry",
+   "read_only": false,
+   "needs": [
+    "habits",
+    "write"
+   ],
+   "listed_with": "habits",
+   "note": "Writes a new dated note; never changes one.",
+   "description": "Save what the owner tells you: habit values (keys from pb_habit_summary's habits, for example {\"exercise\": 30} for 30 minutes) and/or a journal text (thoughts, context, up to 4000 bytes). Saved as a new dated note on the device; never edits earlier entries. date and time default to now on the device; give them for a past moment. Only log what the owner said.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "date": {
+      "description": "YYYY-MM-DD",
+      "type": "string"
+     },
+     "journal": {
+      "maxLength": 4000,
+      "type": "string"
+     },
+     "time": {
+      "description": "HH:MM",
+      "type": "string"
+     },
+     "values": {
+      "additionalProperties": {
+       "type": [
+        "integer",
+        "boolean"
+       ]
+      },
+      "type": "object"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "pb_habit_setup",
+   "title": "Choose the habits to track",
+   "read_only": false,
+   "needs": [
+    "habits",
+    "write"
+   ],
+   "listed_with": "habits",
+   "note": "Writes a new configuration note; the newest valid one is in use.",
+   "description": "Replace the list of habits the device tracks (1 to 12). Each has a key (a-z, 0-9, _), a label shown on the device (up to 32 bytes, no commas) and a unit: minutes, count or yes/no. Optional: kind (good, or bad for a habit to watch) and step (minutes one tap adds, 0 to 120). Read the current list first with pb_habit_summary and send it back whole: the list replaces the earlier one. Earlier entries are kept. Only change it when the owner asks.",
+   "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+     "habits": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "key": {
+         "type": "string"
+        },
+        "kind": {
+         "enum": [
+          "good",
+          "bad"
+         ],
+         "type": "string"
+        },
+        "label": {
+         "type": "string"
+        },
+        "step": {
+         "maximum": 120,
+         "minimum": 0,
+         "type": "integer"
+        },
+        "unit": {
+         "enum": [
+          "minutes",
+          "count",
+          "yes/no"
+         ],
+         "type": "string"
+        }
+       },
+       "required": [
+        "key",
+        "label",
+        "unit"
+       ],
+       "type": "object"
+      },
+      "maxItems": 12,
+      "minItems": 1,
+      "type": "array"
+     }
+    },
+    "required": [
+     "habits"
+    ],
+    "type": "object"
+   }
+  }
+ ]
+}

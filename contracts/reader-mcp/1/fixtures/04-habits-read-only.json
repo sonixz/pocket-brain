@@ -1,0 +1,822 @@
+{
+ "schema": "pocket-brain-reader-mcp-fixture/1",
+ "name": "Pocket Habit with read and habits, still without write",
+ "about": "With `read` and `habits`, still without `write`: the check-ins and the day-by-day history. The tool list offers pb_habit_log and pb_habit_setup to this token although both refuse it: a client goes by readOnlyHint and by the contract's list, never by what is offered. A JSON file under Areas/Habits/profiles/ is read like any note; RC5 and RC6 do nothing else with it.",
+ "group": "data",
+ "clock": "2026-12-17T09:05",
+ "card": {
+  "Inbox/idea.md": "An idea, not sorted yet.\n",
+  "Projects/pocket-brain.md": "---\ntitle: \"Pocket Brain\"\ntags: [esp32, mcp]\n---\nA notebook on the X4 Pro e-ink reader with an MCP server for coding agents.\n",
+  "Areas/garden.md": "# Garden\nWater the tomatoes every morning.\n",
+  "Resources/esp32.md": "ESP32-S3 has 8 MB of PSRAM on the X4 Pro.\n",
+  "Areas/Habits/config/habits-2026-12-15-0900.md": "---\ntitle: Habits to track\ntype: habit-config\ndate: 2026-12-15\ntime: \"09:00\"\nhabits: [reading, exercise, family, alcohol]\nlabels: [Reading, Exercise, Family, Alcohol]\nunits: [minutes, minutes, yes/no, count]\nkinds: [good, good, good, bad]\nsteps: [10, 10, 0, 0]\ntags: [habits]\n---\n# Habits to track\n\n- Reading (`reading`): minutes, one tap adds 10 min\n- Exercise (`exercise`): minutes, one tap adds 10 min\n- Family (`family`): yes/no\n- Alcohol (`alcohol`): count, to watch\n\nThe newest note in this folder is the one in use.\n",
+  "Areas/Habits/2026-12/2026-12-16-0705.md": "---\ntitle: Check-in 2026-12-16 07:05\ntype: checkin\ndate: 2026-12-16\ntime: \"07:05\"\nenergy: 7\nrecovery: 6\ncomfort: 8\nmotivation: 5\ncalm: 7\ntags: [checkin, habits]\n---\n# Check-in 2026-12-16 07:05\n\n- Sleep quality: 6/10\n- Energy: 7/10\n- Mood: not recorded\n- Body: 8/10\n- Calm: 7/10\n- Motivation: 5/10\n\nReadiness: 62/100 (5 of 6 recorded). Subjective, not a medical measure.\n",
+  "Areas/Habits/2026-12/2026-12-16-day.md": "---\ntitle: Day 2026-12-16\ntype: habit-day\ndate: 2026-12-16\ntime: \"21:04\"\nsleep_hours: 7\npain_place: none\npain: 0\npriority: reading\nkept: 2\nday: 7\nevening: yes\nreading: 30\nexercise: 20\nfamily: 1\nalcohol: 0\nsessions: [reading 2000 30 0]\nsource: device\ntags: [habits, day]\n---\n# Day 2026-12-16\n\n- Sleep: 7 h\n- Priority of the day: Reading (kept: yes)\n- Satisfied with the day: 7/10\n\n## Habits\n\n- Reading: 30 min\n- Exercise: 20 min\n- Family: yes\n- Alcohol: 0\n\n## Sessions\n\n- 20:00 Reading, 30 min\n",
+  "Areas/Habits/2026-12/2026-12-17-0710.md": "---\ntitle: Check-in 2026-12-17 07:10\ntype: checkin\ndate: 2026-12-17\ntime: \"07:10\"\nenergy: 6\nrecovery: 8\nmood: 7\ntags: [checkin, habits]\n---\n# Check-in 2026-12-17 07:10\n\n- Sleep quality: 8/10\n- Energy: 6/10\n- Mood: 7/10\n- Body: not recorded\n- Calm: not recorded\n- Motivation: not recorded\n\nReadiness: 67/100 (3 of 6 recorded). Subjective, not a medical measure.\n",
+  "Areas/Habits/profiles/profile-2026-12-15-0900.json": "{\"format\":\"pocket-habit-profile/1\",\"id\":\"example\",\"name\":{\"en\":\"Example\",\"fr\":\"Exemple\"},\"summary\":{\"en\":\"Read a little on most days.\",\"fr\":\"Lire un peu presque tous les jours.\"},\"habits\":[{\"key\":\"reading\",\"label\":\"Reading\",\"unit\":\"minutes\",\"kind\":\"good\",\"step\":10},{\"key\":\"exercise\",\"label\":\"Exercise\",\"unit\":\"minutes\",\"kind\":\"good\",\"step\":10},{\"key\":\"family\",\"label\":\"Family\",\"unit\":\"yes/no\",\"kind\":\"good\",\"step\":0},{\"key\":\"alcohol\",\"label\":\"Alcohol\",\"unit\":\"count\",\"kind\":\"bad\",\"step\":0}],\"weekend_days\":[\"sat\",\"sun\"],\"modes\":{\"weekday\":{\"budget_minutes\":30,\"routine\":\"full\"},\"weekend\":{\"budget_minutes\":60,\"routine\":\"full\"},\"camping\":{\"budget_minutes\":30,\"routine\":\"short\"}},\"goals\":[{\"habit\":\"reading\",\"count\":\"days\",\"amounts\":{\"weekday\":20,\"weekend\":30,\"camping\":20},\"days_per_week\":5}],\"limits\":[{\"habit\":\"alcohol\",\"amounts\":{\"weekday\":0,\"weekend\":2},\"days_per_week\":5}],\"consistency\":{\"window_days\":28,\"weeks\":4}}\n"
+ },
+ "steps": [
+  {
+   "note": "the owner opens pairing; the client sends the code",
+   "device": [
+    "pair"
+   ],
+   "request": {
+    "method": "POST",
+    "path": "/pair",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "code": "{{code}}",
+     "client_name": "Pocket Hub",
+     "scopes": [
+      "read",
+      "habits"
+     ]
+    }
+   },
+   "response": {
+    "status": 202,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "poll": "/pair/{{request}}",
+     "request_id": "{{request}}",
+     "status": "pending"
+    }
+   }
+  },
+  {
+   "note": "while the owner has not answered: pending, and no token",
+   "request": {
+    "method": "GET",
+    "path": "/pair/{{request}}"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "status": "pending",
+     "$absent": [
+      "token",
+      "token_id"
+     ]
+    }
+   }
+  },
+  {
+   "note": "the owner approves; the token comes once",
+   "device": [
+    "approve"
+   ],
+   "request": {
+    "method": "GET",
+    "path": "/pair/{{request}}"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "mcp_url": "https://{{any}}/mcp",
+     "scopes": "read habits",
+     "status": "approved",
+     "token": "{{habits_token}}",
+     "token_id": "{{habits_token_id}}"
+    }
+   }
+  },
+  {
+   "note": "the tools this token is offered",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{habits_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "tools/list"
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 1,
+     "jsonrpc": "2.0",
+     "result": {
+      "tools": [
+       {
+        "name": "pb_list_places",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_memory_search",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_read_note",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_list_notes",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_habit_checkins",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_habit_summary",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_habit_log",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": false
+        }
+       },
+       {
+        "name": "pb_habit_setup",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": false
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "note": "the check-ins",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{habits_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_habit_checkins",
+      "arguments": {
+       "limit": 5
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 2,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "2026-12-17 07:10 energy 6 recovery 8 mood 7, readiness 67\n2026-12-16 07:05 energy 7 recovery 6 comfort 8 motivation 5 calm 7, readiness 62\n",
+        "type": "text"
+       }
+      ],
+      "isError": false,
+      "structuredContent": {
+       "checkins": [
+        {
+         "date": "2026-12-17",
+         "energy": 6,
+         "mood": 7,
+         "path": "Areas/Habits/2026-12/2026-12-17-0710.md",
+         "readiness": 67,
+         "recorded": 3,
+         "recovery": 8,
+         "time": "07:10"
+        },
+        {
+         "calm": 7,
+         "comfort": 8,
+         "date": "2026-12-16",
+         "energy": 7,
+         "motivation": 5,
+         "path": "Areas/Habits/2026-12/2026-12-16-0705.md",
+         "readiness": 62,
+         "recorded": 5,
+         "recovery": 6,
+         "time": "07:05"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "note": "three days",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{habits_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_habit_summary",
+      "arguments": {
+       "days": 3,
+       "until": "2026-12-17",
+       "journal": false
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 3,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "From 2026-12-15 to 2026-12-17, check-ins on 2 of 3 days.\n2026-12-16: energy 7.0 recovery 6.0 comfort 8.0 motivation 5.0 calm 7.0 readiness 62 sleep_hours 7 pain_place none pain 0 priority reading priority_kept 2 day_rating 7 reading 30 exercise 20 family 1 alcohol 0\n2026-12-17: energy 6.0 recovery 8.0 mood 7.0 readiness 67\n",
+        "type": "text"
+       }
+      ],
+      "isError": false,
+      "structuredContent": {
+       "averages": {
+        "calm": 7,
+        "comfort": 8,
+        "energy": 6.5,
+        "mood": 7,
+        "motivation": 5,
+        "recovery": 7
+       },
+       "days": [
+        {
+         "checkins": 0,
+         "date": "2026-12-15",
+         "habits": {},
+         "sessions": {}
+        },
+        {
+         "calm": 7,
+         "checkins": 1,
+         "comfort": 8,
+         "date": "2026-12-16",
+         "day_rating": 7,
+         "energy": 7,
+         "habits": {
+          "alcohol": 0,
+          "exercise": 20,
+          "family": 1,
+          "reading": 30
+         },
+         "motivation": 5,
+         "pain": 0,
+         "pain_place": "none",
+         "priority": "reading",
+         "priority_kept": 2,
+         "readiness": 62,
+         "recovery": 6,
+         "sessions": {
+          "reading": {
+           "count": 1,
+           "satisfying": 0
+          }
+         },
+         "sleep_hours": 7
+        },
+        {
+         "checkins": 1,
+         "date": "2026-12-17",
+         "energy": 6,
+         "habits": {},
+         "mood": 7,
+         "readiness": 67,
+         "recovery": 8,
+         "sessions": {}
+        }
+       ],
+       "days_with_checkin": 2,
+       "from": "2026-12-15",
+       "habits": [
+        {
+         "key": "reading",
+         "kind": "good",
+         "label": "Reading",
+         "step": 10,
+         "unit": "minutes"
+        },
+        {
+         "key": "exercise",
+         "kind": "good",
+         "label": "Exercise",
+         "step": 10,
+         "unit": "minutes"
+        },
+        {
+         "key": "family",
+         "kind": "good",
+         "label": "Family",
+         "unit": "yes/no"
+        },
+        {
+         "key": "alcohol",
+         "kind": "bad",
+         "label": "Alcohol",
+         "unit": "count"
+        }
+       ],
+       "to": "2026-12-17",
+       "totals": {
+        "alcohol": {
+         "days": 0,
+         "sum": 0
+        },
+        "exercise": {
+         "days": 1,
+         "sum": 20
+        },
+        "family": {
+         "days": 1,
+         "sum": 1
+        },
+        "reading": {
+         "days": 1,
+         "sum": 30
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "note": "the default: seven days ending today on the reader",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{habits_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 4,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_habit_summary",
+      "arguments": {}
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 4,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "From 2026-12-11 to 2026-12-17, check-ins on 2 of 7 days.\n2026-12-16: energy 7.0 recovery 6.0 comfort 8.0 motivation 5.0 calm 7.0 readiness 62 sleep_hours 7 pain_place none pain 0 priority reading priority_kept 2 day_rating 7 reading 30 exercise 20 family 1 alcohol 0\n2026-12-17: energy 6.0 recovery 8.0 mood 7.0 readiness 67\n",
+        "type": "text"
+       }
+      ],
+      "isError": false,
+      "structuredContent": {
+       "averages": {
+        "calm": 7,
+        "comfort": 8,
+        "energy": 6.5,
+        "mood": 7,
+        "motivation": 5,
+        "recovery": 7
+       },
+       "days": [
+        {
+         "checkins": 0,
+         "date": "2026-12-11",
+         "habits": {},
+         "sessions": {}
+        },
+        {
+         "checkins": 0,
+         "date": "2026-12-12",
+         "habits": {},
+         "sessions": {}
+        },
+        {
+         "checkins": 0,
+         "date": "2026-12-13",
+         "habits": {},
+         "sessions": {}
+        },
+        {
+         "checkins": 0,
+         "date": "2026-12-14",
+         "habits": {},
+         "sessions": {}
+        },
+        {
+         "checkins": 0,
+         "date": "2026-12-15",
+         "habits": {},
+         "sessions": {}
+        },
+        {
+         "calm": 7,
+         "checkins": 1,
+         "comfort": 8,
+         "date": "2026-12-16",
+         "day_rating": 7,
+         "energy": 7,
+         "habits": {
+          "alcohol": 0,
+          "exercise": 20,
+          "family": 1,
+          "reading": 30
+         },
+         "motivation": 5,
+         "pain": 0,
+         "pain_place": "none",
+         "priority": "reading",
+         "priority_kept": 2,
+         "readiness": 62,
+         "recovery": 6,
+         "sessions": {
+          "reading": {
+           "count": 1,
+           "satisfying": 0
+          }
+         },
+         "sleep_hours": 7
+        },
+        {
+         "checkins": 1,
+         "date": "2026-12-17",
+         "energy": 6,
+         "habits": {},
+         "mood": 7,
+         "readiness": 67,
+         "recovery": 8,
+         "sessions": {}
+        }
+       ],
+       "days_with_checkin": 2,
+       "from": "2026-12-11",
+       "habits": [
+        {
+         "key": "reading",
+         "kind": "good",
+         "label": "Reading",
+         "step": 10,
+         "unit": "minutes"
+        },
+        {
+         "key": "exercise",
+         "kind": "good",
+         "label": "Exercise",
+         "step": 10,
+         "unit": "minutes"
+        },
+        {
+         "key": "family",
+         "kind": "good",
+         "label": "Family",
+         "unit": "yes/no"
+        },
+        {
+         "key": "alcohol",
+         "kind": "bad",
+         "label": "Alcohol",
+         "unit": "count"
+        }
+       ],
+       "to": "2026-12-17",
+       "totals": {
+        "alcohol": {
+         "days": 0,
+         "sum": 0
+        },
+        "exercise": {
+         "days": 1,
+         "sum": 20
+        },
+        "family": {
+         "days": 1,
+         "sum": 1
+        },
+        "reading": {
+         "days": 1,
+         "sum": 30
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "note": "the habit notes are listed under Areas",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{habits_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 5,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_list_notes",
+      "arguments": {
+       "folder": "Areas"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 5,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "Areas/Habits/2026-12/2026-12-16-0705.md\nAreas/Habits/2026-12/2026-12-16-day.md\nAreas/Habits/2026-12/2026-12-17-0710.md\nAreas/Habits/config/habits-2026-12-15-0900.md\nAreas/Habits/profiles/profile-2026-12-15-0900.json\nAreas/garden.md\n",
+        "type": "text"
+       }
+      ],
+      "isError": false,
+      "structuredContent": {
+       "notes": [
+        {
+         "path": "Areas/Habits/2026-12/2026-12-16-0705.md",
+         "size": 370
+        },
+        {
+         "path": "Areas/Habits/2026-12/2026-12-16-day.md",
+         "size": 493
+        },
+        {
+         "path": "Areas/Habits/2026-12/2026-12-17-0710.md",
+         "size": 361
+        },
+        {
+         "path": "Areas/Habits/config/habits-2026-12-15-0900.md",
+         "size": 523
+        },
+        {
+         "path": "Areas/Habits/profiles/profile-2026-12-15-0900.json",
+         "size": 922
+        },
+        {
+         "path": "Areas/garden.md",
+         "size": 43
+        }
+       ],
+       "truncated": false
+      }
+     }
+    }
+   }
+  },
+  {
+   "note": "a profile file on the card is read like any note",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{habits_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 6,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_read_note",
+      "arguments": {
+       "path": "Areas/Habits/profiles/profile-2026-12-15-0900.json"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 6,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "{\"format\":\"pocket-habit-profile/1\",\"id\":\"example\",\"name\":{\"en\":\"Example\",\"fr\":\"Exemple\"},\"summary\":{\"en\":\"Read a little on most days.\",\"fr\":\"Lire un peu presque tous les jours.\"},\"habits\":[{\"key\":\"reading\",\"label\":\"Reading\",\"unit\":\"minutes\",\"kind\":\"good\",\"step\":10},{\"key\":\"exercise\",\"label\":\"Exercise\",\"unit\":\"minutes\",\"kind\":\"good\",\"step\":10},{\"key\":\"family\",\"label\":\"Family\",\"unit\":\"yes/no\",\"kind\":\"good\",\"step\":0},{\"key\":\"alcohol\",\"label\":\"Alcohol\",\"unit\":\"count\",\"kind\":\"bad\",\"step\":0}],\"weekend_days\":[\"sat\",\"sun\"],\"modes\":{\"weekday\":{\"budget_minutes\":30,\"routine\":\"full\"},\"weekend\":{\"budget_minutes\":60,\"routine\":\"full\"},\"camping\":{\"budget_minutes\":30,\"routine\":\"short\"}},\"goals\":[{\"habit\":\"reading\",\"count\":\"days\",\"amounts\":{\"weekday\":20,\"weekend\":30,\"camping\":20},\"days_per_week\":5}],\"limits\":[{\"habit\":\"alcohol\",\"amounts\":{\"weekday\":0,\"weekend\":2},\"days_per_week\":5}],\"consistency\":{\"window_days\":28,\"weeks\":4}}\n",
+        "type": "text"
+       }
+      ],
+      "isError": false
+     }
+    }
+   }
+  },
+  {
+   "note": "logging needs write as well",
+   "writes": true,
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{habits_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 7,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_habit_log",
+      "arguments": {
+       "values": {
+        "reading": 10
+       },
+       "date": "2026-12-17",
+       "time": "09:00"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 7,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "logging needs the write permission as well as habits",
+        "type": "text"
+       }
+      ],
+      "isError": true
+     }
+    }
+   }
+  },
+  {
+   "note": "changing the habits needs write as well",
+   "writes": true,
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{habits_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 8,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_habit_setup",
+      "arguments": {
+       "habits": [
+        {
+         "key": "reading",
+         "label": "Reading",
+         "unit": "minutes"
+        }
+       ]
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 8,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "changing the habits needs the write permission as well as habits",
+        "type": "text"
+       }
+      ],
+      "isError": true
+     }
+    }
+   }
+  },
+  {
+   "note": "days out of range",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{habits_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 9,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_habit_summary",
+      "arguments": {
+       "days": 91
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 9,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "days must be 1 to 90",
+        "type": "text"
+       }
+      ],
+      "isError": true
+     }
+    }
+   }
+  }
+ ]
+}

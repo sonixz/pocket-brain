@@ -162,6 +162,7 @@ test: $(BUILD)/test_core $(BUILD)/test_mcp $(BUILD)/test_memory $(BUILD)/test_tl
 	python3 -I test/tools/test_flashimg.py
 	python3 -I test/tools/test_pbexchange.py
 	python3 -I test/tools/test_embed_page.py
+	python3 -I test/tools/test_reader_mcp_contract.py
 	bash test/web/run.sh
 	$(abspath $(BUILD))/pbcard check test/fixtures/card-good
 	! $(abspath $(BUILD))/pbcard check test/fixtures/card-bad > /dev/null
@@ -186,6 +187,7 @@ tidy: $(MBEDTLS_LIBS)
 e2e: $(BUILD)/pbsim
 	bash test/e2e/pbsim_e2e.sh $(BUILD)/pbsim
 	bash test/e2e/portal_e2e.sh $(BUILD)/pbsim
+	bash test/e2e/reader_mcp_contract.sh $(BUILD)/pbsim
 
 # Optional: the web portal in a real browser (headless Chromium through the
 # Playwright Python module, which this repository does not install). Not run by CI.

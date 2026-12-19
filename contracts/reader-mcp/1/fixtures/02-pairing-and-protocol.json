@@ -1,0 +1,747 @@
+{
+ "schema": "pocket-brain-reader-mcp-fixture/1",
+ "name": "Pairing for reading only, then the protocol",
+ "about": "The owner opens pairing on the reader, the client sends the code and asks for `read` only, the owner approves, and the token comes exactly once. Then the protocol: there is no session, every POST stands alone. Tool problems come back as a result with isError true; protocol problems as a JSON-RPC error. The reader, not the client, refuses a write to a read-only token. The step marked `writes` calls a writing tool to show that refusal; a read-only client never sends it.",
+ "group": "protocol",
+ "card": {
+  "Inbox/idea.md": "An idea, not sorted yet.\n",
+  "Projects/pocket-brain.md": "---\ntitle: \"Pocket Brain\"\ntags: [esp32, mcp]\n---\nA notebook on the X4 Pro e-ink reader with an MCP server for coding agents.\n",
+  "Areas/garden.md": "# Garden\nWater the tomatoes every morning.\n",
+  "Resources/esp32.md": "ESP32-S3 has 8 MB of PSRAM on the X4 Pro.\n"
+ },
+ "steps": [
+  {
+   "note": "a wrong code is refused, and counts",
+   "device": [
+    "pair"
+   ],
+   "request": {
+    "method": "POST",
+    "path": "/pair",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "code": "AAAAAAAA",
+     "client_name": "Pocket Hub",
+     "scopes": [
+      "read"
+     ]
+    }
+   },
+   "response": {
+    "status": 403,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": "pairing_refused",
+     "message": "wrong pairing code"
+    }
+   }
+  },
+  {
+   "note": "the owner opens pairing; the client sends the code",
+   "device": [
+    "pair"
+   ],
+   "request": {
+    "method": "POST",
+    "path": "/pair",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "code": "{{code}}",
+     "client_name": "Pocket Hub",
+     "scopes": [
+      "read"
+     ]
+    }
+   },
+   "response": {
+    "status": 202,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "poll": "/pair/{{request}}",
+     "request_id": "{{request}}",
+     "status": "pending"
+    }
+   }
+  },
+  {
+   "note": "while the owner has not answered: pending, and no token",
+   "request": {
+    "method": "GET",
+    "path": "/pair/{{request}}"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "status": "pending",
+     "$absent": [
+      "token",
+      "token_id"
+     ]
+    }
+   }
+  },
+  {
+   "note": "the owner approves; the token comes once",
+   "device": [
+    "approve"
+   ],
+   "request": {
+    "method": "GET",
+    "path": "/pair/{{request}}"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "mcp_url": "https://{{any}}/mcp",
+     "scopes": "read",
+     "status": "approved",
+     "token": "{{read_token}}",
+     "token_id": "{{read_token_id}}"
+    }
+   }
+  },
+  {
+   "note": "the token is not given twice",
+   "request": {
+    "method": "GET",
+    "path": "/pair/{{request}}"
+   },
+   "response": {
+    "status": 404,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": "unknown_request",
+     "message": "no pairing request with this id"
+    }
+   }
+  },
+  {
+   "note": "initialize",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+      "protocolVersion": "2025-11-25",
+      "capabilities": {},
+      "clientInfo": {
+       "name": "pocket-hub",
+       "version": "0"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 1,
+     "jsonrpc": "2.0",
+     "result": {
+      "capabilities": {
+       "tools": {
+        "listChanged": false
+       }
+      },
+      "instructions": "{{any}}",
+      "protocolVersion": "2025-11-25",
+      "serverInfo": {
+       "name": "pocket-brain",
+       "title": "Pocket Brain",
+       "version": "{{any}}"
+      }
+     }
+    }
+   }
+  },
+  {
+   "note": "the notification after it",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "method": "notifications/initialized"
+    }
+   },
+   "response": {
+    "status": 202,
+    "body": null
+   }
+  },
+  {
+   "note": "ping",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 2,
+     "method": "ping"
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 2,
+     "jsonrpc": "2.0",
+     "result": {}
+    }
+   }
+  },
+  {
+   "note": "the tools a read-only token is offered",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 3,
+     "method": "tools/list"
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 3,
+     "jsonrpc": "2.0",
+     "result": {
+      "tools": [
+       {
+        "name": "pb_list_places",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_memory_search",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_read_note",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       },
+       {
+        "name": "pb_list_notes",
+        "annotations": {
+         "destructiveHint": false,
+         "readOnlyHint": true
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "note": "no session: a call stands alone",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 4,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_list_places",
+      "arguments": {}
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 4,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "PARA places on the card:\n- Inbox/\n- Projects/\n- Areas/\n- Resources/\n- Archives/",
+        "type": "text"
+       }
+      ],
+      "isError": false,
+      "structuredContent": {
+       "places": [
+        {
+         "folder": "Inbox"
+        },
+        {
+         "folder": "Projects"
+        },
+        {
+         "folder": "Areas"
+        },
+        {
+         "folder": "Resources"
+        },
+        {
+         "folder": "Archives"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "note": "an unknown tool",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 5,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_no_such_tool",
+      "arguments": {}
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": {
+      "code": -32602,
+      "message": "unknown tool"
+     },
+     "id": 5,
+     "jsonrpc": "2.0"
+    }
+   }
+  },
+  {
+   "note": "an unknown method",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 6,
+     "method": "resources/list"
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": {
+      "code": -32601,
+      "message": "method not found"
+     },
+     "id": 6,
+     "jsonrpc": "2.0"
+    }
+   }
+  },
+  {
+   "note": "arguments that are not an object",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 7,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_list_places",
+      "arguments": [
+       1
+      ]
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": {
+      "code": -32602,
+      "message": "params.arguments must be an object"
+     },
+     "id": 7,
+     "jsonrpc": "2.0"
+    }
+   }
+  },
+  {
+   "note": "a body that is not JSON",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body_text": "{not json"
+   },
+   "response": {
+    "status": 400,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": {
+      "code": -32700,
+      "message": "parse error: body is not valid JSON"
+     },
+     "id": null,
+     "jsonrpc": "2.0"
+    }
+   }
+  },
+  {
+   "note": "a batch",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body_text": "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}]"
+   },
+   "response": {
+    "status": 400,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": {
+      "code": -32600,
+      "message": "JSON-RPC batching is not supported"
+     },
+     "id": null,
+     "jsonrpc": "2.0"
+    }
+   }
+  },
+  {
+   "note": "another content type",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "text/plain",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 8,
+     "method": "ping"
+    }
+   },
+   "response": {
+    "status": 415,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": "unsupported_media_type",
+     "message": "Content-Type must be application/json"
+    }
+   }
+  },
+  {
+   "note": "a client that accepts only a stream",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 9,
+     "method": "ping"
+    }
+   },
+   "response": {
+    "status": 406,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "error": "not_acceptable",
+     "message": "Accept must include application/json"
+    }
+   }
+  },
+  {
+   "note": "a writing tool with a read-only token",
+   "writes": true,
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 10,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_capture_note",
+      "arguments": {
+       "text": "never written"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 10,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "Permission denied: this token is read-only. Pair this agent again and allow write access on the device.",
+        "type": "text"
+       }
+      ],
+      "isError": true
+     }
+    }
+   }
+  },
+  {
+   "note": "nothing was written",
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 11,
+     "method": "tools/call",
+     "params": {
+      "name": "pb_list_notes",
+      "arguments": {
+       "folder": "Inbox"
+      }
+     }
+    }
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "id": 11,
+     "jsonrpc": "2.0",
+     "result": {
+      "content": [
+       {
+        "text": "Inbox/idea.md\n",
+        "type": "text"
+       }
+      ],
+      "isError": false,
+      "structuredContent": {
+       "notes": [
+        {
+         "path": "Inbox/idea.md",
+         "size": 25
+        }
+       ],
+       "truncated": false
+      }
+     }
+    }
+   }
+  },
+  {
+   "note": "the owner refuses another client",
+   "device": [
+    "pair"
+   ],
+   "request": {
+    "method": "POST",
+    "path": "/pair",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": {
+     "code": "{{code}}",
+     "client_name": "Someone else",
+     "scopes": [
+      "read",
+      "write"
+     ]
+    }
+   },
+   "response": {
+    "status": 202,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "poll": "/pair/{{refused_request}}",
+     "request_id": "{{refused_request}}",
+     "status": "pending"
+    }
+   }
+  },
+  {
+   "note": "refused",
+   "device": [
+    "deny"
+   ],
+   "request": {
+    "method": "GET",
+    "path": "/pair/{{refused_request}}"
+   },
+   "response": {
+    "status": 403,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json"
+    },
+    "body": {
+     "status": "denied"
+    }
+   }
+  },
+  {
+   "note": "the owner revokes the Hub on the reader",
+   "device": [
+    "revoke:{{read_token_id}}"
+   ],
+   "request": {
+    "method": "POST",
+    "path": "/mcp",
+    "headers": {
+     "content-type": "application/json",
+     "accept": "application/json, text/event-stream",
+     "authorization": "Bearer {{read_token}}"
+    },
+    "body": {
+     "jsonrpc": "2.0",
+     "id": 12,
+     "method": "tools/list"
+    }
+   },
+   "response": {
+    "status": 401,
+    "headers": {
+     "cache-control": "no-store",
+     "content-type": "application/json",
+     "www-authenticate": "Bearer realm=\"pocket-brain\""
+    },
+    "body": {
+     "error": "unauthorized",
+     "message": "Missing or invalid bearer token. To pair this agent: on the device choose Pocket Brain > Pair agent, then POST /pair with the code shown in the QR code. See GET /.well-known/pocket-brain."
+    }
+   }
+  }
+ ]
+}

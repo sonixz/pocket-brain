@@ -17,7 +17,7 @@ For what the product is, see the [README](../README.md). For how the parts fit, 
 
 ```sh
 make test          # builds with sanitizers, runs the core, MCP, memory, TLS, screen and portal unit tests, the firmware's note store against a stand-in card, and pbcard checks
-make e2e           # starts pbsim and drives it over pinned HTTPS like a coding agent, then like the web portal's page
+make e2e           # starts pbsim and drives it over pinned HTTPS like a coding agent, then like the web portal's page, then replays the reader's MCP contract
 make portal-page   # the web portal's page in headless Chromium against pbsim (PYTHON=<a Python with Playwright>)
 make portal-page-firmware  # the same test against the page as the firmware carries it: gzip bytes and policy hashes from the build
 make portal-gzip   # after changing lib/pb_portal/web/portal.html: writes portal.html.gz again (commit both; the builds and tests refuse a stale file)
@@ -94,6 +94,20 @@ curl -s -k --pinnedpubkey 'sha256//<PIN printed by pbsim>' \
 ```
 
 `-k` only skips the certificate-authority check. `--pinnedpubkey` still refuses any certificate that is not the device's. The answer lists the best notes first, with their path and a short excerpt. `pb_read_note` returns one note and `pb_list_notes` lists them. See [test/e2e/pbsim_e2e.sh](../test/e2e/pbsim_e2e.sh) for every request.
+
+pbsim serves the nine tools the firmware registers, the Pocket Habit ones included (pair with `tools/pb-pair.sh … --habits` to be offered them). `make sim SIM_ARGS="--clock 2026-12-17T09:05"` fixes the reader's date and time, so that answers with dates are the same on any day.
+
+## The reader's MCP contract
+
+What a program such as Pocket Hub can rely on is written down in [contracts/reader-mcp/1/](../contracts/reader-mcp/1/README.md) and explained in [reader-mcp.md](reader-mcp.md). `make e2e` replays its six exchanges against pbsim:
+
+```sh
+python3 -I test/e2e/reader_mcp_contract.py --pbsim build/host/pbsim                         # as a read-only client
+python3 -I test/e2e/reader_mcp_contract.py --pbsim build/host/pbsim --with-refused-writes   # and the writes the reader refuses
+python3 -I test/e2e/reader_mcp_contract.py --pbsim build/host/pbsim --only 02 --record /tmp/answers   # what the server really answered
+```
+
+The probe pins the server's key before it sends a byte and talks to this computer only. When the reader's code changes an answer on purpose, record the new answers with `--record`, read them, and update the fixture and `contract.json` in the same commit; fixture 05 fails when a tool's description or input schema changes.
 
 ## Try the Pocket Habit screens
 
