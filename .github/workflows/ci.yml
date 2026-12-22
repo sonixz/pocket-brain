@@ -52,7 +52,7 @@ jobs:
             ~/.platformio
             ~/.cache/pip
           key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install PlatformIO
@@ -79,7 +79,7 @@ jobs:
             build/crosspoint-b/.pio
           key: crosspoint-${{ runner.os }}-${{ hashFiles('firmware/crosspoint.lock') }}
           restore-keys: crosspoint-${{ runner.os }}-
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install PlatformIO
