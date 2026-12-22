@@ -96,7 +96,7 @@ jobs:
           echo "first:  $a"; echo "second: $b"
           [ "$a" = "$b" ]
       - name: Release folder as a workflow artifact (never a GitHub Release)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pocket-brain-x4pro-rc5-${{ github.sha }}
           path: build/release/pocket-brain-x4pro-rc5/
@@ -104,7 +104,7 @@ jobs:
       - name: Pocket Habit screens drawn with the reader's fonts (fails on a missing character)
         run: make shots CROSSPOINT_DIR=build/crosspoint
       - name: Screen images as a workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pocket-habit-screens-${{ github.sha }}
           path: build/pbshots/
